@@ -13,6 +13,7 @@
 import { createGrid, type Grid } from './grid.js';
 import { loadConfig, unitById } from './data.js';
 import { resolveTraits } from './traits.js';
+import { starMultiplier } from './stats.js';
 import type {
   BattleEvent,
   BattleResult,
@@ -109,7 +110,7 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
     for (const p of board) {
       const def = unitById(p.unitId);
       const fx = ctx.effectsFor(p.unitId);
-      const starMult = Math.pow(cfg.stars.statMultPerStar, p.stars - 1);
+      const starMult = starMultiplier(p.stars);
       const maxHp = Math.round(def.hp * starMult * fx.hpMult);
       const unit: CombatUnit = {
         idx: units.length,

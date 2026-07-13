@@ -12,6 +12,7 @@ import { Shop } from '../components/Shop.js';
 import { BattleView } from '../components/BattleView.js';
 import { RoundSummary } from '../components/RoundSummary.js';
 import { UnitChip } from '../components/UnitChip.js';
+import { UnitDetails } from '../components/UnitDetails.js';
 
 type UiPhase =
   | { kind: 'prep' }
@@ -30,6 +31,7 @@ export function MatchScreen({ seed, onExit }: Props) {
   const me = match.player(HUMAN);
   const [ui, setUi] = useState<UiPhase>({ kind: 'prep' });
   const [secondsLeft, setSecondsLeft] = useState(cfg.prep.seconds);
+  const [selected, setSelected] = useState<{ unitId: string; stars: number } | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -107,7 +109,11 @@ export function MatchScreen({ seed, onExit }: Props) {
     }
   };
 
-  const { drag, start } = useDnd(onDrop);
+  const onTap = (p: DragPayload) => {
+    setSelected({ unitId: p.unitId, stars: p.kind === 'unit' ? p.stars : 1 });
+  };
+
+  const { drag, start } = useDnd(onDrop, onTap);
 
   const dropCell = drag?.target?.kind === 'cell' ? drag.target.cell : null;
   const mergeUid = drag?.target?.kind === 'unit' ? drag.target.uid : null;
@@ -191,6 +197,9 @@ export function MatchScreen({ seed, onExit }: Props) {
             sizePx={56}
           />
         </div>
+      )}
+      {selected && (
+        <UnitDetails unitId={selected.unitId} stars={selected.stars} onClose={() => setSelected(null)} />
       )}
       {toast && (
         <div className="toast" onClick={dismissToast}>
