@@ -40,3 +40,388 @@ body {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+/* ── Tela de partida (layout vertical, GDD §6) ────────────────────────────── */
+
+.match-screen {
+  height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+/* ── PlayersBar ── */
+
+.players-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.player-card {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 6px;
+  min-width: 0;
+}
+
+.player-me {
+  border-color: var(--accent);
+}
+
+.player-dead {
+  opacity: 0.45;
+}
+
+.player-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.player-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.player-name {
+  display: block;
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-hpbar {
+  position: relative;
+  height: 10px;
+  background: var(--bg);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.player-hpbar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--danger), var(--ok));
+  border-radius: 5px;
+  transition: width 0.4s;
+}
+
+.player-hp-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 8px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+
+.player-placement {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-dim);
+}
+
+.round-badge {
+  background: var(--accent);
+  color: #3a2500;
+  font-weight: 800;
+  font-size: 12px;
+  border-radius: 8px;
+  padding: 4px 7px;
+  flex-shrink: 0;
+}
+
+/* ── Traits ── */
+
+.traits-panel {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-height: 22px;
+  align-items: center;
+}
+
+.traits-empty {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.trait-chip {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+}
+
+.trait-on {
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+}
+
+/* ── Tabuleiro ── */
+
+.board-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.board-count {
+  position: absolute;
+  top: -2px;
+  right: 2px;
+  font-size: 10px;
+  color: var(--text-dim);
+  z-index: 2;
+}
+
+.board {
+  position: relative;
+  width: 100%;
+}
+
+.hex-cell {
+  position: absolute;
+  background: var(--bg-2);
+  transition: background 0.15s;
+}
+
+.hex-front {
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-2));
+}
+
+.hex-drop-ok {
+  background: color-mix(in srgb, var(--ok) 35%, var(--bg-2));
+}
+
+.board-unit {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+}
+
+/* ── Chip de unidade ── */
+
+.chip {
+  position: relative;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
+  box-shadow: inset 0 -3px 6px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 40%);
+}
+
+.chip-cost-1 { background: var(--cost-1); }
+.chip-cost-2 { background: var(--cost-2); }
+.chip-cost-3 { background: var(--cost-3); }
+.chip-cost-4 { background: var(--cost-4); }
+
+.chip-stars {
+  position: absolute;
+  top: -18%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--accent);
+  letter-spacing: -1px;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+.chip-dead {
+  filter: grayscale(1);
+  opacity: 0.25;
+}
+
+.chip-hpbar {
+  position: absolute;
+  bottom: -14%;
+  left: 8%;
+  right: 8%;
+  height: 5px;
+  background: rgb(0 0 0 / 60%);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.chip-hpbar-fill {
+  height: 100%;
+  background: var(--ok);
+}
+
+.chip-hpbar-shield {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: rgb(255 255 255 / 75%);
+}
+
+/* ── Banco ── */
+
+.bench {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.bench-slot {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 2px dashed var(--line);
+  display: grid;
+  place-items: center;
+}
+
+.bench-unit {
+  touch-action: none;
+}
+
+/* ── Loja ── */
+
+.shop {
+  margin-top: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-cards {
+  display: flex;
+  gap: 8px;
+}
+
+.shop-card {
+  flex: 1;
+  position: relative;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 108px;
+  touch-action: none;
+}
+
+.shop-card-empty {
+  opacity: 0.3;
+  border-style: dashed;
+}
+
+.shop-card-poor {
+  opacity: 0.55;
+}
+
+.shop-cost {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--elixir);
+}
+
+.shop-name {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shop-traits {
+  font-size: 8.5px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.shop-footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.elixir-badge {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--elixir);
+  min-width: 46px;
+}
+
+.btn {
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-reroll {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+}
+
+.btn-battle {
+  flex: 1;
+  background: var(--accent);
+  color: #3a2500;
+}
+
+/* ── Toast ── */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 130px;
+  transform: translateX(-50%);
+  background: var(--danger);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 8px 14px;
+  max-width: 90vw;
+  z-index: 50;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+}
