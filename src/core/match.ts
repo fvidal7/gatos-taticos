@@ -1,0 +1,327 @@
+// ── Loop de partida (Fase 2a — GDD §3.3, §3.6 e §4). ───────────────────────
+// Estado dos 4 jogadores, rodadas, economia (renda + juros), loja sorteando
+// do pool compartilhado, ações de preparação validadas, pareamento
+// round-robin com fantasma, dano ao jogador, eliminação e colocação final.
+//
+// TS puro, determinístico: toda aleatoriedade (loja) passa pelo RNG seedado
+// do match. A batalha em si já é determinística por construção.
+//
+// Bots ficam em bot.ts e são injetados em playRound(botFn) — o match não
+// conhece estratégia de bot (e a UI da Fase 2b chamará as mesmas ações
+// validadas que os bots usam).
+
+import { simulateBattle, playerDamage } from './battle.js';
+import { loadConfig, unitById } from './data.js';
+import { createRng, type Rng } from './rng.js';
+import { createPool, rollShop, type Pool } from './shop.js';
+import type {
+  Cell,
+  MatchState,
+  Pairing,
+  PairingBattle,
+  PlacedUnit,
+  PlayerState,
+  RoundResult,
+  UnitInstance,
+  UnitPlacement,
+} from './types.js';
+
+export type BotFn = (match: Match, playerId: number) => void;
+
+const BYE = -1;
+
+// Cópias-base investidas numa unidade: 1★ = 1, 2★ = 2, 3★ = 4.
+export function copiesInvested(stars: number): number {
+  return 2 ** (stars - 1);
+}
+
+/** Limite de unidades em campo na rodada (GDD 3.1): base +1 em cada rodada de upgrade. */
+export function boardLimit(round: number): number {
+  const cfg = loadConfig();
+  const ups = cfg.player.boardLimitUpRounds.filter((r) => round >= r).length;
+  return Math.min(cfg.player.boardLimitBase + ups, cfg.player.boardLimitMax);
+}
+
+export interface MatchOptions {
+  /** Nomes dos 4 jogadores (default: Jogador 1..4). */
+  nomes?: string[];
+  /** Quais jogadores são bots (default: todos). Índice = id do jogador. */
+  isBot?: boolean[];
+}
+
+export class Match {
+  readonly state: MatchState;
+  private readonly rng: Rng;
+
+  constructor(seed: number, opts: MatchOptions = {}) {
+    const cfg = loadConfig();
+    this.rng = createRng(seed);
+    const pool: Pool = createPool();
+    const players: PlayerState[] = Array.from({ length: 4 }, (_, id) => ({
+      id,
+      nome: opts.nomes?.[id] ?? `Jogador ${id + 1}`,
+      isBot: opts.isBot?.[id] ?? true,
+      hp: cfg.player.startingHp,
+      elixir: cfg.economy.startingElixir,
+      alive: true,
+      bench: [],
+      board: [],
+      shop: rollShop(this.rng, pool, 1, cfg.economy.shopSlots),
+      placement: null,
+    }));
+    this.state = { seed, round: 1, phase: 'prep', players, pool, nextUid: 1, history: [] };
+  }
+
+  // ── Consultas ──────────────────────────────────────────────────────────────
+
+  get boardLimit(): number {
+    return boardLimit(this.state.round);
+  }
+
+  player(playerId: number): PlayerState {
+    const p = this.state.players[playerId];
+    if (!p) throw new Error(`Jogador inexistente: ${playerId}`);
+    return p;
+  }
+
+  alivePlayers(): PlayerState[] {
+    return this.state.players.filter((p) => p.alive);
+  }
+
+  /** Localiza uma instância do jogador (banco ou campo). */
+  private findUnit(p: PlayerState, uid: number): { unit: UnitInstance; placed: PlacedUnit | null } {
+    const benchUnit = p.bench.find((u) => u.uid === uid);
+    if (benchUnit) return { unit: benchUnit, placed: null };
+    const placed = p.board.find((b) => b.unit.uid === uid);
+    if (placed) return { unit: placed.unit, placed };
+    throw new Error(`${p.nome}: unidade uid=${uid} não encontrada`);
+  }
+
+  private actingPlayer(playerId: number): PlayerState {
+    if (this.state.phase !== 'prep') throw new Error('Ações só na fase de preparação');
+    const p = this.player(playerId);
+    if (!p.alive) throw new Error(`${p.nome} está eliminado`);
+    return p;
+  }
+
+  // ── Ações de preparação (validadas) ────────────────────────────────────────
+
+  buy(playerId: number, slotIdx: number): UnitInstance {
+    const cfg = loadConfig();
+    const p = this.actingPlayer(playerId);
+    const unitId = p.shop[slotIdx];
+    if (unitId === undefined) throw new Error(`Slot de loja inválido: ${slotIdx}`);
+    if (unitId === null) throw new Error(`Slot ${slotIdx} está vazio`);
+    const def = unitById(unitId);
+    if (p.elixir < def.custo) throw new Error(`${p.nome}: elixir insuficiente (${p.elixir} < ${def.custo})`);
+    if (p.bench.length >= cfg.player.benchSlots) throw new Error(`${p.nome}: banco cheio`);
+    if (this.state.pool[unitId] <= 0) throw new Error(`Pool esgotado para ${unitId}`);
+    p.elixir -= def.custo;
+    this.state.pool[unitId] -= 1;
+    p.shop[slotIdx] = null;
+    const unit: UnitInstance = { uid: this.state.nextUid++, unitId, stars: 1 };
+    p.bench.push(unit);
+    return unit;
+  }
+
+  /** Venda devolve o investido − 1 (GDD 3.3) e devolve as cópias ao pool. */
+  sell(playerId: number, uid: number): number {
+    const cfg = loadConfig();
+    const p = this.actingPlayer(playerId);
+    const { unit, placed } = this.findUnit(p, uid);
+    const def = unitById(unit.unitId);
+    const copies = copiesInvested(unit.stars);
+    const refund = Math.max(0, def.custo * copies - cfg.economy.sellRefundPenalty);
+    p.elixir += refund;
+    this.state.pool[unit.unitId] += copies;
+    if (placed) p.board = p.board.filter((b) => b.unit.uid !== uid);
+    else p.bench = p.bench.filter((u) => u.uid !== uid);
+    return refund;
+  }
+
+  reroll(playerId: number): void {
+    const cfg = loadConfig();
+    const p = this.actingPlayer(playerId);
+    if (p.elixir < cfg.economy.rerollCost) throw new Error(`${p.nome}: elixir insuficiente para reroll`);
+    p.elixir -= cfg.economy.rerollCost;
+    p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
+  }
+
+  /** Posiciona (banco→campo) ou move (campo→campo) em célula LOCAL livre. */
+  place(playerId: number, uid: number, cell: Cell): void {
+    const cfg = loadConfig();
+    const p = this.actingPlayer(playerId);
+    if (cell.col < 0 || cell.col >= cfg.grid.cols || cell.row < 0 || cell.row >= cfg.grid.rowsPerSide) {
+      throw new Error(`Célula local fora do campo: (${cell.col},${cell.row})`);
+    }
+    if (p.board.some((b) => b.cell.col === cell.col && b.cell.row === cell.row)) {
+      throw new Error(`Célula (${cell.col},${cell.row}) ocupada`);
+    }
+    const { unit, placed } = this.findUnit(p, uid);
+    if (placed) {
+      placed.cell = { ...cell };
+      return;
+    }
+    if (p.board.length >= this.boardLimit) {
+      throw new Error(`${p.nome}: limite de campo atingido (${this.boardLimit})`);
+    }
+    p.bench = p.bench.filter((u) => u.uid !== uid);
+    p.board.push({ unit, cell: { ...cell } });
+  }
+
+  /** Campo → banco. */
+  bench(playerId: number, uid: number): void {
+    const cfg = loadConfig();
+    const p = this.actingPlayer(playerId);
+    const { unit, placed } = this.findUnit(p, uid);
+    if (!placed) throw new Error(`${p.nome}: unidade uid=${uid} já está no banco`);
+    if (p.bench.length >= cfg.player.benchSlots) throw new Error(`${p.nome}: banco cheio`);
+    p.board = p.board.filter((b) => b.unit.uid !== uid);
+    p.bench.push(unit);
+  }
+
+  /**
+   * Fusão manual (GDD 3.2): consome uidSrc, sobe a estrela de uidDst.
+   * O resultado fica onde uidDst estava (banco ou campo).
+   */
+  merge(playerId: number, uidSrc: number, uidDst: number): UnitInstance {
+    const cfg = loadConfig();
+    const p = this.actingPlayer(playerId);
+    if (uidSrc === uidDst) throw new Error('Fusão exige duas instâncias diferentes');
+    const src = this.findUnit(p, uidSrc);
+    const dst = this.findUnit(p, uidDst);
+    if (src.unit.unitId !== dst.unit.unitId) throw new Error('Fusão exige cópias da mesma unidade');
+    if (src.unit.stars !== dst.unit.stars) throw new Error('Fusão exige cópias do mesmo nível');
+    if (dst.unit.stars >= cfg.stars.max) throw new Error(`Nível máximo é ${cfg.stars.max}★`);
+    dst.unit.stars += 1;
+    if (src.placed) p.board = p.board.filter((b) => b.unit.uid !== uidSrc);
+    else p.bench = p.bench.filter((u) => u.uid !== uidSrc);
+    return dst.unit;
+  }
+
+  // ── Pareamento (GDD §4) ────────────────────────────────────────────────────
+  // Round-robin pelo método do círculo sobre os vivos (ordenados por id),
+  // rotacionado pelo número da rodada. Com 3 vivos entra um BYE: quem cai no
+  // BYE enfrenta o fantasma de um dos outros dois, alternado por rodada.
+
+  pairings(): Pairing[] {
+    const alive = this.alivePlayers().map((p) => p.id);
+    const round = this.state.round;
+    if (alive.length === 2) return [{ a: alive[0], b: alive[1], ghost: false }];
+
+    const seats = alive.length % 2 === 0 ? alive.slice() : [...alive, BYE];
+    const n = seats.length;
+    // método do círculo: fixa o primeiro, rotaciona o resto por (round - 1)
+    const rest = seats.slice(1);
+    const k = (round - 1) % (n - 1);
+    const rotated = [...rest.slice(k), ...rest.slice(0, k)];
+    const order = [seats[0], ...rotated];
+
+    const out: Pairing[] = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = order[i];
+      const b = order[n - 1 - i];
+      if (a === BYE || b === BYE) {
+        const solo = a === BYE ? b : a;
+        const others = alive.filter((id) => id !== solo);
+        const owner = others[(round - 1) % others.length]; // rotação do dono do fantasma
+        out.push({ a: solo, b: owner, ghost: true });
+      } else {
+        out.push({ a, b, ghost: false });
+      }
+    }
+    // ordem estável: pelo menor id da dupla
+    out.sort((x, y) => Math.min(x.a, x.b) - Math.min(y.a, y.b));
+    return out;
+  }
+
+  // ── Resolução da rodada ────────────────────────────────────────────────────
+
+  private toPlacements(p: PlayerState): UnitPlacement[] {
+    return p.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: { ...b.cell } }));
+  }
+
+  /**
+   * Fecha a preparação e resolve a rodada: bots agem, batalhas rodam, dano é
+   * aplicado, eliminações e colocações são processadas e — se a partida não
+   * acabou — a rodada seguinte começa (renda + juros, loja nova, limite novo).
+   */
+  playRound(botFn?: BotFn): RoundResult {
+    const cfg = loadConfig();
+    if (this.state.phase !== 'prep') throw new Error('A partida já terminou');
+
+    if (botFn) {
+      for (const p of this.state.players) {
+        if (p.alive && p.isBot) botFn(this, p.id);
+      }
+    }
+
+    const aliveBefore = this.alivePlayers().length;
+    const preHp = new Map(this.state.players.map((p) => [p.id, p.hp]));
+
+    const battles: PairingBattle[] = [];
+    for (const pairing of this.pairings()) {
+      const pa = this.player(pairing.a);
+      const pb = this.player(pairing.b);
+      const result = simulateBattle({
+        boardA: this.toPlacements(pa),
+        boardB: this.toPlacements(pb),
+      });
+      const dmg = playerDamage(result);
+      const damage = { a: dmg.A, b: pairing.ghost ? 0 : dmg.B }; // fantasma não recebe dano
+      pa.hp -= damage.a;
+      if (!pairing.ghost) pb.hp -= damage.b;
+      battles.push({ pairing, result, damage });
+    }
+
+    // ── Eliminações: processadas em bloco após todas as batalhas.
+    // Pior colocação primeiro; desempate entre mortos simultâneos:
+    // menor HP final → pior; depois menor HP pré-dano → pior; depois maior id → pior.
+    const dead = this.state.players.filter((p) => p.alive && p.hp <= 0);
+    dead.sort((x, y) => {
+      if (x.hp !== y.hp) return x.hp - y.hp;
+      const px = preHp.get(x.id)!;
+      const py = preHp.get(y.id)!;
+      if (px !== py) return px - py;
+      return y.id - x.id;
+    });
+    const eliminated: number[] = [];
+    let nextPlacement = aliveBefore;
+    for (const p of dead) {
+      p.alive = false;
+      p.hp = 0;
+      p.placement = nextPlacement--;
+      eliminated.push(p.id);
+      // unidades do eliminado voltam ao pool (proposta de GDD)
+      for (const u of [...p.bench, ...p.board.map((b) => b.unit)]) {
+        this.state.pool[u.unitId] += copiesInvested(u.stars);
+      }
+      p.bench = [];
+      p.board = [];
+      p.shop = p.shop.map(() => null);
+    }
+
+    const roundResult: RoundResult = { round: this.state.round, battles, eliminated };
+    this.state.history.push(roundResult);
+
+    const alive = this.alivePlayers();
+    if (alive.length <= 1) {
+      if (alive.length === 1) alive[0].placement = 1;
+      this.state.phase = 'over';
+      return roundResult;
+    }
+
+    // ── Próxima rodada: renda + juros, loja nova (grátis), limite novo.
+    this.state.round += 1;
+    for (const p of alive) {
+      const interest = Math.min(Math.floor(p.elixir / cfg.economy.interestPer), cfg.economy.interestCap);
+      p.elixir += cfg.economy.baseIncome + interest;
+      p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
+    }
+    return roundResult;
+  }
+}
+
+export function createMatch(seed: number, opts?: MatchOptions): Match {
+  return new Match(seed, opts);
+}

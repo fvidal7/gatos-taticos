@@ -6,9 +6,12 @@ import { createGrid } from '../core/grid.js';
 import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage } from '../core/battle.js';
-import { loadConfig, unitById } from '../core/data.js';
+import { loadConfig, loadUnits, unitById } from '../core/data.js';
+import { createMatch, boardLimit, type Match } from '../core/match.js';
+import { createPool, rollShop } from '../core/shop.js';
+import { greedyBot } from '../core/bot.js';
 import { randomBoard } from './gen.js';
-import type { BattleSetup, UnitPlacement } from '../core/types.js';
+import type { BattleSetup, PlayerState, UnitPlacement } from '../core/types.js';
 
 type Test = [name: string, fn: () => void];
 const tests: Test[] = [];
@@ -218,6 +221,244 @@ test('validação: célula duplicada e unidade desconhecida lançam erro', () =>
   assert.throws(() =>
     simulateBattle({ boardA: [at('nao_existe', 0, 0)], boardB: [at('recruta', 0, 0)] }),
   );
+});
+
+// ── Fase 2a: loop de partida ────────────────────────────────────────────────
+// Helpers: partida sem bots (jogadores controlados pelo teste) e injeção
+// direta de instâncias no estado — as ações validadas têm testes próprios.
+
+const NO_BOTS = { isBot: [false, false, false, false] };
+
+const humanMatch = (seed = 7): Match => createMatch(seed, NO_BOTS);
+
+const giveUnit = (m: Match, p: PlayerState, unitId: string, stars = 1) => {
+  const u = { uid: m.state.nextUid++, unitId, stars };
+  p.bench.push(u);
+  return u;
+};
+
+test('match: setup inicial — 4 vivos, HP/elixir do config, loja cheia', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  assert.equal(m.state.players.length, 4);
+  for (const p of m.state.players) {
+    assert.equal(p.hp, cfg.player.startingHp);
+    assert.equal(p.elixir, cfg.economy.startingElixir);
+    assert.equal(p.shop.length, cfg.economy.shopSlots);
+    assert.ok(p.shop.every((s) => s !== null));
+    assert.ok(p.alive);
+  }
+});
+
+test('economia: renda = base + juros (1 por 5 guardados, teto 2)', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  const [p0, p1, p2] = m.state.players;
+  p0.elixir = 4; // sem juros
+  p1.elixir = 12; // +2
+  p2.elixir = 30; // teto +2
+  m.playRound(); // tabuleiros vazios: empates, ninguém morre com HP 10
+  assert.equal(p0.elixir, 4 + cfg.economy.baseIncome);
+  assert.equal(p1.elixir, 12 + cfg.economy.baseIncome + 2);
+  assert.equal(p2.elixir, 30 + cfg.economy.baseIncome + cfg.economy.interestCap);
+});
+
+test('compra: debita custo, remove do pool compartilhado e vai para o banco', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  p.shop[0] = 'recruta'; // custo 1
+  p.elixir = 5;
+  const before = m.state.pool['recruta'];
+  const u = m.buy(0, 0);
+  assert.equal(p.elixir, 4);
+  assert.equal(m.state.pool['recruta'], before - 1);
+  assert.equal(p.shop[0], null);
+  assert.ok(p.bench.some((b) => b.uid === u.uid));
+});
+
+test('compra inválida: sem elixir, slot vazio e banco cheio lançam erro', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  const p = m.state.players[0];
+  p.shop[0] = 'lorde_carmesim'; // custo 4
+  p.elixir = 3;
+  assert.throws(() => m.buy(0, 0), /elixir/);
+  p.shop[1] = null;
+  p.elixir = 10;
+  assert.throws(() => m.buy(0, 1), /vazio/);
+  while (p.bench.length < cfg.player.benchSlots) giveUnit(m, p, 'recruta');
+  assert.throws(() => m.buy(0, 0), /banco cheio/);
+});
+
+test('venda: devolve investido − 1 e devolve as cópias ao pool (1★ e 2★)', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const before = m.state.pool['guardiao']; // custo 2
+  const u1 = giveUnit(m, p, 'guardiao');
+  m.state.pool['guardiao'] -= 1;
+  p.elixir = 0;
+  assert.equal(m.sell(0, u1.uid), 1); // 2×1 − 1
+  assert.equal(p.elixir, 1);
+  assert.equal(m.state.pool['guardiao'], before);
+
+  const u2 = giveUnit(m, p, 'guardiao', 2); // investimento 2 cópias
+  m.state.pool['guardiao'] -= 2;
+  assert.equal(m.sell(0, u2.uid), 3); // 2×2 − 1
+  assert.equal(m.state.pool['guardiao'], before);
+});
+
+test('reroll: debita 1 e re-sorteia a loja', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  const p = m.state.players[0];
+  p.elixir = 5;
+  m.reroll(0);
+  assert.equal(p.elixir, 5 - cfg.economy.rerollCost);
+  assert.equal(p.shop.length, cfg.economy.shopSlots);
+  p.elixir = 0;
+  assert.throws(() => m.reroll(0), /elixir/);
+});
+
+test('loja: custo esgotado não aparece (odds renormalizadas)', () => {
+  const pool = createPool();
+  for (const u of loadUnits()) if (u.custo === 1) pool[u.id] = 0;
+  const rng = createRng(99);
+  // rodada 1 (odds 80/20/0/0): sem custo 1, só resta custo 2
+  for (let i = 0; i < 30; i++) {
+    for (const offer of rollShop(rng, pool, 1, 3)) {
+      assert.ok(offer !== null);
+      assert.equal(unitById(offer).custo, 2);
+    }
+  }
+  // pool inteiro vazio → slots null
+  for (const u of loadUnits()) pool[u.id] = 0;
+  assert.deepEqual(rollShop(rng, pool, 1, 3), [null, null, null]);
+});
+
+test('fusão: 2 cópias idênticas sobem estrela; regras inválidas lançam erro', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const a = giveUnit(m, p, 'recruta');
+  const b = giveUnit(m, p, 'recruta');
+  const c = giveUnit(m, p, 'ladino');
+  assert.throws(() => m.merge(0, a.uid, c.uid), /mesma unidade/);
+  const merged = m.merge(0, a.uid, b.uid);
+  assert.equal(merged.stars, 2);
+  assert.equal(p.bench.filter((u) => u.unitId === 'recruta').length, 1);
+  const d = giveUnit(m, p, 'recruta'); // 1★ não funde com 2★
+  assert.throws(() => m.merge(0, d.uid, merged.uid), /mesmo nível/);
+  const e3 = giveUnit(m, p, 'recruta', 3);
+  const f3 = giveUnit(m, p, 'recruta', 3);
+  assert.throws(() => m.merge(0, e3.uid, f3.uid), new RegExp(`${cfg.stars.max}`));
+});
+
+test('boardLimit: 3 nas rodadas 1–2, sobe nas rodadas 3/5/7 até 6', () => {
+  assert.equal(boardLimit(1), 3);
+  assert.equal(boardLimit(2), 3);
+  assert.equal(boardLimit(3), 4);
+  assert.equal(boardLimit(4), 4);
+  assert.equal(boardLimit(5), 5);
+  assert.equal(boardLimit(7), 6);
+  assert.equal(boardLimit(12), 6);
+});
+
+test('posicionamento: respeita limite de campo e célula ocupada', () => {
+  const m = humanMatch(); // rodada 1 → limite 3
+  const p = m.state.players[0];
+  const us = Array.from({ length: 4 }, () => giveUnit(m, p, 'recruta'));
+  m.place(0, us[0].uid, { col: 0, row: 0 });
+  m.place(0, us[1].uid, { col: 1, row: 0 });
+  assert.throws(() => m.place(0, us[2].uid, { col: 1, row: 0 }), /ocupada/);
+  m.place(0, us[2].uid, { col: 2, row: 0 });
+  assert.throws(() => m.place(0, us[3].uid, { col: 3, row: 0 }), /limite/);
+  assert.throws(() => m.place(0, us[0].uid, { col: 0, row: 4 }), /fora do campo/);
+  m.bench(0, us[0].uid); // campo → banco abre vaga
+  m.place(0, us[3].uid, { col: 3, row: 0 });
+});
+
+test('pareamento: 4 vivos → 2 duplas cobrindo todos, oponentes rodam', () => {
+  const m = humanMatch();
+  const opponentOf0: number[] = [];
+  for (const round of [1, 2, 3]) {
+    m.state.round = round;
+    const ps = m.pairings();
+    assert.equal(ps.length, 2);
+    assert.ok(ps.every((p) => !p.ghost));
+    const ids = ps.flatMap((p) => [p.a, p.b]).sort();
+    assert.deepEqual(ids, [0, 1, 2, 3]);
+    const mine = ps.find((p) => p.a === 0 || p.b === 0)!;
+    opponentOf0.push(mine.a === 0 ? mine.b : mine.a);
+  }
+  assert.equal(new Set(opponentOf0).size, 3); // round-robin: 3 oponentes distintos
+});
+
+test('pareamento: 3 vivos → 1 dupla + fantasma com dono rodando; 2 vivos → dupla fixa', () => {
+  const m = humanMatch();
+  m.state.players[3].alive = false;
+  const ghostOwners = new Set<number>();
+  for (const round of [1, 2, 3, 4]) {
+    m.state.round = round;
+    const ps = m.pairings();
+    assert.equal(ps.length, 2);
+    const ghosts = ps.filter((p) => p.ghost);
+    assert.equal(ghosts.length, 1);
+    assert.notEqual(ghosts[0].a, ghosts[0].b);
+    ghostOwners.add(ghosts[0].b);
+  }
+  assert.ok(ghostOwners.size >= 2, 'dono do fantasma deve rodar');
+
+  m.state.players[2].alive = false;
+  const ps = m.pairings();
+  assert.equal(ps.length, 1);
+  assert.ok(!ps[0].ghost);
+});
+
+test('eliminação: HP ≤ 0 elimina, placements corretos, unidades voltam ao pool', () => {
+  const m = humanMatch();
+  const [p0, p1, p2, p3] = m.state.players;
+  const before = m.state.pool['colosso'];
+  giveUnit(m, p2, 'colosso', 2); // eliminado deve devolver 2 cópias
+  m.state.pool['colosso'] -= 2;
+  p2.hp = 1;
+  p3.hp = 1;
+  m.playRound(); // tabuleiros vazios: empate geral, −1 HP em todos
+  assert.ok(!p2.alive && !p3.alive);
+  assert.equal(p3.placement, 4); // desempate: maior id fica pior
+  assert.equal(p2.placement, 3);
+  assert.equal(m.state.pool['colosso'], before);
+  assert.equal(p2.bench.length, 0);
+  assert.ok(p0.alive && p1.alive);
+  assert.equal(m.state.phase, 'prep');
+
+  p0.hp = 1;
+  p1.hp = 1;
+  m.playRound();
+  assert.equal(m.state.phase, 'over');
+  assert.equal(p1.placement, 2);
+  assert.equal(p0.placement, 1);
+  assert.throws(() => m.playRound(), /terminou/);
+});
+
+test('partida completa de bots: termina, coloca 1º–4º e pool nunca negativo', () => {
+  const m = createMatch(42);
+  let guard = 0;
+  while (m.state.phase === 'prep' && guard++ < 50) m.playRound(greedyBot);
+  assert.equal(m.state.phase, 'over');
+  const placements = m.state.players.map((p) => p.placement).sort();
+  assert.deepEqual(placements, [1, 2, 3, 4]);
+  assert.ok(Object.values(m.state.pool).every((n) => n >= 0), 'pool não pode ficar negativo');
+  assert.ok(m.state.history.length >= 3, 'partida curta demais');
+});
+
+test('determinismo de partida: mesma seed → mesmo estado final', () => {
+  const play = (seed: number) => {
+    const m = createMatch(seed);
+    let guard = 0;
+    while (m.state.phase === 'prep' && guard++ < 50) m.playRound(greedyBot);
+    return JSON.stringify(m.state);
+  };
+  assert.equal(play(1234), play(1234));
 });
 
 // ── Runner ──────────────────────────────────────────────────────────────────
