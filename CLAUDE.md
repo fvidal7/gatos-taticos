@@ -5,7 +5,7 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
 ## Estado atual
 
 - **Fase 1 concluída**: motor de simulação headless em `/src/core` + dados em `/data`. Determinismo verificado (1000 batalhas → hash idêntico), ~0,3ms/batalha.
-- **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (bot guloso). 31 testes; partida de bots determinística no console.
+- **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (4 perfis de bot — guloso/economista/rolador/colecionador — atribuídos por seed via `variedBot`; knobs em `config.bots`). 36 testes; partida de bots determinística no console.
 - **Fase 2b concluída (aguardando playtest do Felipe)**: UI React em `/src/ui` (Vite, mobile-first, PWA) — tela única com drag-and-drop por pointer events, batalha animada por playback de `BattleEvent[]`, home/pódio/replay. Os dados entram no core por injeção (`initGameData`): CLIs usam `src/cli/node-data.ts`, a UI usa `src/ui/data-init.ts`.
 - **Fase 3 em andamento**: `npm run balance` (winrate por unidade/trait em batalhas isoladas + colocação em partidas de bots) e `npx tsx src/cli/sweep-damage.ts` (duração). Dano ao jogador já recalibrado (1/sobrevivente). Felipe vai redesenhar unidades/traits junto com o tema (tudo de uma vez) — segurar calibração fina de stats até lá; a ferramenta re-valida em ~1 min.
 

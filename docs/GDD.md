@@ -140,7 +140,12 @@ HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **1 por unidad
 
 - **4 jogadores por partida.** No MVP: 1 humano + 3 bots.
 - **Pareamento (v0.3, conforme implementação):** round-robin pelo **método do círculo** sobre os vivos ordenados por índice, rotacionado pelo número da rodada — com 4 vivos, ninguém repete oponente antes de enfrentar os outros dois. Com 3 vivos, quem cai no "bye" enfrenta o **fantasma** (cópia do tabuleiro) de um dos outros dois, alternado por rodada; o fantasma nunca recebe dano de jogador. Com 2 vivos, enfrentam-se sempre.
-- **Bots do MVP:** estratégia gulosa — compram a unidade mais cara que podem, priorizam pares para fusão, posicionam melee na frente e ranged atrás. Suficiente para validar o loop; não precisam ser bons.
+- **Bots (v0.3 — perfis):** 4 perfis determinísticos, atribuídos por seed+jogador (os 3 bots de uma partida recebem perfis distintos); knobs em `config.bots`:
+  - **guloso** — compra a mais cara que pode, prioriza pares, melee na frente / ranged atrás (o baseline do MVP);
+  - **economista** — garante corpo em campo e depois poupa múltiplos de 5 pelos juros; libera tudo na rodada 5 ou com HP ≤ 5;
+  - **rolador** — caça completadores de par com reroll (1/turno, piso de 5 elixir) para fundir cedo;
+  - **colecionador** — pontua ofertas e escala o time pela cobertura de thresholds de trait.
+  - Calibração por simulação (1000 partidas): 1º lugar 41,6% / 28% / 14% / 16% — rolador é o mais forte sem dominar (teto 45%). **Achados de design**: fusão (×1,8) domina o meta e os juros são fracos demais para sustentar o arquétipo econômico — considerar no redesign de conteúdo (candidatos: buff do teto de juros ou trait econômico da v0.2 de conteúdo).
 
 ---
 
