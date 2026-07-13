@@ -1,6 +1,8 @@
 # GDD — Autochess (nome provisório: "Merge Arena")
 
-**Versão:** 0.2 · **Data:** 12/07/2026 · **Status:** decisões de fundação travadas, aguardando validação por protótipo
+**Versão:** 0.3 · **Data:** 13/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas por protótipo (jogável no celular); decisões da implementação incorporadas
+
+**Mudanças da v0.3:** dano ao jogador recalibrado por simulação (base 2 → 0); regras de pool/loja detalhadas (renormalização de odds, devolução na venda/eliminação); venda de unidade fundida especificada; desempate de eliminações simultâneas; pareamento round-robin especificado (método do círculo, fantasma alternado); gestos de UX consolidados (compra-sobre-cópia funde; timer de preparação com botão pular).
 
 **Mudanças da v0.2:** grid quadrado → hexagonal; economia ganhou juros leves; tamanho do banco explicitado como parâmetro configurável; trait econômico anotado como candidato à v0.2 de conteúdo.
 
@@ -63,6 +65,13 @@ Sem streaks (aceleram snowball em partidas de 10 HP). Os juros leves criam a dec
 
 **Pool compartilhado:** todos os 4 jogadores compram do mesmo pool finito. Cópias no pool por unidade: custo 1 → 10, custo 2 → 8, custo 3 → 6, custo 4 → 4.
 
+Regras do pool (v0.3, conforme implementação):
+
+- O sorteio da loja **não reserva** cópias — só a compra remove do pool; duas ofertas simultâneas podem apontar para a última cópia (a validação acontece na compra).
+- Se um custo sorteável não tem nenhuma unidade com estoque, suas odds são **renormalizadas** entre os custos disponíveis; pool inteiro vazio produz slot vazio.
+- **Venda** devolve as cópias investidas ao pool (1★ = 1, 2★ = 2, 3★ = 4) e rende `custo × cópias − 1` de elixir.
+- **Jogador eliminado** devolve todas as suas unidades (banco + campo) ao pool.
+
 **Probabilidades da loja por rodada (custo 1/2/3/4):**
 
 | Rodadas | Odds |
@@ -121,14 +130,16 @@ Regras mínimas, determinísticas:
 
 ### 3.6 Dano ao jogador e eliminação
 
-HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **2 + 1 por unidade inimiga sobrevivente**. Empate (timeout com unidades vivas dos dois lados após o Frenesi): ambos perdem 1 HP. HP ≤ 0 elimina o jogador; o último vivo vence. Colocação final: 1º a 4º.
+HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **1 por unidade inimiga sobrevivente** (v0.3 — o dano base de 2 da v0.2 foi zerado após varredura de 300 partidas simuladas por candidato: com base 2 a mediana era 6 rodadas e só 2% das partidas atingiam o alvo de 8–12; com base 0 a mediana é 8 e 68% ficam no alvo, mantendo a proporcionalidade aos sobreviventes). Empate (timeout com unidades vivas dos dois lados após o Frenesi): ambos perdem 1 HP. HP ≤ 0 elimina o jogador; o último vivo vence. Colocação final: 1º a 4º.
+
+**Eliminações simultâneas (v0.3):** processadas em bloco ao fim da rodada; entre mortos na mesma rodada, fica com a pior colocação quem tiver menor HP final, depois menor HP antes do dano, depois maior índice de jogador.
 
 ---
 
 ## 4. Estrutura da partida
 
 - **4 jogadores por partida.** No MVP: 1 humano + 3 bots.
-- **Pareamento:** rotação round-robin entre os vivos. Com 3 vivos, o jogador sem par enfrenta o "fantasma" (cópia do tabuleiro) de um dos outros vivos, escolhido por rotação. Com 2 vivos, enfrentam-se sempre.
+- **Pareamento (v0.3, conforme implementação):** round-robin pelo **método do círculo** sobre os vivos ordenados por índice, rotacionado pelo número da rodada — com 4 vivos, ninguém repete oponente antes de enfrentar os outros dois. Com 3 vivos, quem cai no "bye" enfrenta o **fantasma** (cópia do tabuleiro) de um dos outros dois, alternado por rodada; o fantasma nunca recebe dano de jogador. Com 2 vivos, enfrentam-se sempre.
 - **Bots do MVP:** estratégia gulosa — compram a unidade mais cara que podem, priorizam pares para fusão, posicionam melee na frente e ranged atrás. Suficiente para validar o loop; não precisam ser bons.
 
 ---
@@ -170,17 +181,25 @@ UnitInstance { unitId, estrelas, posicao? }
 
 Layout vertical (mobile-first): barra superior com HP e avatar dos 4 jogadores → tabuleiro ao centro → banco (4 slots) → loja (3 ofertas + botão de reroll + elixir atual). Gestos: arrastar da loja para o banco/campo compra; arrastar cópia sobre cópia funde; arrastar para a loja vende. Durante a batalha, loja e banco continuam acessíveis (compras vão para o banco).
 
+Decisões de UX da v0.3 (conforme implementação):
+
+- **Comprar soltando sobre uma cópia idêntica funde direto** (compra + fusão num gesto); se a fusão for inválida, a unidade fica no banco e o motivo aparece num toast.
+- **Timer de preparação** de 30s (`config.prep.seconds`) com o botão "Batalhar" pulando a espera; o timer zera a cada rodada.
+- A batalha é resolvida instantaneamente pelo motor e a UI reproduz os eventos; durante o playback, a loja exibida já é a da rodada seguinte (compras vão para o banco, como especificado).
+- Erros de validação nunca são pré-checados pela UI: a ação vai ao motor e a recusa vira toast — garante que a regra mora num lugar só.
+- Jogador eliminado antes do fim: as rodadas restantes dos bots são resolvidas instantaneamente para fechar o pódio.
+
 ---
 
 ## 7. Roadmap
 
-| Fase | Entrega | Critério de aceite |
-|---|---|---|
-| 1. Sim headless | `/core` + `/data` rodando batalhas no Node | 1000 batalhas com mesma seed produzem resultado idêntico; testes de trait passando |
-| 2. Protótipo jogável | UI React completa, partida vs 3 bots | Partida inteira jogável no celular, início ao fim, sem crash |
-| 3. Balanceamento | script de simulação em massa | nenhuma unidade/trait com winrate isolado > 60% nos cenários de teste |
-| 4. Multiplayer | Colyseus, salas de 4, servidor simula | 4 clientes reais completam uma partida sincronizada |
-| 5. Meta | contas, progressão, "Rulers", cosméticos | fora do escopo deste documento |
+| Fase | Entrega | Critério de aceite | Status |
+|---|---|---|---|
+| 1. Sim headless | `/core` + `/data` rodando batalhas no Node | 1000 batalhas com mesma seed produzem resultado idêntico; testes de trait passando | ✅ concluída |
+| 2. Protótipo jogável | UI React completa, partida vs 3 bots | Partida inteira jogável no celular, início ao fim, sem crash | ✅ concluída (13/07/2026) |
+| 3. Balanceamento | script de simulação em massa | nenhuma unidade/trait com winrate isolado > 60% nos cenários de teste | próxima — `sweep-damage.ts` já é o embrião |
+| 4. Multiplayer | Colyseus, salas de 4, servidor simula | 4 clientes reais completam uma partida sincronizada | — |
+| 5. Meta | contas, progressão, "Rulers", cosméticos | fora do escopo deste documento | — |
 
 **Fora do escopo do MVP:** habilidades ativas por unidade (v0.2), **trait econômico** estilo Goblin do Merge Tactics — ex. "Mercador: 2/4 em campo geram +1/+2 elixir por rodada" — candidato forte para a segunda leva de conteúdo (v0.2), itens/equipamentos, Modifiers por partida, Rulers, PvE/creeps, progressão entre partidas, monetização.
 
@@ -198,3 +217,5 @@ Layout vertical (mobile-first): barra superior com HP e avatar dos 4 jogadores �
 ## 9. Validação (perguntas do playtest da Fase 2)
 
 O protótipo terá sucesso se, jogando contra bots: (a) a partida terminar em menos de 10 minutos; (b) existir mais de uma composição viável para vencer; (c) reposicionar unidades entre rodadas mudar visivelmente o resultado; (d) o jogador sentir vontade de jogar "só mais uma".
+
+**Playtest inicial (13/07/2026, celular via rede local):** roda liso, sem crash — critério de aceite da Fase 2 atendido. Duração observada com o dano da v0.2 era curta (5–8 rodadas), o que motivou a recalibração da seção 3.6. Perguntas (b), (c) e (d) seguem abertas para playtests mais longos e para a Fase 3.

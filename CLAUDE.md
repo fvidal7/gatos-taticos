@@ -1,6 +1,6 @@
 # CLAUDE.md — Merge Arena (autochess)
 
-Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Supercell: partidas de 4 jogadores, 5-8 minutos, decisões na fase de preparação, combate automático. A fonte de verdade de design é **`docs/GDD.md` (v0.2)** — consulte antes de implementar qualquer mecânica e proponha atualização do GDD quando uma decisão de design mudar.
+Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Supercell: partidas de 4 jogadores, 5-8 minutos, decisões na fase de preparação, combate automático. A fonte de verdade de design é **`docs/GDD.md` (v0.3)** — consulte antes de implementar qualquer mecânica e proponha atualização do GDD quando uma decisão de design mudar.
 
 ## Estado atual
 
