@@ -450,6 +450,174 @@ button {
   color: #fff;
 }
 
+/* ── Batalha ── */
+
+.battle-view {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+
+.battle-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battle-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.battle-clock {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.battle-frenzy {
+  color: var(--accent);
+  font-weight: 800;
+}
+
+.btn-mini {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.battle-board .hex-enemy {
+  background: color-mix(in srgb, var(--danger) 7%, var(--bg-2));
+}
+
+.battle-unit {
+  position: absolute;
+  z-index: 3;
+  transition: left 0.35s ease, top 0.35s ease;
+  pointer-events: none;
+}
+
+.battle-foe .chip {
+  outline: 2px solid rgb(255 93 108 / 55%);
+}
+
+.floaty {
+  position: absolute;
+  z-index: 10;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: 800;
+  pointer-events: none;
+  animation: floaty-rise 0.8s ease-out forwards;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
+}
+
+.floaty-dmg {
+  color: #ff9d6c;
+}
+
+.floaty-heal {
+  color: var(--ok);
+}
+
+@keyframes floaty-rise {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -22px;
+  }
+}
+
+.battle-result {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgb(10 6 24 / 55%);
+  font-size: 30px;
+  font-weight: 900;
+}
+
+.battle-win {
+  color: var(--ok);
+}
+
+.battle-loss {
+  color: var(--danger);
+}
+
+.battle-result .btn {
+  font-size: 14px;
+  padding: 10px 28px;
+}
+
+/* ── Overlays (resumo de rodada / fim) ── */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgb(10 6 24 / 70%);
+  padding: 20px;
+}
+
+.overlay-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  width: min(360px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.overlay-card h2 {
+  font-size: 17px;
+  text-align: center;
+}
+
+.summary-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.summary-line {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  background: var(--bg-2);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.summary-result {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.summary-elim {
+  font-size: 12px;
+  color: var(--danger);
+  text-align: center;
+}
+
 /* ── Toast ── */
 
 .toast {

@@ -1,0 +1,216 @@
+// ── Playback da batalha (GDD §5): a UI só anima BattleEvent[]. ──────────────
+// O resultado já foi resolvido pelo core; aqui reconstruímos o estado visual
+// tick a tick (reprocessando os eventos até o tick atual — barato e puro) e
+// avançamos com requestAnimationFrame a 10 ticks/s (1× ou 2×).
+// Tabuleiro completo 5×8 em coordenadas GLOBAIS; o lado do jogador é
+// espelhado apenas em PIXELS para ficar embaixo.
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { loadConfig } from '../../core/data.js';
+import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
+import type { BattleResult, Cell, Side } from '../../core/types.js';
+import { UnitChip } from './UnitChip.js';
+import { useElementWidth } from './PrepBoard.js';
+
+interface UnitVis {
+  idx: number;
+  side: Side;
+  unitId: string;
+  stars: number;
+  cell: Cell;
+  hp: number;
+  maxHp: number;
+  shield: number;
+  alive: boolean;
+  deadAt: number | null;
+}
+
+interface Floaty {
+  key: string;
+  idx: number; // unidade onde o número aparece
+  t: number;
+  text: string;
+  kind: 'dmg' | 'heal';
+}
+
+function replayTo(result: BattleResult, tick: number): { units: Map<number, UnitVis>; floaties: Floaty[] } {
+  const units = new Map<number, UnitVis>();
+  const floaties: Floaty[] = [];
+  const FLOATY_TICKS = 8;
+  for (const e of result.events) {
+    if (e.t > tick) break;
+    if (e.type === 'spawn') {
+      units.set(e.idx, {
+        idx: e.idx,
+        side: e.side,
+        unitId: e.unitId,
+        stars: e.stars,
+        cell: e.cell,
+        hp: e.hp,
+        maxHp: e.hp,
+        shield: e.shield,
+        alive: true,
+        deadAt: null,
+      });
+    } else if (e.type === 'move') {
+      units.get(e.idx)!.cell = e.to;
+    } else if (e.type === 'attack') {
+      const u = units.get(e.target)!;
+      u.hp = e.targetHp;
+      u.shield = e.targetShield;
+      if (tick - e.t < FLOATY_TICKS) {
+        floaties.push({ key: `a${e.t}-${e.idx}-${e.target}`, idx: e.target, t: e.t, text: `-${e.dmg}`, kind: 'dmg' });
+      }
+    } else if (e.type === 'heal') {
+      units.get(e.idx)!.hp = e.hp;
+      if (tick - e.t < FLOATY_TICKS) {
+        floaties.push({ key: `h${e.t}-${e.idx}`, idx: e.idx, t: e.t, text: `+${e.amount}`, kind: 'heal' });
+      }
+    } else if (e.type === 'death') {
+      const u = units.get(e.idx)!;
+      u.alive = false;
+      u.deadAt = e.t;
+    }
+  }
+  return { units, floaties };
+}
+
+interface Props {
+  result: BattleResult;
+  humanSide: Side;
+  title: string;
+  onDone(): void;
+}
+
+export function BattleView({ result, humanSide, title, onDone }: Props) {
+  const cfg = loadConfig();
+  const { cols, rows } = cfg.grid;
+  const tps = cfg.battle.ticksPerSecond;
+  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const [tick, setTick] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const clock = useRef({ acc: 0, last: 0 });
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+
+  const ended = tick >= result.ticks;
+
+  useEffect(() => {
+    let raf = 0;
+    clock.current.last = performance.now();
+    const step = (now: number) => {
+      clock.current.acc += (now - clock.current.last) * speedRef.current;
+      clock.current.last = now;
+      const t = Math.floor(clock.current.acc / (1000 / tps));
+      setTick(Math.min(t, result.ticks));
+      if (t < result.ticks) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [result, tps]);
+
+  const { units, floaties } = useMemo(() => replayTo(result, tick), [result, tick]);
+
+  const r = width > 0 ? radiusForWidth(width, cols) : 0;
+  const layout = hexLayout(cols, rows, r);
+  // espelhamento SÓ em pixels: lado do jogador sempre embaixo
+  const toScreen = (cell: Cell) => {
+    const p = layout.center(cell);
+    return humanSide === 'A' ? { x: p.x, y: layout.height - p.y } : { x: layout.width - p.x, y: p.y };
+  };
+
+  const frenzy = tick >= cfg.battle.frenzyStartTick;
+  const cells: Cell[] = [];
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) cells.push({ col, row });
+  }
+
+  const resultText =
+    result.winner === 'draw' ? 'Empate' : result.winner === humanSide ? 'Vitória!' : 'Derrota';
+
+  return (
+    <div className="battle-view">
+      <div className="battle-header">
+        <span className="battle-title">{title}</span>
+        <span className={`battle-clock${frenzy ? ' battle-frenzy' : ''}`}>
+          {frenzy ? '⚡ ' : ''}
+          {(tick / tps).toFixed(0)}s
+        </span>
+        <button className="btn btn-mini" onClick={() => setSpeed(speed === 1 ? 2 : 1)}>
+          {speed}×
+        </button>
+        <button className="btn btn-mini" onClick={() => setTick(result.ticks)}>
+          ≫
+        </button>
+      </div>
+      <div ref={ref} className="board battle-board" style={{ height: layout.height || undefined }}>
+        {width > 0 &&
+          cells.map((cell) => {
+            const { x, y } = toScreen(cell);
+            const mine = humanSide === 'A' ? cell.row < rows / 2 : cell.row >= rows / 2;
+            return (
+              <div
+                key={`${cell.col},${cell.row}`}
+                className={`hex-cell${mine ? '' : ' hex-enemy'}`}
+                style={{
+                  width: layout.hexW - 3,
+                  height: layout.hexH - 3,
+                  left: x - layout.hexW / 2 + 1.5,
+                  top: y - layout.hexH / 2 + 1.5,
+                  clipPath: HEX_CLIP,
+                }}
+              />
+            );
+          })}
+        {width > 0 &&
+          [...units.values()]
+            .filter((u) => u.alive || (u.deadAt !== null && tick - u.deadAt < 6))
+            .map((u) => {
+              const { x, y } = toScreen(u.cell);
+              const size = layout.hexW * 0.78;
+              return (
+                <div
+                  key={u.idx}
+                  className={`battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}`}
+                  style={{ left: x - size / 2, top: y - size / 2 }}
+                >
+                  <UnitChip
+                    unitId={u.unitId}
+                    stars={u.stars}
+                    sizePx={size}
+                    hpPct={u.hp / u.maxHp}
+                    shieldPct={u.shield / u.maxHp}
+                    dead={!u.alive}
+                  />
+                </div>
+              );
+            })}
+        {width > 0 &&
+          floaties.map((f) => {
+            const u = units.get(f.idx);
+            if (!u) return null;
+            const { x, y } = toScreen(u.cell);
+            return (
+              <span key={f.key} className={`floaty floaty-${f.kind}`} style={{ left: x, top: y - layout.hexH * 0.55 }}>
+                {f.text}
+              </span>
+            );
+          })}
+        {ended && (
+          <div className="battle-result">
+            <span
+              className={
+                result.winner === 'draw' ? '' : result.winner === humanSide ? 'battle-win' : 'battle-loss'
+              }
+            >
+              {resultText}
+            </span>
+            <button className="btn btn-battle" onClick={onDone}>
+              Continuar
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

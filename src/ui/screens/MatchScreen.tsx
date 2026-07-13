@@ -1,5 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { loadConfig } from '../../core/data.js';
 import { greedyBot } from '../../core/bot.js';
+import type { PairingBattle, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
 import { PlayersBar } from '../components/PlayersBar.js';
@@ -7,21 +9,66 @@ import { TraitsPanel } from '../components/TraitsPanel.js';
 import { PrepBoard } from '../components/PrepBoard.js';
 import { Bench } from '../components/Bench.js';
 import { Shop } from '../components/Shop.js';
+import { BattleView } from '../components/BattleView.js';
+import { RoundSummary } from '../components/RoundSummary.js';
 import { UnitChip } from '../components/UnitChip.js';
+
+type UiPhase =
+  | { kind: 'prep' }
+  | { kind: 'battle'; round: RoundResult; battle: PairingBattle }
+  | { kind: 'summary'; round: RoundResult }
+  | { kind: 'over' };
 
 interface Props {
   seed: number;
 }
 
 export function MatchScreen({ seed }: Props) {
+  const cfg = loadConfig();
   const { match, version, act, toast, dismissToast } = useMatch(seed);
   const me = match.player(HUMAN);
+  const [ui, setUi] = useState<UiPhase>({ kind: 'prep' });
+  const [secondsLeft, setSecondsLeft] = useState(cfg.prep.seconds);
 
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(dismissToast, 2500);
     return () => clearTimeout(t);
   }, [toast, dismissToast]);
+
+  const battle = () => {
+    let round: RoundResult | null = null;
+    const ok = act(() => {
+      round = match.playRound(greedyBot);
+    });
+    if (!ok || round === null) return;
+    const r: RoundResult = round;
+    const mine = r.battles.find(
+      (b) => b.pairing.a === HUMAN || (b.pairing.b === HUMAN && !b.pairing.ghost),
+    );
+    setUi(mine ? { kind: 'battle', round: r, battle: mine } : { kind: 'summary', round: r });
+  };
+
+  // Timer da preparação (config.prep.seconds); zera → batalha automática.
+  useEffect(() => {
+    if (ui.kind !== 'prep' || match.state.phase === 'over') return;
+    if (secondsLeft <= 0) {
+      battle();
+      return;
+    }
+    const t = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.kind, secondsLeft]);
+
+  const continueFromSummary = () => {
+    if (match.state.phase === 'over') {
+      setUi({ kind: 'over' });
+    } else {
+      setSecondsLeft(cfg.prep.seconds);
+      setUi({ kind: 'prep' });
+    }
+  };
 
   const onDrop = (p: DragPayload, t: DropTarget) => {
     if (p.kind === 'shop') {
@@ -55,24 +102,35 @@ export function MatchScreen({ seed }: Props) {
 
   const { drag, start } = useDnd(onDrop);
 
-  // Etapa 2b·4 substitui por timer + playback da batalha.
-  const battle = () => act(() => void match.playRound(greedyBot));
-
   const dropCell = drag?.target?.kind === 'cell' ? drag.target.cell : null;
   const mergeUid = drag?.target?.kind === 'unit' ? drag.target.uid : null;
+  const humanSide: Side = ui.kind === 'battle' && ui.battle.pairing.b === HUMAN ? 'B' : 'A';
 
   return (
     <div className="match-screen">
       <PlayersBar players={match.state.players} round={match.state.round} />
-      <TraitsPanel player={me} version={version} />
-      <PrepBoard
-        player={me}
-        boardLimit={match.boardLimit}
-        onDragStart={start}
-        dropCell={dropCell}
-        mergeUid={mergeUid}
-        draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
-      />
+      {ui.kind === 'battle' ? (
+        <BattleView
+          result={ui.battle.result}
+          humanSide={humanSide}
+          title={`Você vs ${match.player(humanSide === 'A' ? ui.battle.pairing.b : ui.battle.pairing.a).nome}${
+            ui.battle.pairing.ghost ? ' 👻' : ''
+          }`}
+          onDone={() => setUi({ kind: 'summary', round: ui.round })}
+        />
+      ) : (
+        <>
+          <TraitsPanel player={me} version={version} />
+          <PrepBoard
+            player={me}
+            boardLimit={match.boardLimit}
+            onDragStart={start}
+            dropCell={dropCell}
+            mergeUid={mergeUid}
+            draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
+          />
+        </>
+      )}
       <Bench
         player={me}
         onDragStart={start}
@@ -84,11 +142,33 @@ export function MatchScreen({ seed }: Props) {
         player={me}
         onReroll={() => act(() => match.reroll(HUMAN))}
         onBattle={battle}
-        secondsLeft={null}
+        secondsLeft={ui.kind === 'prep' ? secondsLeft : null}
+        battleDisabled={ui.kind !== 'prep'}
         onDragStart={start}
         sellDrag={drag?.payload.kind === 'unit' ? drag.payload : null}
         sellHover={drag?.target?.kind === 'sell'}
       />
+      {ui.kind === 'summary' && (
+        <RoundSummary round={ui.round} match={match} onContinue={continueFromSummary} />
+      )}
+      {ui.kind === 'over' && (
+        <div className="overlay">
+          <div className="overlay-card">
+            <h2>Fim de partida</h2>
+            <ul className="summary-list">
+              {[...match.state.players]
+                .sort((a, b) => (a.placement ?? 9) - (b.placement ?? 9))
+                .map((p) => (
+                  <li key={p.id} className="summary-line">
+                    <span>
+                      {p.placement}º {p.id === HUMAN ? 'Você' : p.nome}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        </div>
+      )}
       {drag && (
         <div className="drag-ghost" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}>
           <UnitChip
