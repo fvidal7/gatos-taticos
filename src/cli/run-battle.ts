@@ -3,10 +3,13 @@
 //
 //   npm run battle
 
+import { initFromDisk } from './node-data.js';
 import { simulateBattle, playerDamage } from '../core/battle.js';
 import { createGrid } from '../core/grid.js';
 import { loadConfig, unitById } from '../core/data.js';
 import type { BattleResult, BattleSetup, Cell } from '../core/types.js';
+
+initFromDisk();
 
 // ── Composições de exemplo ──────────────────────────────────────────────────
 // Time A "Muralha": Protetor 3 (✓2), Bruto 2 (✓2), Místico 3 (✓2)

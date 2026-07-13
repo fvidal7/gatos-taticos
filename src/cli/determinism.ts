@@ -8,9 +8,12 @@
 //          devem bater (garante que o determinismo não depende de um caso).
 
 import { createHash } from 'node:crypto';
+import { initFromDisk } from './node-data.js';
 import { simulateBattle } from '../core/battle.js';
 import { randomBoard } from './gen.js';
 import type { BattleSetup } from '../core/types.js';
+
+initFromDisk();
 
 const hash = (setup: BattleSetup): string =>
   createHash('sha256').update(JSON.stringify(simulateBattle(setup))).digest('hex');

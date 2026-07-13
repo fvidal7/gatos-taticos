@@ -5,10 +5,13 @@
 //   npm run match            (seed padrão 42)
 //   npm run match -- 1234    (seed explícita)
 
+import { initFromDisk } from './node-data.js';
 import { createMatch } from '../core/match.js';
 import { greedyBot } from '../core/bot.js';
 import { unitById } from '../core/data.js';
 import type { PlayerState } from '../core/types.js';
+
+initFromDisk();
 
 const seed = Number(process.argv[2] ?? 42);
 const match = createMatch(seed, { nomes: ['Ana', 'Beto', 'Caio', 'Duda'] });

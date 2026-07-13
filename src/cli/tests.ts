@@ -2,6 +2,7 @@
 //   npm test
 
 import assert from 'node:assert/strict';
+import { initFromDisk } from './node-data.js';
 import { createGrid } from '../core/grid.js';
 import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
@@ -12,6 +13,8 @@ import { createPool, rollShop } from '../core/shop.js';
 import { greedyBot } from '../core/bot.js';
 import { randomBoard } from './gen.js';
 import type { BattleSetup, PlayerState, UnitPlacement } from '../core/types.js';
+
+initFromDisk();
 
 type Test = [name: string, fn: () => void];
 const tests: Test[] = [];

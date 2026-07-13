@@ -1,8 +1,12 @@
-// ── Carregamento dos dados de jogo (data-driven). ──────────────────────────
+// ── Dados de jogo (data-driven) por INJEÇÃO. ────────────────────────────────
 // units.json, traits.json e config.json são a única fonte de números de
-// balanceamento. O código nunca hardcoda um stat.
+// balanceamento; o código nunca hardcoda um stat.
+//
+// O core é TS puro e roda em Node E no browser, então ele não lê arquivos:
+// quem inicia o processo injeta os dados uma vez via initGameData —
+//  - CLIs: src/cli/node-data.ts (readFileSync);
+//  - UI:   src/ui/data-init.ts (import estático resolvido pelo Vite).
 
-import { readFileSync } from 'node:fs';
 import type { TraitDef, UnitDef } from './types.js';
 
 export interface GameConfig {
@@ -34,43 +38,49 @@ export interface GameConfig {
   playerDamage: { base: number; perSurvivor: number; drawDamage: number };
   shopOdds: { untilRound: number; odds: number[] }[];
   poolCopies: Record<string, number>;
+  prep: { seconds: number };
 }
 
-function loadJson<T>(relPath: string): T {
-  const url = new URL(`../../data/${relPath}`, import.meta.url);
-  return JSON.parse(readFileSync(url, 'utf-8')) as T;
+export interface GameData {
+  units: UnitDef[];
+  traits: TraitDef[];
+  config: GameConfig;
 }
 
-let cache: {
-  units?: UnitDef[];
-  traits?: TraitDef[];
-  config?: GameConfig;
-} = {};
+let data: GameData | null = null;
 
-export function loadUnits(): UnitDef[] {
-  if (!cache.units) {
-    const units = loadJson<UnitDef[]>('units.json');
-    const traitIds = new Set(loadTraits().map((t) => t.id));
-    for (const u of units) {
-      for (const t of u.traits) {
-        if (!traitIds.has(t)) {
-          throw new Error(`units.json: unidade "${u.id}" referencia trait desconhecido "${t}"`);
-        }
+/** Injeta os dados de jogo (uma vez por processo). Valida referências cruzadas. */
+export function initGameData(d: GameData): void {
+  const traitIds = new Set(d.traits.map((t) => t.id));
+  for (const u of d.units) {
+    for (const t of u.traits) {
+      if (!traitIds.has(t)) {
+        throw new Error(`units.json: unidade "${u.id}" referencia trait desconhecido "${t}"`);
       }
     }
-    cache.units = units;
   }
-  return cache.units;
+  data = d;
+}
+
+function required(): GameData {
+  if (!data) {
+    throw new Error(
+      'Dados de jogo não inicializados — chame initGameData() (CLI: node-data.ts; UI: data-init.ts)',
+    );
+  }
+  return data;
+}
+
+export function loadUnits(): UnitDef[] {
+  return required().units;
 }
 
 export function loadTraits(): TraitDef[] {
-  if (!cache.traits) cache.traits = loadJson<TraitDef[]>('traits.json');
-  return cache.traits;
+  return required().traits;
 }
 
 export function loadConfig(): GameConfig {
-  if (!cache.config) cache.config = loadJson<GameConfig>('config.json');
-  return cache.config;
+  return required().config;
 }
 
 export function unitById(id: string): UnitDef {
@@ -85,7 +95,7 @@ export function traitById(id: string): TraitDef {
   return t;
 }
 
-/** Limpa o cache (útil em testes que mexem nos dados). */
+/** Desfaz a injeção (útil em testes que trocam os dados). */
 export function resetDataCache(): void {
-  cache = {};
+  data = null;
 }
