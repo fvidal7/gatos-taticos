@@ -6,8 +6,8 @@
 // Perfis (Frente 2): guloso (baseline), economista, rolador, colecionador —
 // ver a definição de cada um em PROFILES; knobs numéricos em config.bots.
 
-import { loadConfig, unitById } from './data.js';
-import { copiesInvested, type Match } from './match.js';
+import { loadConfig, loadTraits, unitById } from './data.js';
+import { copiesInvested, type BotFn, type Match } from './match.js';
 import type { PlayerState, UnitInstance } from './types.js';
 
 const COL_ORDER = [2, 1, 3, 0, 4]; // colunas centrais primeiro
@@ -63,8 +63,10 @@ interface BuyPolicy {
   /** elixir que o perfil se recusa a gastar neste turno */
   reserve(p: PlayerState, round: number): number;
   maxRerolls: number;
+  /** elixir mínimo que deve sobrar além do custo do reroll para valer rolar */
+  rerollFloor: number;
   /** decide a compra entre as ofertas pagáveis; null = prefere reroll/parar */
-  choose(options: Offer[]): Offer | null;
+  choose(options: Offer[], rerollsLeft: number): Offer | null;
 }
 
 /** Loop de compra compartilhado: funde → compra pela política → reroll se ela recusar. */
@@ -77,15 +79,17 @@ function buyPhase(match: Match, playerId: number, policy: BuyPolicy): void {
     if (p.bench.length >= cfg.player.benchSlots) return;
 
     const budget = p.elixir - policy.reserve(p, match.state.round);
+    const canReroll =
+      budget >= cfg.economy.rerollCost + policy.rerollFloor && rerolls < policy.maxRerolls;
     const options = shopOffers(match, playerId).filter((o) => o.custo <= budget);
-    const pick = options.length > 0 ? policy.choose(options) : null;
+    const pick = options.length > 0 ? policy.choose(options, canReroll ? policy.maxRerolls - rerolls : 0) : null;
 
     if (pick) {
       match.buy(playerId, pick.slot);
       continue;
     }
     // política recusou (ou nada pagável): tenta reroll dentro do orçamento
-    if (budget >= cfg.economy.rerollCost + 2 && rerolls < policy.maxRerolls) {
+    if (canReroll) {
       match.reroll(playerId);
       rerolls++;
       continue;
@@ -157,8 +161,155 @@ export function greedyBot(match: Match, playerId: number): void {
   buyPhase(match, playerId, {
     reserve: () => 0,
     maxRerolls: bots.gulosoMaxRerolls,
+    rerollFloor: 2,
     choose: greedyChoose,
   });
   mergeAllPairs(match, playerId);
   positionPhase(match, playerId, teamByCost);
+}
+
+// ── Perfis da Frente 2 ───────────────────────────────────────────────────────
+
+export type BotProfile = 'guloso' | 'economista' | 'rolador' | 'colecionador';
+export const PROFILES: readonly BotProfile[] = ['guloso', 'economista', 'rolador', 'colecionador'];
+
+/**
+ * Economista: preserva juros — guarda múltiplos de 5 (até o teto do config) e
+ * só gasta o excedente; libera tudo na rodada de gatilho ou com HP baixo.
+ */
+function economistaBot(match: Match, playerId: number): void {
+  const cfg = loadConfig();
+  const bots = cfg.bots;
+  buyPhase(match, playerId, {
+    reserve: (p, round) => {
+      if (round >= bots.economistaRodadaGastar || p.hp <= bots.economistaHpDesespero) return 0;
+      return Math.min(
+        bots.economistaTetoPoupanca,
+        Math.floor(p.elixir / cfg.economy.interestPer) * cfg.economy.interestPer,
+      );
+    },
+    maxRerolls: 0, // reroll corrói os juros — economista nunca rola
+    rerollFloor: 0,
+    choose: greedyChoose,
+  });
+  mergeAllPairs(match, playerId);
+  positionPhase(match, playerId, teamByCost);
+}
+
+/**
+ * Rolador: caça pares para fundir cedo — compra qualquer completador de par;
+ * sem completador na loja, prefere reroll enquanto tiver fôlego; esgotado o
+ * fôlego, compra como o guloso para não desperdiçar o turno.
+ */
+function roladorBot(match: Match, playerId: number): void {
+  const bots = loadConfig().bots;
+  buyPhase(match, playerId, {
+    reserve: () => 0,
+    maxRerolls: bots.roladorMaxRerolls,
+    rerollFloor: bots.roladorReservaMin,
+    choose: (options, rerollsLeft) => {
+      const pares = options.filter((o) => o.par);
+      if (pares.length > 0) return greedyChoose(pares);
+      return rerollsLeft > 0 ? null : greedyChoose(options);
+    },
+  });
+  mergeAllPairs(match, playerId);
+  positionPhase(match, playerId, teamByCost);
+}
+
+/**
+ * Colecionador: maximiza traits ativos — pontua ofertas e escala o time pela
+ * cobertura de unidades DISTINTAS rumo aos thresholds (lidos de traits.json).
+ */
+function colecionadorBot(match: Match, playerId: number): void {
+  const cfg = loadConfig();
+  const p = match.player(playerId);
+
+  // pontos por adicionar a unidade `unitId` a um conjunto com `count` distintas do trait
+  const thresholdCounts = new Map(loadTraits().map((t) => [t.id, t.thresholds.map((th) => th.count)]));
+  const gain = (traitId: string, count: number): number =>
+    (thresholdCounts.get(traitId) ?? []).includes(count + 1) ? 3 : 1;
+
+  const distinctByTrait = (unitIds: Iterable<string>): Map<string, Set<string>> => {
+    const map = new Map<string, Set<string>>();
+    for (const id of unitIds) {
+      for (const traitId of unitById(id).traits) {
+        if (!map.has(traitId)) map.set(traitId, new Set());
+        map.get(traitId)!.add(id);
+      }
+    }
+    return map;
+  };
+
+  buyPhase(match, playerId, {
+    reserve: () => 0,
+    maxRerolls: cfg.bots.gulosoMaxRerolls,
+    rerollFloor: 2,
+    choose: (options) => {
+      const owned = new Set(allUnits(p).map((u) => u.unitId));
+      const counts = distinctByTrait(owned);
+      const score = (o: Offer): number => {
+        if (owned.has(o.unitId)) return 1; // cópia = valor de fusão, não de trait
+        return unitById(o.unitId).traits.reduce(
+          (s, t) => s + gain(t, counts.get(t)?.size ?? 0),
+          0,
+        );
+      };
+      const sorted = [...options].sort(
+        (a, b) => score(b) - score(a) || b.custo - a.custo || a.slot - b.slot,
+      );
+      return sorted[0];
+    },
+  });
+  mergeAllPairs(match, playerId);
+
+  // titulares por cobertura de traits (greedy marginal), completando por valor
+  const teamByTraits: TeamSelector = (units, limit) => {
+    const chosen: UnitInstance[] = [];
+    const remaining = [...units].sort((a, b) => a.uid - b.uid);
+    const counts = new Map<string, Set<string>>();
+    const value = (u: UnitInstance) => unitById(u.unitId).custo * copiesInvested(u.stars);
+    while (chosen.length < limit && remaining.length > 0) {
+      let best: UnitInstance | null = null;
+      let bestScore = -1;
+      for (const u of remaining) {
+        let marginal = 0;
+        for (const traitId of unitById(u.unitId).traits) {
+          const set = counts.get(traitId);
+          if (!set || !set.has(u.unitId)) marginal += gain(traitId, set?.size ?? 0);
+        }
+        const s = marginal * 1000 + value(u); // trait primeiro, valor como desempate
+        if (s > bestScore) {
+          bestScore = s;
+          best = u;
+        }
+      }
+      if (!best) break;
+      chosen.push(best);
+      remaining.splice(remaining.indexOf(best), 1);
+      for (const traitId of unitById(best.unitId).traits) {
+        if (!counts.has(traitId)) counts.set(traitId, new Set());
+        counts.get(traitId)!.add(best.unitId);
+      }
+    }
+    return chosen;
+  };
+  positionPhase(match, playerId, teamByTraits);
+}
+
+export const botByProfile: Record<BotProfile, BotFn> = {
+  guloso: greedyBot,
+  economista: economistaBot,
+  rolador: roladorBot,
+  colecionador: colecionadorBot,
+};
+
+/** Perfil determinístico por seed+jogador (mesma seed → mesma partida). */
+export function profileFor(seed: number, playerId: number): BotProfile {
+  return PROFILES[Math.abs(seed + playerId) % PROFILES.length];
+}
+
+/** Bot com perfil variado por partida — os 3 bots de uma partida recebem perfis distintos. */
+export function variedBot(match: Match, playerId: number): void {
+  botByProfile[profileFor(match.state.seed, playerId)](match, playerId);
 }

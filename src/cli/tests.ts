@@ -10,7 +10,7 @@ import { simulateBattle, playerDamage } from '../core/battle.js';
 import { loadConfig, loadUnits, unitById } from '../core/data.js';
 import { createMatch, boardLimit, type Match } from '../core/match.js';
 import { createPool, rollShop } from '../core/shop.js';
-import { greedyBot } from '../core/bot.js';
+import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
 import { randomBoard } from './gen.js';
 import type { BattleSetup, PlayerState, UnitPlacement } from '../core/types.js';
 
@@ -452,6 +452,75 @@ test('partida completa de bots: termina, coloca 1º–4º e pool nunca negativo'
   assert.deepEqual(placements, [1, 2, 3, 4]);
   assert.ok(Object.values(m.state.pool).every((n) => n >= 0), 'pool não pode ficar negativo');
   assert.ok(m.state.history.length >= 3, 'partida curta demais');
+});
+
+// ── Perfis de bot (Frente 2) ────────────────────────────────────────────────
+
+test('perfis: atribuição por seed é determinística e cobre os 4 perfis', () => {
+  for (let pid = 0; pid < 4; pid++) {
+    assert.equal(profileFor(42, pid), profileFor(42, pid));
+  }
+  const numa = new Set([0, 1, 2, 3].map((pid) => profileFor(42, pid)));
+  assert.equal(numa.size, 4); // seeds consecutivos por jogador → 4 perfis distintos
+  assert.deepEqual([...PROFILES].sort(), [...numa].sort());
+});
+
+test('economista: preserva múltiplos de 5 cedo; gasta na rodada de gatilho', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  const p = m.state.players[0];
+  p.shop = ['lorde_carmesim', 'colosso', 'guardiao']; // 4+3+2 = dá para gastar tudo
+  p.elixir = 9;
+  botByProfile.economista(m, 0);
+  assert.ok(p.elixir >= 5, `economista gastou os juros (sobrou ${p.elixir})`);
+  assert.ok(p.board.length > 0, 'economista deve posicionar o que comprou');
+
+  m.state.round = cfg.bots.economistaRodadaGastar;
+  p.shop = ['lorde_carmesim', 'colosso', 'guardiao'];
+  p.elixir = 9;
+  p.bench = [];
+  botByProfile.economista(m, 0);
+  assert.ok(p.elixir < 5, `na rodada de gastar deveria soltar a poupança (sobrou ${p.elixir})`);
+});
+
+test('rolador: completa par antes de comprar unidade mais cara', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  giveUnit(m, p, 'recruta');
+  m.state.pool['recruta'] -= 1;
+  p.shop = ['lorde_carmesim', 'recruta', 'colosso'];
+  p.elixir = 5; // paga o lorde (4), mas o par de recruta (1) vem primeiro
+  botByProfile.rolador(m, 0);
+  const recruta2 = [...p.bench, ...p.board.map((b) => b.unit)].find(
+    (u) => u.unitId === 'recruta' && u.stars === 2,
+  );
+  assert.ok(recruta2, 'rolador deveria ter fundido recruta 2★');
+});
+
+test('colecionador: prefere a oferta que ativa threshold de trait', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  giveUnit(m, p, 'recruta'); // protetor + bruto (1 distinto em cada)
+  m.state.pool['recruta'] -= 1;
+  p.shop = ['morcego', 'guardiao', null]; // morcego custo 1 (score baixo) vs guardiao custo 2 (ativa protetor ✓2)
+  p.elixir = 2; // só dá para UMA compra
+  botByProfile.colecionador(m, 0);
+  const owned = [...p.bench, ...p.board.map((b) => b.unit)].map((u) => u.unitId);
+  assert.ok(owned.includes('guardiao'), 'colecionador deveria escolher guardiao (ativa Protetor ✓2)');
+  assert.ok(!owned.includes('morcego'));
+});
+
+test('variedBot: partida termina, placements 1–4, pool ok e mesma seed → mesmo estado', () => {
+  const play = (seed: number) => {
+    const m = createMatch(seed);
+    let guard = 0;
+    while (m.state.phase === 'prep' && guard++ < 50) m.playRound(variedBot);
+    assert.equal(m.state.phase, 'over');
+    assert.deepEqual(m.state.players.map((p) => p.placement).sort(), [1, 2, 3, 4]);
+    assert.ok(Object.values(m.state.pool).every((n) => n >= 0));
+    return JSON.stringify(m.state);
+  };
+  assert.equal(play(5555), play(5555));
 });
 
 test('determinismo de partida: mesma seed → mesmo estado final', () => {
