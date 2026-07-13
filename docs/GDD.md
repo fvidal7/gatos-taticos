@@ -1,6 +1,8 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.3 · **Data:** 13/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas por protótipo (jogável no celular); decisões da implementação incorporadas
+**Versão:** 0.4 · **Data:** 13/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema Gatos Táticos aplicado (leva 1)
+
+**Mudanças da v0.4:** tema felino aplicado ao MVP — 6 traits (origens Rua/Selvagem/Burguês + classes Arranhadores/Bolas de Pelo/Caçadores) e 12 gatos (seção 3.4); nova categoria de efeito de trait: **economia de partida** (`incomePerRound`, Gatos Burgueses) — responde ao achado "juros fracos" da simulação; roadmap de conteúdo em levas (seção 3.7). Design completo do tema em `docs/GDD-tema-gatos.md`.
 
 **Mudanças da v0.3:** dano ao jogador recalibrado por simulação (base 2 → 0); regras de pool/loja detalhadas (renormalização de odds, devolução na venda/eliminação); venda de unidade fundida especificada; desempate de eliminações simultâneas; pareamento round-robin especificado (método do círculo, fantasma alternado); gestos de UX consolidados (compra-sobre-cópia funde; timer de preparação com botão pular).
 
@@ -87,37 +89,47 @@ Regras do pool (v0.3, conforme implementação):
 
 **Sem habilidades ativas no MVP (v0.1).** Toda a profundidade vem de atributos, traits e posicionamento. Habilidades por unidade entram na v0.2, depois que o core loop estiver validado.
 
-#### Traits
+#### Traits (v0.4 — tema Gatos, leva 1)
+
+Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gatos.md`). Leva 1: origens Rua/Selvagem/Burguês + classes Arranhadores/Bolas de Pelo/Caçadores.
 
 | Trait | 2 unidades | 4 unidades | Implementação |
 |---|---|---|---|
-| Protetor | −20% dano recebido | −35% dano recebido | multiplicador de dano recebido |
-| Bruto | +20% HP máx | +40% HP máx | multiplicador de HP na montagem |
-| Caçador | +25% vel. de ataque | +50% vel. de ataque | multiplicador de attack speed |
-| Assassino | spawnam na retaguarda inimiga | idem + 25% dano | teleporte no início da batalha |
-| Místico | escudo inicial de 20% do HP | escudo de 40% do HP | HP temporário no início |
-| Vampírico | 15% de roubo de vida | 30% de roubo de vida | cura = dano causado × X |
+| Gatos de Rua (origem) | +15% roubo de vida | +30% | cura = dano causado × X |
+| Gatos Selvagens (origem) | +25% vel. de ataque | +50% | multiplicador de attack speed |
+| Gatos Burgueses (origem) | +1 elixir/rodada | +2 elixir/rodada | efeito de economia de partida |
+| Arranhadores (classe) | spawnam na retaguarda inimiga | idem + 25% dano | teleporte no início da batalha |
+| Bolas de Pelo (classe) | +20% HP máx | +40% HP e −15% dano recebido | multiplicadores de HP/dano recebido |
+| Caçadores (classe) | +15% dano | +30% dano | multiplicador de dano causado |
 
-Todos os efeitos são multiplicadores de atributo ou eventos de início de batalha — nada exige lógica de habilidade em tempo real, mantendo a simulação simples.
+Todos os efeitos são multiplicadores de atributo, eventos de início de batalha **ou efeitos de economia de partida** (v0.4: aplicados na virada de rodada aos portadores em campo — ex.: Gatos Burgueses) — nada exige lógica de habilidade em tempo real, mantendo a simulação simples.
 
-#### Unidades (atributos 1★)
+#### Unidades (atributos 1★, v0.4 — os 12 gatos)
 
-| Unidade | Custo | Traits | HP | ATK | Vel. atq (atq/s) | Alcance |
+| Unidade | Custo | Origem/Classe | HP | ATK | Vel. atq (atq/s) | Alcance |
 |---|---|---|---|---|---|---|
-| Recruta | 1 | Protetor, Bruto | 700 | 40 | 0,7 | 1 |
-| Arqueira | 1 | Caçador, Místico | 450 | 50 | 0,9 | 3 |
-| Ladino | 1 | Assassino, Caçador | 500 | 55 | 1,0 | 1 |
-| Morcego | 1 | Vampírico, Assassino | 420 | 45 | 1,2 | 1 |
-| Guardião | 2 | Protetor, Místico | 950 | 50 | 0,65 | 1 |
-| Lanceiro | 2 | Bruto, Caçador | 800 | 65 | 0,8 | 1 |
-| Cultista | 2 | Vampírico, Místico | 550 | 65 | 0,85 | 3 |
-| Sombra | 2 | Assassino, Místico | 600 | 75 | 0,95 | 1 |
-| Colosso | 3 | Protetor, Bruto | 1400 | 60 | 0,6 | 1 |
-| Berserker | 3 | Bruto, Caçador | 1000 | 90 | 0,95 | 1 |
-| Espectro | 3 | Assassino, Vampírico | 750 | 95 | 1,0 | 1 |
-| Lorde Carmesim | 4 | Protetor, Vampírico | 1600 | 110 | 0,8 | 1 |
+| Vira-lata Caramelo | 1 | Rua/Arranhador | 500 | 55 | 1,0 | 1 |
+| Frajola de Beco | 1 | Rua/Bola de Pelo | 700 | 40 | 0,7 | 1 |
+| Gato-do-Mato | 1 | Selvagem/Arranhador | 420 | 45 | 1,2 | 1 |
+| Gato de Madame | 1 | Burguês/Arranhador | 450 | 50 | 1,0 | 1 |
+| Gato de Telhado | 2 | Rua/Caçador | 500 | 60 | 0,9 | 3 |
+| Bengal | 2 | Selvagem/Caçador | 550 | 70 | 0,85 | 3 |
+| Siamês | 2 | Burguês/Caçador | 550 | 65 | 0,85 | 3 |
+| Persa | 3 | Burguês/Bola de Pelo | 1400 | 60 | 0,6 | 1 |
+| Savannah | 3 | Selvagem/Arranhador | 750 | 95 | 1,0 | 1 |
+| Maneki-Neko | 3 | Burguês/Caçador | 700 | 85 | 0,9 | 3 |
+| Maine Coon | 4 | Selvagem/Bola de Pelo | 1600 | 110 | 0,8 | 1 |
+| Norueguês da Floresta | 4 | Rua/Bola de Pelo | 1750 | 100 | 0,8 | 1 |
 
-Números iniciais para playtest — serão calibrados por simulação em massa na Fase 3. Nomes e tema visual são placeholders (ver seção 8, Questões em aberto).
+Contagem por trait (4 distintas cada): Rua = Vira-lata, Frajola, Telhado, Norueguês · Selvagem = Gato-do-Mato, Bengal, Savannah, Maine Coon · Burguês = Madame, Siamês, Persa, Maneki · Arranhador = Vira-lata, Gato-do-Mato, Madame, Savannah · Bola de Pelo = Frajola, Persa, Maine Coon, Norueguês · Caçador = Telhado, Bengal, Siamês, Maneki.
+
+Notas da leva 1: Siamês e Maneki-Neko entram como Caçadores até a classe Miador existir; Savannah como Arranhador; Gato de Madame, Gato de Telhado e Gato-do-Mato preenchem lacunas do catálogo (renomeáveis). Stats herdados dos 12 do MVP anterior por custo/função — calibração contínua via `npm run balance`.
+
+#### Roadmap de conteúdo (3.7)
+
+- **Leva 2**: origens Místico e Internet + classes Dorminhoco e Curioso (sprites Mau Egípcio, Ragdoll e Gatinho Laranja já prontos). Motor: timer de sono (Dorminhoco), evento de início seedado (Curioso/Internet — usa o `seed` reservado de `BattleSetup`).
+- **v0.2 de conteúdo (habilidades)**: mana/habilidades ativas (Miadores, bênção de Bastet), Gatos Pretos (crítico/esquiva), Apartamento (território — requer redesenho: melee abandona o hex inicial ao perseguir), lendárias custo 5 (Schrödinger, O Laranja, Bastet, Dom Bigodes), mecânicas assinatura completas (sete vidas, zoomies, bola de pelo ao morrer, sangramento).
+- **Sistemas futuros**: itens (Catnip), Caixas de Papelão.
 
 ### 3.5 IA de combate
 

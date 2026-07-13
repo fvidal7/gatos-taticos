@@ -1,8 +1,15 @@
 # Gatos Táticos — GDD do Tema (v0.1)
 
-Complemento temático ao GDD v0.2 do jogo base. Define origens, classes,
-unidades e mecânicas globais do tema felino. Números de balanceamento são
-placeholders a validar no motor de simulação.
+Complemento temático ao GDD do jogo base (`docs/GDD.md`). Define origens,
+classes, unidades e mecânicas globais do tema felino. Números de
+balanceamento são placeholders a validar no motor de simulação.
+
+> **Estado de implementação (GDD v0.4, leva 1)**: origens Rua/Selvagem/Burguês
+> e classes Arranhadores/Bolas de Pelo/Caçadores estão NO JOGO (versões MVP dos
+> efeitos — a mecânica assinatura completa de cada trait vem com o sistema de
+> habilidades). Místico/Internet + Dorminhoco/Curioso são a leva 2. Thresholds
+> do MVP: 2/4 (2/4/6 fica para quando o limite de campo comportar). Fusão: 2
+> cópias (decisão travada do GDD base).
 
 ## Estrutura
 
