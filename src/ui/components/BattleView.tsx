@@ -5,12 +5,26 @@
 // Tabuleiro completo 5×8 em coordenadas GLOBAIS; o lado do jogador é
 // espelhado apenas em PIXELS para ficar embaixo.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadConfig } from '../../core/data.js';
 import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
 import type { BattleResult, Cell, Side } from '../../core/types.js';
 import { UnitChip } from './UnitChip.js';
-import { useElementWidth } from './PrepBoard.js';
+
+function useElementSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight });
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size];
+}
 
 interface UnitVis {
   idx: number;
@@ -86,7 +100,7 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
   const cfg = loadConfig();
   const { cols, rows } = cfg.grid;
   const tps = cfg.battle.ticksPerSecond;
-  const [ref, width] = useElementWidth<HTMLDivElement>();
+  const [ref, size] = useElementSize<HTMLDivElement>();
   const [tick, setTick] = useState(0);
   const [speed, setSpeed] = useState(1);
   const clock = useRef({ acc: 0, last: 0 });
@@ -111,7 +125,11 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
 
   const { units, floaties } = useMemo(() => replayTo(result, tick), [result, tick]);
 
-  const r = width > 0 ? radiusForWidth(width, cols) : 0;
+  // raio limitado pela LARGURA e pela ALTURA disponíveis (telas curtas)
+  const width = size.w;
+  const rW = width > 0 ? radiusForWidth(width, cols) : 0;
+  const rH = size.h > 0 ? size.h / (0.75 * (rows - 1) + 1) / 2 : rW;
+  const r = Math.min(rW, rH || rW);
   const layout = hexLayout(cols, rows, r);
   // espelhamento SÓ em pixels: lado do jogador sempre embaixo
   const toScreen = (cell: Cell) => {
@@ -143,7 +161,11 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
           ≫
         </button>
       </div>
-      <div ref={ref} className="board battle-board" style={{ height: layout.height || undefined }}>
+      <div ref={ref} className="battle-board-wrap">
+        <div
+          className="board battle-board"
+          style={{ width: layout.width || undefined, height: layout.height || undefined }}
+        >
         {width > 0 &&
           cells.map((cell) => {
             const { x, y } = toScreen(cell);
@@ -196,20 +218,21 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
               </span>
             );
           })}
-        {ended && (
-          <div className="battle-result">
-            <span
-              className={
-                result.winner === 'draw' ? '' : result.winner === humanSide ? 'battle-win' : 'battle-loss'
-              }
-            >
-              {resultText}
-            </span>
-            <button className="btn btn-battle" onClick={onDone}>
-              Continuar
-            </button>
-          </div>
-        )}
+          {ended && (
+            <div className="battle-result">
+              <span
+                className={
+                  result.winner === 'draw' ? '' : result.winner === humanSide ? 'battle-win' : 'battle-loss'
+                }
+              >
+                {resultText}
+              </span>
+              <button className="btn btn-battle" onClick={onDone}>
+                Continuar
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

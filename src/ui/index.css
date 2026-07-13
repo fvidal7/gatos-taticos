@@ -456,7 +456,18 @@ button {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1;
   min-height: 0;
+}
+
+.battle-board-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.battle-board {
+  margin: 0 auto;
 }
 
 .battle-header {

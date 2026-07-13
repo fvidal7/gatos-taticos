@@ -5,17 +5,23 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
 ## Estado atual
 
 - **Fase 1 concluída**: motor de simulação headless em `/src/core` + dados em `/data`. Determinismo verificado (1000 batalhas → hash idêntico), ~0,3ms/batalha.
-- **Fase 2a concluída (aguardando revisão do Felipe)**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (bot guloso). 31 testes passando; partida completa de bots determinística no console.
-- **Fase 2b pendente**: UI React (Vite + TS, mobile-first) por cima do core.
+- **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (bot guloso). 31 testes; partida de bots determinística no console.
+- **Fase 2b concluída (aguardando playtest do Felipe)**: UI React em `/src/ui` (Vite, mobile-first, PWA) — tela única com drag-and-drop por pointer events, batalha animada por playback de `BattleEvent[]`, home/pódio/replay. Os dados entram no core por injeção (`initGameData`): CLIs usam `src/cli/node-data.ts`, a UI usa `src/ui/data-init.ts`.
+- **Próximo**: playtest (perguntas do GDD §9) e Fase 3 (balanceamento). Partidas estão terminando em 5–8 rodadas vs alvo de 8–12 — knob de ajuste é `playerDamage`, não a economia.
 
 ## Comandos
 
 ```bash
+npm run dev           # UI no browser (Vite, porta 5173)
+npm run build         # build de produção (PWA)
+npm run typecheck     # tsc -p . (core+cli, sem DOM) && tsc -p tsconfig.ui.json (UI)
 npm run battle        # batalha de demonstração no console
 npm run match         # partida completa de 4 bots no console (npm run match -- <seed>)
 npm test              # suíte de testes do core (deve SEMPRE passar antes de commit)
 npm run determinism   # verificação de determinismo (rodar após mexer em battle.ts/grid.ts)
 ```
+
+Regra 1 na prática: o `tsconfig.json` raiz não tem lib DOM — se alguém importar UI no core, o typecheck quebra. A UI nunca muta `MatchState` diretamente; toda ação passa pelos métodos validados de `Match` (em dev, `window.__match`/`__refresh` existem só para depuração).
 
 ## Regras invioláveis do projeto
 
