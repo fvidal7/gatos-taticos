@@ -1,0 +1,56 @@
+[
+  {
+    "id": "protetor",
+    "nome": "Protetor",
+    "thresholds": [
+      { "count": 2, "effects": [{ "type": "damageTakenMult", "value": 0.8 }] },
+      { "count": 4, "effects": [{ "type": "damageTakenMult", "value": 0.65 }] }
+    ]
+  },
+  {
+    "id": "bruto",
+    "nome": "Bruto",
+    "thresholds": [
+      { "count": 2, "effects": [{ "type": "hpMult", "value": 1.2 }] },
+      { "count": 4, "effects": [{ "type": "hpMult", "value": 1.4 }] }
+    ]
+  },
+  {
+    "id": "cacador",
+    "nome": "Caçador",
+    "thresholds": [
+      { "count": 2, "effects": [{ "type": "attackSpeedMult", "value": 1.25 }] },
+      { "count": 4, "effects": [{ "type": "attackSpeedMult", "value": 1.5 }] }
+    ]
+  },
+  {
+    "id": "assassino",
+    "nome": "Assassino",
+    "thresholds": [
+      { "count": 2, "effects": [{ "type": "backlineSpawn" }] },
+      {
+        "count": 4,
+        "effects": [
+          { "type": "backlineSpawn" },
+          { "type": "damageDealtMult", "value": 1.25 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mistico",
+    "nome": "Místico",
+    "thresholds": [
+      { "count": 2, "effects": [{ "type": "shieldPct", "value": 0.2 }] },
+      { "count": 4, "effects": [{ "type": "shieldPct", "value": 0.4 }] }
+    ]
+  },
+  {
+    "id": "vampirico",
+    "nome": "Vampírico",
+    "thresholds": [
+      { "count": 2, "effects": [{ "type": "lifesteal", "value": 0.15 }] },
+      { "count": 4, "effects": [{ "type": "lifesteal", "value": 0.3 }] }
+    ]
+  }
+]

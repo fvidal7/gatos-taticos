@@ -1,0 +1,35 @@
+{
+  "grid": { "cols": 5, "rows": 8, "rowsPerSide": 4 },
+  "battle": {
+    "ticksPerSecond": 10,
+    "maxTicks": 400,
+    "frenzyStartTick": 300,
+    "frenzyAttackSpeedMult": 2,
+    "moveIntervalTicks": 5
+  },
+  "stars": { "statMultPerStar": 1.8, "max": 3 },
+  "economy": {
+    "baseIncome": 4,
+    "interestPer": 5,
+    "interestCap": 2,
+    "startingElixir": 5,
+    "sellRefundPenalty": 1,
+    "rerollCost": 1,
+    "shopSlots": 3
+  },
+  "player": {
+    "startingHp": 10,
+    "benchSlots": 4,
+    "boardLimitBase": 3,
+    "boardLimitUpRounds": [3, 5, 7],
+    "boardLimitMax": 6
+  },
+  "playerDamage": { "base": 2, "perSurvivor": 1, "drawDamage": 1 },
+  "shopOdds": [
+    { "untilRound": 2, "odds": [80, 20, 0, 0] },
+    { "untilRound": 4, "odds": [55, 30, 15, 0] },
+    { "untilRound": 6, "odds": [40, 35, 20, 5] },
+    { "untilRound": 999, "odds": [30, 35, 25, 10] }
+  ],
+  "poolCopies": { "1": 10, "2": 8, "3": 6, "4": 4 }
+}

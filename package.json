@@ -1,0 +1,18 @@
+{
+  "name": "merge-arena-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fase 1 — motor de simulação headless do autochess (GDD v0.2)",
+  "scripts": {
+    "battle": "tsx src/cli/run-battle.ts",
+    "match": "tsx src/cli/run-match.ts",
+    "test": "tsx src/cli/tests.ts",
+    "determinism": "tsx src/cli/determinism.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "tsx": "^4.23.0",
+    "typescript": "^7.0.2"
+  }
+}

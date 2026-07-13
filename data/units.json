@@ -1,0 +1,14 @@
+[
+  { "id": "recruta",        "nome": "Recruta",        "custo": 1, "traits": ["protetor", "bruto"],      "hp": 700,  "atk": 40,  "attackSpeed": 0.7,  "alcance": 1 },
+  { "id": "arqueira",       "nome": "Arqueira",       "custo": 1, "traits": ["cacador", "mistico"],     "hp": 450,  "atk": 50,  "attackSpeed": 0.9,  "alcance": 3 },
+  { "id": "ladino",         "nome": "Ladino",         "custo": 1, "traits": ["assassino", "cacador"],   "hp": 500,  "atk": 55,  "attackSpeed": 1.0,  "alcance": 1 },
+  { "id": "morcego",        "nome": "Morcego",        "custo": 1, "traits": ["vampirico", "assassino"], "hp": 420,  "atk": 45,  "attackSpeed": 1.2,  "alcance": 1 },
+  { "id": "guardiao",       "nome": "Guardião",       "custo": 2, "traits": ["protetor", "mistico"],    "hp": 950,  "atk": 50,  "attackSpeed": 0.65, "alcance": 1 },
+  { "id": "lanceiro",       "nome": "Lanceiro",       "custo": 2, "traits": ["bruto", "cacador"],       "hp": 800,  "atk": 65,  "attackSpeed": 0.8,  "alcance": 1 },
+  { "id": "cultista",       "nome": "Cultista",       "custo": 2, "traits": ["vampirico", "mistico"],   "hp": 550,  "atk": 65,  "attackSpeed": 0.85, "alcance": 3 },
+  { "id": "sombra",         "nome": "Sombra",         "custo": 2, "traits": ["assassino", "mistico"],   "hp": 600,  "atk": 75,  "attackSpeed": 0.95, "alcance": 1 },
+  { "id": "colosso",        "nome": "Colosso",        "custo": 3, "traits": ["protetor", "bruto"],      "hp": 1400, "atk": 60,  "attackSpeed": 0.6,  "alcance": 1 },
+  { "id": "berserker",      "nome": "Berserker",      "custo": 3, "traits": ["bruto", "cacador"],       "hp": 1000, "atk": 90,  "attackSpeed": 0.95, "alcance": 1 },
+  { "id": "espectro",       "nome": "Espectro",       "custo": 3, "traits": ["assassino", "vampirico"], "hp": 750,  "atk": 95,  "attackSpeed": 1.0,  "alcance": 1 },
+  { "id": "lorde_carmesim", "nome": "Lorde Carmesim", "custo": 4, "traits": ["protetor", "vampirico"],  "hp": 1600, "atk": 110, "attackSpeed": 0.8,  "alcance": 1 }
+]

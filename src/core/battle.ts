@@ -1,0 +1,289 @@
+// ── Motor de batalha (GDD v0.2, seções 3.5 e 5). ───────────────────────────
+// Simulação headless, determinística, em ticks fixos de 100ms.
+// Entrada: BattleSetup { boardA, boardB } em coordenadas locais.
+// Saída: BattleResult com lista completa de eventos — a UI só anima eventos,
+// nunca calcula regra.
+//
+// Garantias de determinismo:
+//  - unidades processadas em ordem de idx (A primeiro, na ordem do setup);
+//  - alvo: menor distância, desempate por menor idx;
+//  - movimento: vizinhos avaliados em ordem fixa do grid;
+//  - nenhuma chamada a Math.random().
+
+import { createGrid, type Grid } from './grid.js';
+import { loadConfig, unitById } from './data.js';
+import { resolveTraits } from './traits.js';
+import type {
+  BattleEvent,
+  BattleResult,
+  BattleSetup,
+  Cell,
+  CombatUnit,
+  Side,
+  UnitPlacement,
+} from './types.js';
+
+// Converte coordenadas locais do jogador (row 0 = frente) para globais.
+// Lado A ocupa as linhas 0..rowsPerSide-1 (frente = rowsPerSide-1).
+// Lado B ocupa as linhas rowsPerSide..rows-1 (frente = rowsPerSide), colunas espelhadas.
+function toGlobal(side: Side, local: Cell, cols: number, rowsPerSide: number): Cell {
+  if (side === 'A') {
+    return { col: local.col, row: rowsPerSide - 1 - local.row };
+  }
+  return { col: cols - 1 - local.col, row: rowsPerSide + local.row };
+}
+
+function validateBoard(side: Side, board: UnitPlacement[], rowsPerSide: number, cols: number, maxStars: number): void {
+  const seen = new Set<string>();
+  for (const p of board) {
+    unitById(p.unitId); // lança se não existir
+    if (p.stars < 1 || p.stars > maxStars) {
+      throw new Error(`Lado ${side}: estrelas inválidas (${p.stars}) para ${p.unitId}`);
+    }
+    if (p.cell.col < 0 || p.cell.col >= cols || p.cell.row < 0 || p.cell.row >= rowsPerSide) {
+      throw new Error(`Lado ${side}: célula local fora do tabuleiro (${p.cell.col},${p.cell.row})`);
+    }
+    const k = `${p.cell.col},${p.cell.row}`;
+    if (seen.has(k)) throw new Error(`Lado ${side}: duas unidades na mesma célula (${k})`);
+    seen.add(k);
+  }
+}
+
+interface Occupancy {
+  map: Map<string, number>; // cellKey -> idx
+  grid: Grid;
+}
+
+function occupy(occ: Occupancy, cell: Cell, idx: number): void {
+  occ.map.set(occ.grid.key(cell), idx);
+}
+function vacate(occ: Occupancy, cell: Cell): void {
+  occ.map.delete(occ.grid.key(cell));
+}
+function isFree(occ: Occupancy, cell: Cell): boolean {
+  return !occ.map.has(occ.grid.key(cell));
+}
+
+// Teleporte de Assassinos (GDD 3.4): spawnam na retaguarda inimiga.
+// Varre as linhas inimigas da mais funda para a mais rasa; em cada linha,
+// escolhe a célula livre que minimiza |col - colAtual| (desempate: menor col).
+function backlineCell(unit: CombatUnit, occ: Occupancy, rowsPerSide: number): Cell | null {
+  const rows =
+    unit.side === 'A'
+      ? Array.from({ length: rowsPerSide }, (_, i) => occ.grid.rows - 1 - i) // 7,6,5,4
+      : Array.from({ length: rowsPerSide }, (_, i) => i); // 0,1,2,3
+  for (const row of rows) {
+    let best: Cell | null = null;
+    let bestScore = Infinity;
+    for (let col = 0; col < occ.grid.cols; col++) {
+      const cell = { col, row };
+      if (!isFree(occ, cell)) continue;
+      const score = Math.abs(col - unit.cell.col);
+      if (score < bestScore) {
+        bestScore = score;
+        best = cell;
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+export function simulateBattle(setup: BattleSetup): BattleResult {
+  const cfg = loadConfig();
+  const { cols, rows, rowsPerSide } = cfg.grid;
+  const grid = createGrid(cols, rows);
+  const occ: Occupancy = { map: new Map(), grid };
+  const events: BattleEvent[] = [];
+
+  validateBoard('A', setup.boardA, rowsPerSide, cols, cfg.stars.max);
+  validateBoard('B', setup.boardB, rowsPerSide, cols, cfg.stars.max);
+
+  const traitsA = resolveTraits(setup.boardA);
+  const traitsB = resolveTraits(setup.boardB);
+
+  // ── Montagem das unidades de combate ──
+  const units: CombatUnit[] = [];
+  const build = (side: Side, board: UnitPlacement[]): void => {
+    const ctx = side === 'A' ? traitsA : traitsB;
+    for (const p of board) {
+      const def = unitById(p.unitId);
+      const fx = ctx.effectsFor(p.unitId);
+      const starMult = Math.pow(cfg.stars.statMultPerStar, p.stars - 1);
+      const maxHp = Math.round(def.hp * starMult * fx.hpMult);
+      const unit: CombatUnit = {
+        idx: units.length,
+        side,
+        unitId: def.id,
+        nome: def.nome,
+        stars: p.stars,
+        maxHp,
+        hp: maxHp,
+        shield: Math.round(maxHp * fx.shieldPct),
+        atk: Math.round(def.atk * starMult),
+        attackSpeed: def.attackSpeed * fx.attackSpeedMult,
+        range: def.alcance,
+        damageTakenMult: fx.damageTakenMult,
+        damageDealtMult: fx.damageDealtMult,
+        lifesteal: fx.lifesteal,
+        backlineSpawn: fx.backlineSpawn,
+        cell: toGlobal(side, p.cell, cols, rowsPerSide),
+        alive: true,
+        targetIdx: null,
+        nextAttackTick: 0,
+        nextMoveTick: 0,
+      };
+      units.push(unit);
+      occupy(occ, unit.cell, unit.idx);
+    }
+  };
+  build('A', setup.boardA);
+  build('B', setup.boardB);
+
+  // ── Teleporte dos Assassinos (início da batalha, ordem de idx) ──
+  for (const u of units) {
+    if (!u.backlineSpawn) continue;
+    const dest = backlineCell(u, occ, rowsPerSide);
+    if (dest) {
+      vacate(occ, u.cell);
+      u.cell = dest;
+      occupy(occ, u.cell, u.idx);
+    }
+  }
+
+  for (const u of units) {
+    events.push({
+      t: 0, type: 'spawn', idx: u.idx, side: u.side, unitId: u.unitId,
+      stars: u.stars, cell: { ...u.cell }, hp: u.hp, shield: u.shield,
+    });
+  }
+
+  const livingOf = (side: Side): CombatUnit[] =>
+    units.filter((u) => u.alive && u.side === side);
+
+  const attackCooldownTicks = (u: CombatUnit, tick: number): number => {
+    const frenzy = tick >= cfg.battle.frenzyStartTick ? cfg.battle.frenzyAttackSpeedMult : 1;
+    return Math.max(1, Math.round(cfg.battle.ticksPerSecond / (u.attackSpeed * frenzy)));
+  };
+
+  const acquireTarget = (u: CombatUnit): CombatUnit | null => {
+    const current = u.targetIdx !== null ? units[u.targetIdx] : null;
+    if (current && current.alive) return current;
+    let best: CombatUnit | null = null;
+    let bestDist = Infinity;
+    for (const e of units) {
+      if (!e.alive || e.side === u.side) continue;
+      const d = grid.distance(u.cell, e.cell);
+      if (d < bestDist || (d === bestDist && best !== null && e.idx < best.idx)) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    u.targetIdx = best ? best.idx : null;
+    return best;
+  };
+
+  // ── Loop principal ──
+  let tick = 0;
+  let winner: Side | 'draw' | null = null;
+
+  for (tick = 0; tick <= cfg.battle.maxTicks; tick++) {
+    if (livingOf('A').length === 0 || livingOf('B').length === 0) break;
+
+    for (const u of units) {
+      if (!u.alive) continue;
+      const target = acquireTarget(u);
+      if (!target) continue; // sem inimigos vivos — o loop externo encerra
+
+      const dist = grid.distance(u.cell, target.cell);
+
+      if (dist <= u.range) {
+        // ── Ataque ──
+        if (tick >= u.nextAttackTick) {
+          const raw = u.atk * u.damageDealtMult * target.damageTakenMult;
+          const dmg = Math.max(1, Math.round(raw));
+          let remaining = dmg;
+          if (target.shield > 0) {
+            const absorbed = Math.min(target.shield, remaining);
+            target.shield -= absorbed;
+            remaining -= absorbed;
+          }
+          target.hp -= remaining;
+          events.push({
+            t: tick, type: 'attack', idx: u.idx, target: target.idx,
+            dmg, targetHp: Math.max(0, target.hp), targetShield: target.shield,
+          });
+
+          if (u.lifesteal > 0) {
+            const heal = Math.min(Math.round(dmg * u.lifesteal), u.maxHp - u.hp);
+            if (heal > 0) {
+              u.hp += heal;
+              events.push({ t: tick, type: 'heal', idx: u.idx, amount: heal, hp: u.hp });
+            }
+          }
+
+          if (target.hp <= 0) {
+            target.alive = false;
+            target.hp = 0;
+            vacate(occ, target.cell);
+            events.push({ t: tick, type: 'death', idx: target.idx, killer: u.idx });
+          }
+
+          u.nextAttackTick = tick + attackCooldownTicks(u, tick);
+        }
+      } else if (tick >= u.nextMoveTick) {
+        // ── Movimento: vizinho livre que MELHORA a distância ao alvo ──
+        // (empate na distância não move — evita oscilação)
+        let best: Cell | null = null;
+        let bestDist = dist;
+        for (const n of grid.neighbors(u.cell)) {
+          if (!isFree(occ, n)) continue;
+          const nd = grid.distance(n, target.cell);
+          if (nd < bestDist) {
+            bestDist = nd;
+            best = n;
+          }
+        }
+        if (best) {
+          const from = { ...u.cell };
+          vacate(occ, u.cell);
+          u.cell = best;
+          occupy(occ, u.cell, u.idx);
+          events.push({ t: tick, type: 'move', idx: u.idx, from, to: { ...best } });
+        }
+        u.nextMoveTick = tick + cfg.battle.moveIntervalTicks;
+      }
+    }
+  }
+
+  const aliveA = livingOf('A');
+  const aliveB = livingOf('B');
+  if (aliveA.length > 0 && aliveB.length === 0) winner = 'A';
+  else if (aliveB.length > 0 && aliveA.length === 0) winner = 'B';
+  else winner = 'draw'; // timeout com vivos dos dois lados (pós-Frenesi)
+
+  const toSurvivors = (list: CombatUnit[]) =>
+    list.map((u) => ({ unitId: u.unitId, nome: u.nome, stars: u.stars, hp: u.hp }));
+
+  return {
+    winner,
+    ticks: Math.min(tick, cfg.battle.maxTicks),
+    seconds: Math.min(tick, cfg.battle.maxTicks) / cfg.battle.ticksPerSecond,
+    survivors: { A: toSurvivors(aliveA), B: toSurvivors(aliveB) },
+    activeTraits: { A: traitsA.active, B: traitsB.active },
+    events,
+  };
+}
+
+// Dano ao jogador perdedor (GDD 3.6): base + 1 por sobrevivente inimigo.
+export function playerDamage(result: BattleResult): { A: number; B: number } {
+  const cfg = loadConfig();
+  if (result.winner === 'draw') {
+    return { A: cfg.playerDamage.drawDamage, B: cfg.playerDamage.drawDamage };
+  }
+  const losers: Side = result.winner === 'A' ? 'B' : 'A';
+  const dmg =
+    cfg.playerDamage.base +
+    cfg.playerDamage.perSurvivor * result.survivors[result.winner].length;
+  return losers === 'A' ? { A: dmg, B: 0 } : { A: 0, B: dmg };
+}

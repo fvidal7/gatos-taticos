@@ -1,0 +1,177 @@
+// ── Tipos do núcleo. Nada aqui depende de UI. ──────────────────────────────
+
+export interface UnitDef {
+  id: string;
+  nome: string;
+  custo: number;
+  traits: string[];
+  hp: number;
+  atk: number;
+  attackSpeed: number; // ataques por segundo
+  alcance: number; // em células hexagonais
+}
+
+export type TraitEffectType =
+  | 'hpMult'
+  | 'attackSpeedMult'
+  | 'damageTakenMult'
+  | 'damageDealtMult'
+  | 'shieldPct'
+  | 'lifesteal'
+  | 'backlineSpawn';
+
+export interface TraitEffect {
+  type: TraitEffectType;
+  value?: number;
+}
+
+export interface TraitThreshold {
+  count: number;
+  effects: TraitEffect[];
+}
+
+export interface TraitDef {
+  id: string;
+  nome: string;
+  thresholds: TraitThreshold[];
+}
+
+// Célula em coordenadas offset (odd-r, pointy-top): col ∈ [0, cols), row ∈ [0, rows)
+export interface Cell {
+  col: number;
+  row: number;
+}
+
+export type Side = 'A' | 'B';
+
+// Posição em coordenadas LOCAIS do jogador: row 0 = linha de frente, row 3 = retaguarda.
+// O motor converte para coordenadas globais do tabuleiro (lado B é espelhado).
+export interface UnitPlacement {
+  unitId: string;
+  stars: number;
+  cell: Cell;
+}
+
+export interface BattleSetup {
+  boardA: UnitPlacement[];
+  boardB: UnitPlacement[];
+  // Reservado para mecânicas futuras com aleatoriedade em combate.
+  // A batalha do MVP é 100% determinística mesmo sem seed.
+  seed?: number;
+}
+
+export interface ActiveTrait {
+  traitId: string;
+  nome: string;
+  count: number;
+  activeThreshold: number | null;
+}
+
+export interface CombatUnit {
+  idx: number; // índice global e estável — usado em eventos e desempates
+  side: Side;
+  unitId: string;
+  nome: string;
+  stars: number;
+  maxHp: number;
+  hp: number;
+  shield: number;
+  atk: number;
+  attackSpeed: number; // já com multiplicadores de trait
+  range: number;
+  damageTakenMult: number;
+  damageDealtMult: number;
+  lifesteal: number;
+  backlineSpawn: boolean;
+  cell: Cell; // coordenadas globais
+  alive: boolean;
+  targetIdx: number | null;
+  nextAttackTick: number;
+  nextMoveTick: number;
+}
+
+export type BattleEvent =
+  | { t: number; type: 'spawn'; idx: number; side: Side; unitId: string; stars: number; cell: Cell; hp: number; shield: number }
+  | { t: number; type: 'move'; idx: number; from: Cell; to: Cell }
+  | { t: number; type: 'attack'; idx: number; target: number; dmg: number; targetHp: number; targetShield: number }
+  | { t: number; type: 'heal'; idx: number; amount: number; hp: number }
+  | { t: number; type: 'death'; idx: number; killer: number };
+
+export interface Survivor {
+  unitId: string;
+  nome: string;
+  stars: number;
+  hp: number;
+}
+
+// ── Tipos do loop de partida (Fase 2a) ──────────────────────────────────────
+
+// Instância de unidade que um jogador possui (banco ou campo).
+// uid é único dentro da partida e estável — é como ações e UI referenciam a unidade.
+export interface UnitInstance {
+  uid: number;
+  unitId: string;
+  stars: number;
+}
+
+// Unidade posicionada no campo do jogador, em coordenadas LOCAIS (regra 6):
+// row 0 = linha de frente, row rowsPerSide-1 = retaguarda.
+export interface PlacedUnit {
+  unit: UnitInstance;
+  cell: Cell;
+}
+
+export type MatchPhase = 'prep' | 'over';
+
+export interface PlayerState {
+  id: number;
+  nome: string;
+  isBot: boolean;
+  hp: number;
+  elixir: number;
+  alive: boolean;
+  bench: UnitInstance[]; // máx. config.player.benchSlots
+  board: PlacedUnit[]; // máx. boardLimit(round)
+  shop: (string | null)[]; // unitIds ofertados; null = slot já comprado / pool vazio
+  placement: number | null; // 1º–4º quando definido
+}
+
+// Pareamento de uma rodada. Quando ghost=true, o jogador `a` enfrenta uma
+// CÓPIA do tabuleiro de `b` (fantasma): só `a` pode perder HP nessa batalha.
+export interface Pairing {
+  a: number;
+  b: number;
+  ghost: boolean;
+}
+
+export interface PairingBattle {
+  pairing: Pairing;
+  result: BattleResult;
+  // Dano de jogador já aplicado (0 para quem venceu; fantasma nunca recebe).
+  damage: { a: number; b: number };
+}
+
+export interface RoundResult {
+  round: number;
+  battles: PairingBattle[];
+  eliminated: number[]; // ids eliminados nesta rodada, do pior para o melhor placement
+}
+
+export interface MatchState {
+  seed: number;
+  round: number;
+  phase: MatchPhase;
+  players: PlayerState[];
+  pool: Record<string, number>; // unitId -> cópias restantes (compartilhado)
+  nextUid: number;
+  history: RoundResult[];
+}
+
+export interface BattleResult {
+  winner: Side | 'draw';
+  ticks: number;
+  seconds: number;
+  survivors: Record<Side, Survivor[]>;
+  activeTraits: Record<Side, ActiveTrait[]>;
+  events: BattleEvent[];
+}
