@@ -5,6 +5,10 @@
   "type": "module",
   "description": "Fase 1 — motor de simulação headless do autochess (GDD v0.2)",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p . && tsc -p tsconfig.ui.json",
     "battle": "tsx src/cli/run-battle.ts",
     "match": "tsx src/cli/run-match.ts",
     "test": "tsx src/cli/tests.ts",
@@ -12,7 +16,15 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.1",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.3",
     "tsx": "^4.23.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.1.4"
+  },
+  "dependencies": {
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
   }
 }

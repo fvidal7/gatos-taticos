@@ -1,0 +1,42 @@
+/* ── Base mobile-first do Merge Arena ─────────────────────────────────────── */
+
+:root {
+  --bg: #1a1233;
+  --bg-2: #241a44;
+  --panel: #2e2255;
+  --line: #4a3a80;
+  --text: #f0ecff;
+  --text-dim: #a99cd6;
+  --accent: #ffb547;
+  --elixir: #c86bfa;
+  --danger: #ff5d6c;
+  --ok: #4ade80;
+
+  /* cores placeholder por custo da unidade */
+  --cost-1: #8d99ae;
+  --cost-2: #43aa8b;
+  --cost-3: #3b82f6;
+  --cost-4: #b14aed;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
