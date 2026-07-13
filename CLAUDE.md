@@ -4,18 +4,18 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
 
 ## Estado atual
 
-- **Fase 1 concluída**: motor de simulação headless em `/src/core` + dados em `/data`. 16 testes passando, determinismo verificado (1000 batalhas → hash idêntico), ~0,6ms/batalha.
-- **Fase 2 em andamento**: (a) loop de partida no `/core` — rodadas, economia, loja/pool, pareamento, bots; (b) UI React por cima.
+- **Fase 1 concluída**: motor de simulação headless em `/src/core` + dados em `/data`. Determinismo verificado (1000 batalhas → hash idêntico), ~0,3ms/batalha.
+- **Fase 2a concluída (aguardando revisão do Felipe)**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (bot guloso). 31 testes passando; partida completa de bots determinística no console.
+- **Fase 2b pendente**: UI React (Vite + TS, mobile-first) por cima do core.
 
 ## Comandos
 
 ```bash
 npm run battle        # batalha de demonstração no console
+npm run match         # partida completa de 4 bots no console (npm run match -- <seed>)
 npm test              # suíte de testes do core (deve SEMPRE passar antes de commit)
 npm run determinism   # verificação de determinismo (rodar após mexer em battle.ts/grid.ts)
 ```
-
-Setup local pendente da migração: `npm i -D typescript tsx @types/node` e **deletar `src/types/node-shim.d.ts`** (shim criado em ambiente offline; conflita com @types/node real).
 
 ## Regras invioláveis do projeto
 
