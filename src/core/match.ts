@@ -35,6 +35,12 @@ export function copiesInvested(stars: number): number {
   return 2 ** (stars - 1);
 }
 
+/** Valor de venda (GDD 3.3): investido − 1. A UI usa para preview. */
+export function sellRefund(unitId: string, stars: number): number {
+  const cfg = loadConfig();
+  return Math.max(0, unitById(unitId).custo * copiesInvested(stars) - cfg.economy.sellRefundPenalty);
+}
+
 /** Limite de unidades em campo na rodada (GDD 3.1): base +1 em cada rodada de upgrade. */
 export function boardLimit(round: number): number {
   const cfg = loadConfig();
@@ -126,12 +132,10 @@ export class Match {
 
   /** Venda devolve o investido − 1 (GDD 3.3) e devolve as cópias ao pool. */
   sell(playerId: number, uid: number): number {
-    const cfg = loadConfig();
     const p = this.actingPlayer(playerId);
     const { unit, placed } = this.findUnit(p, uid);
-    const def = unitById(unit.unitId);
     const copies = copiesInvested(unit.stars);
-    const refund = Math.max(0, def.custo * copies - cfg.economy.sellRefundPenalty);
+    const refund = sellRefund(unit.unitId, unit.stars);
     p.elixir += refund;
     this.state.pool[unit.unitId] += copies;
     if (placed) p.board = p.board.filter((b) => b.unit.uid !== uid);

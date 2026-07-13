@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { loadConfig } from '../../core/data.js';
 import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
 import type { Cell, PlayerState } from '../../core/types.js';
+import type { DragPayload } from '../dnd.js';
 import { UnitChip } from './UnitChip.js';
 
 export function useElementWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
@@ -37,9 +38,13 @@ export function localCellCenter(
 interface Props {
   player: PlayerState;
   boardLimit: number;
+  onDragStart(e: React.PointerEvent, payload: DragPayload): void;
+  dropCell: Cell | null;
+  mergeUid: number | null;
+  draggingUid: number | null;
 }
 
-export function PrepBoard({ player, boardLimit }: Props) {
+export function PrepBoard({ player, boardLimit, onDragStart, dropCell, mergeUid, draggingUid }: Props) {
   const cfg = loadConfig();
   const { cols, rowsPerSide } = cfg.grid;
   const [ref, width] = useElementWidth<HTMLDivElement>();
@@ -61,10 +66,11 @@ export function PrepBoard({ player, boardLimit }: Props) {
         {width > 0 &&
           cells.map((cell) => {
             const { x, y } = localCellCenter(cell, layout, rowsPerSide);
+            const isDrop = dropCell !== null && dropCell.col === cell.col && dropCell.row === cell.row;
             return (
               <div
                 key={`${cell.col},${cell.row}`}
-                className={`hex-cell${cell.row === 0 ? ' hex-front' : ''}`}
+                className={`hex-cell${cell.row === 0 ? ' hex-front' : ''}${isDrop ? ' hex-drop-ok' : ''}`}
                 data-cell={`${cell.col},${cell.row}`}
                 style={{
                   width: layout.hexW - 3,
@@ -80,14 +86,20 @@ export function PrepBoard({ player, boardLimit }: Props) {
           player.board.map((placed) => {
             const { x, y } = localCellCenter(placed.cell, layout, rowsPerSide);
             const size = layout.hexW * 0.78;
+            const u = placed.unit;
             return (
               <div
-                key={placed.unit.uid}
-                className="board-unit"
-                data-uid={placed.unit.uid}
+                key={u.uid}
+                className={`board-unit${u.uid === mergeUid ? ' merge-target' : ''}${
+                  u.uid === draggingUid ? ' drag-source' : ''
+                }`}
+                data-uid={u.uid}
                 style={{ left: x - size / 2, top: y - size / 2 }}
+                onPointerDown={(e) =>
+                  onDragStart(e, { kind: 'unit', uid: u.uid, unitId: u.unitId, stars: u.stars, from: 'board' })
+                }
               >
-                <UnitChip unitId={placed.unit.unitId} stars={placed.unit.stars} sizePx={size} />
+                <UnitChip unitId={u.unitId} stars={u.stars} sizePx={size} />
               </div>
             );
           })}

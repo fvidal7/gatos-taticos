@@ -408,6 +408,48 @@ button {
   color: #3a2500;
 }
 
+/* ── Drag-and-drop ── */
+
+.drag-ghost {
+  position: fixed;
+  left: -28px;
+  top: -28px;
+  z-index: 100;
+  pointer-events: none;
+  opacity: 0.9;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 50%));
+}
+
+.drag-source {
+  opacity: 0.35;
+}
+
+.merge-target .chip {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.bench-highlight .bench-slot {
+  border-color: var(--ok);
+}
+
+.sell-zone {
+  min-height: 108px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--danger);
+  border-radius: 10px;
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.sell-zone-hover {
+  background: color-mix(in srgb, var(--danger) 22%, var(--panel));
+  color: #fff;
+}
+
 /* ── Toast ── */
 
 .toast {

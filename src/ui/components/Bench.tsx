@@ -1,22 +1,42 @@
 import { loadConfig } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
+import type { DragPayload } from '../dnd.js';
 import { UnitChip } from './UnitChip.js';
 
 interface Props {
   player: PlayerState;
+  onDragStart(e: React.PointerEvent, payload: DragPayload): void;
+  /** true enquanto um drag pode terminar aqui (compra ou campo→banco) */
+  highlight: boolean;
+  mergeUid: number | null;
+  draggingUid: number | null;
 }
 
 /** Banco de reservas (slots do config). */
-export function Bench({ player }: Props) {
+export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid }: Props) {
   const slots = loadConfig().player.benchSlots;
   return (
-    <div className="bench">
+    <div className={`bench${highlight ? ' bench-highlight' : ''}`} data-bench>
       {Array.from({ length: slots }, (_, i) => {
         const unit = player.bench[i];
         return (
-          <div key={i} className="bench-slot" data-bench-slot={i}>
+          <div key={i} className="bench-slot">
             {unit && (
-              <div className="bench-unit" data-uid={unit.uid}>
+              <div
+                className={`bench-unit${unit.uid === mergeUid ? ' merge-target' : ''}${
+                  unit.uid === draggingUid ? ' drag-source' : ''
+                }`}
+                data-uid={unit.uid}
+                onPointerDown={(e) =>
+                  onDragStart(e, {
+                    kind: 'unit',
+                    uid: unit.uid,
+                    unitId: unit.unitId,
+                    stars: unit.stars,
+                    from: 'bench',
+                  })
+                }
+              >
                 <UnitChip unitId={unit.unitId} stars={unit.stars} sizePx={52} />
               </div>
             )}

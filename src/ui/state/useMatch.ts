@@ -30,12 +30,14 @@ export function useMatch(seed: number): MatchController {
     };
   }
 
+  const [version, bump] = useReducer((v: number) => v + 1, 0);
+
   if (import.meta.env.DEV) {
     // acesso de depuração no console (nunca usar em código de produção/UI)
-    (window as unknown as Record<string, unknown>).__match = ref.current.match;
+    const w = window as unknown as Record<string, unknown>;
+    w.__match = ref.current.match;
+    w.__refresh = bump;
   }
-
-  const [version, bump] = useReducer((v: number) => v + 1, 0);
   const [toast, setToast] = useState<string | null>(null);
 
   const act = useCallback((fn: () => void): boolean => {
