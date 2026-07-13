@@ -18,7 +18,10 @@ export type TraitEffectType =
   | 'damageDealtMult'
   | 'shieldPct'
   | 'lifesteal'
-  | 'backlineSpawn';
+  | 'backlineSpawn'
+  // efeito de ECONOMIA DE PARTIDA (GDD v0.4): aplicado pelo match na virada
+  // de rodada aos portadores em campo; ignorado pela batalha.
+  | 'incomePerRound';
 
 export interface TraitEffect {
   type: TraitEffectType;

@@ -14,6 +14,8 @@ export interface ResolvedEffects {
   shieldPct: number;
   lifesteal: number;
   backlineSpawn: boolean;
+  /** elixir extra na virada de rodada (efeito de partida — GDD v0.4) */
+  incomePerRound: number;
 }
 
 const NEUTRAL: ResolvedEffects = {
@@ -24,6 +26,7 @@ const NEUTRAL: ResolvedEffects = {
   shieldPct: 0,
   lifesteal: 0,
   backlineSpawn: false,
+  incomePerRound: 0,
 };
 
 export interface TraitContext {
@@ -76,6 +79,7 @@ export function resolveTraits(board: UnitPlacement[]): TraitContext {
           case 'shieldPct': out.shieldPct += e.value!; break;
           case 'lifesteal': out.lifesteal += e.value!; break;
           case 'backlineSpawn': out.backlineSpawn = true; break;
+          case 'incomePerRound': out.incomePerRound += e.value!; break;
         }
       }
     }

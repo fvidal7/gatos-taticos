@@ -11,6 +11,7 @@
 // validadas que os bots usam).
 
 import { simulateBattle, playerDamage } from './battle.js';
+import { resolveTraits } from './traits.js';
 import { loadConfig, unitById } from './data.js';
 import { createRng, type Rng } from './rng.js';
 import { createPool, rollShop, type Pool } from './shop.js';
@@ -246,6 +247,20 @@ export class Match {
   }
 
   /**
+   * Elixir extra de traits de economia (GDD v0.4, ex.: Gatos Burgueses).
+   * O efeito é idêntico em todos os portadores em campo — max, não soma.
+   */
+  private traitIncome(p: PlayerState): number {
+    if (p.board.length === 0) return 0;
+    const ctx = resolveTraits(this.toPlacements(p));
+    let bonus = 0;
+    for (const b of p.board) {
+      bonus = Math.max(bonus, ctx.effectsFor(b.unit.unitId).incomePerRound);
+    }
+    return bonus;
+  }
+
+  /**
    * Fecha a preparação e resolve a rodada: bots agem, batalhas rodam, dano é
    * aplicado, eliminações e colocações são processadas e — se a partida não
    * acabou — a rodada seguinte começa (renda + juros, loja nova, limite novo).
@@ -315,11 +330,11 @@ export class Match {
       return roundResult;
     }
 
-    // ── Próxima rodada: renda + juros, loja nova (grátis), limite novo.
+    // ── Próxima rodada: renda + juros + traits de economia, loja nova, limite novo.
     this.state.round += 1;
     for (const p of alive) {
       const interest = Math.min(Math.floor(p.elixir / cfg.economy.interestPer), cfg.economy.interestCap);
-      p.elixir += cfg.economy.baseIncome + interest;
+      p.elixir += cfg.economy.baseIncome + interest + this.traitIncome(p);
       p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
     }
     return roundResult;
