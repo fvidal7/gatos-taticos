@@ -469,6 +469,10 @@ test('economista: preserva múltiplos de 5 cedo; gasta na rodada de gatilho', ()
   const cfg = loadConfig();
   const m = humanMatch();
   const p = m.state.players[0];
+  // já tem corpo em campo (regra "campo primeiro, poupança depois")
+  giveUnit(m, p, 'recruta');
+  giveUnit(m, p, 'arqueira');
+  giveUnit(m, p, 'ladino');
   p.shop = ['lorde_carmesim', 'colosso', 'guardiao']; // 4+3+2 = dá para gastar tudo
   p.elixir = 9;
   botByProfile.economista(m, 0);

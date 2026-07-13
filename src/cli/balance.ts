@@ -21,7 +21,7 @@ import { initFromDisk } from './node-data.js';
 import { simulateBattle } from '../core/battle.js';
 import { resolveTraits } from '../core/traits.js';
 import { createMatch } from '../core/match.js';
-import { greedyBot } from '../core/bot.js';
+import { profileFor, variedBot } from '../core/bot.js';
 import { loadTraits, loadUnits, unitById } from '../core/data.js';
 import { randomBoard } from './gen.js';
 import type { Side, UnitPlacement } from '../core/types.js';
@@ -89,6 +89,7 @@ const dtBattles = performance.now() - t0;
 
 const matchUnit = new Map<string, Tally>();
 const matchTrait = new Map<string, Tally>();
+const matchProfile = new Map<string, Tally>();
 
 const t1 = performance.now();
 let roundsSum = 0;
@@ -100,7 +101,7 @@ for (let i = 0; i < N_MATCHES; i++) {
   while (m.state.phase === 'prep' && guard++ < 60) {
     // bots agem dentro de playRound; capturamos o board após a rodada para os
     // vivos e preservamos o snapshot anterior para quem morreu nela
-    m.playRound(greedyBot);
+    m.playRound(variedBot);
     for (const p of m.state.players) {
       if (p.alive) {
         lastBoard.set(
@@ -114,6 +115,9 @@ for (let i = 0; i < N_MATCHES; i++) {
   for (const p of m.state.players) {
     const board = lastBoard.get(p.id);
     const placement = p.placement;
+    if (placement !== null) {
+      tally(matchProfile, profileFor(m.state.seed, p.id), placement === 1, placement);
+    }
     if (!board || board.length === 0 || placement === null) continue;
     const won = placement === 1;
     for (const unitId of new Set(board.map((b) => b.unitId))) {
@@ -168,6 +172,13 @@ console.log(`\ntrait ativo         amostras  coloc.média  1º lugar`);
 for (const [key, t] of [...matchTrait].sort((a, b) => a[1].placementSum / a[1].n - b[1].placementSum / b[1].n)) {
   console.log(
     `${traitLabel(key).padEnd(18)}  ${String(t.n).padStart(8)}  ${(t.placementSum / t.n).toFixed(2).padStart(11)}  ${pct(t.wins / t.n)}`,
+  );
+}
+
+console.log(`\nperfil de bot       amostras  coloc.média  1º lugar`);
+for (const [key, t] of [...matchProfile].sort((a, b) => a[1].placementSum / a[1].n - b[1].placementSum / b[1].n)) {
+  console.log(
+    `${key.padEnd(18)}  ${String(t.n).padStart(8)}  ${(t.placementSum / t.n).toFixed(2).padStart(11)}  ${pct(t.wins / t.n)}`,
   );
 }
 

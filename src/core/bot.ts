@@ -7,7 +7,7 @@
 // ver a definição de cada um em PROFILES; knobs numéricos em config.bots.
 
 import { loadConfig, loadTraits, unitById } from './data.js';
-import { copiesInvested, type BotFn, type Match } from './match.js';
+import { boardLimit, copiesInvested, type BotFn, type Match } from './match.js';
 import type { PlayerState, UnitInstance } from './types.js';
 
 const COL_ORDER = [2, 1, 3, 0, 4]; // colunas centrais primeiro
@@ -183,6 +183,8 @@ function economistaBot(match: Match, playerId: number): void {
   buyPhase(match, playerId, {
     reserve: (p, round) => {
       if (round >= bots.economistaRodadaGastar || p.hp <= bots.economistaHpDesespero) return 0;
+      // corpo em campo primeiro: só poupa depois de ter time para o limite atual
+      if (allUnits(p).length < boardLimit(round)) return 0;
       return Math.min(
         bots.economistaTetoPoupanca,
         Math.floor(p.elixir / cfg.economy.interestPer) * cfg.economy.interestPer,
@@ -210,6 +212,8 @@ function roladorBot(match: Match, playerId: number): void {
     choose: (options, rerollsLeft) => {
       const pares = options.filter((o) => o.par);
       if (pares.length > 0) return greedyChoose(pares);
+      // sem base para caçar par, joga guloso; com base, gasta fôlego em reroll
+      if (allUnits(match.player(playerId)).length < 3) return greedyChoose(options);
       return rerollsLeft > 0 ? null : greedyChoose(options);
     },
   });
@@ -249,7 +253,8 @@ function colecionadorBot(match: Match, playerId: number): void {
       const owned = new Set(allUnits(p).map((u) => u.unitId));
       const counts = distinctByTrait(owned);
       const score = (o: Offer): number => {
-        if (owned.has(o.unitId)) return 1; // cópia = valor de fusão, não de trait
+        if (o.par) return 4; // fusão vale como ativar um threshold — não passar par
+        if (owned.has(o.unitId)) return 1; // cópia sem par imediato
         return unitById(o.unitId).traits.reduce(
           (s, t) => s + gain(t, counts.get(t)?.size ?? 0),
           0,
@@ -278,7 +283,7 @@ function colecionadorBot(match: Match, playerId: number): void {
           const set = counts.get(traitId);
           if (!set || !set.has(u.unitId)) marginal += gain(traitId, set?.size ?? 0);
         }
-        const s = marginal * 1000 + value(u); // trait primeiro, valor como desempate
+        const s = marginal * 16 + value(u); // traits pesam bem mais; valor bruto desempata
         if (s > bestScore) {
           bestScore = s;
           best = u;

@@ -35,10 +35,10 @@
   "prep": { "seconds": 30 },
   "bots": {
     "gulosoMaxRerolls": 3,
-    "roladorMaxRerolls": 5,
-    "roladorReservaMin": 2,
-    "economistaTetoPoupanca": 10,
-    "economistaRodadaGastar": 6,
-    "economistaHpDesespero": 4
+    "roladorMaxRerolls": 1,
+    "roladorReservaMin": 5,
+    "economistaTetoPoupanca": 5,
+    "economistaRodadaGastar": 5,
+    "economistaHpDesespero": 5
   }
 }

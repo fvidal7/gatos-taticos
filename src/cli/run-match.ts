@@ -7,7 +7,7 @@
 
 import { initFromDisk } from './node-data.js';
 import { createMatch } from '../core/match.js';
-import { greedyBot } from '../core/bot.js';
+import { profileFor, variedBot } from '../core/bot.js';
 import { unitById } from '../core/data.js';
 import type { PlayerState } from '../core/types.js';
 
@@ -17,6 +17,11 @@ const seed = Number(process.argv[2] ?? 42);
 const match = createMatch(seed, { nomes: ['Ana', 'Beto', 'Caio', 'Duda'] });
 
 const nome = (id: number): string => match.player(id).nome;
+
+console.log(
+  'Perfis: ' +
+    match.state.players.map((p) => `${p.nome}=${profileFor(seed, p.id)}`).join('  '),
+);
 
 function fmtBoard(p: PlayerState): string {
   if (p.board.length === 0) return '(campo vazio)';
@@ -32,7 +37,7 @@ const MAX_ROUNDS = 50; // trava de segurança — o GDD espera 8–12 rodadas
 
 while (match.state.phase === 'prep' && match.state.round <= MAX_ROUNDS) {
   const round = match.state.round;
-  const result = match.playRound(greedyBot);
+  const result = match.playRound(variedBot);
 
   console.log(`\n── Rodada ${round} ──`);
   for (const b of result.battles) {

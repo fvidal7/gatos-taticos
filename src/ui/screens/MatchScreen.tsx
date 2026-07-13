@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadConfig } from '../../core/data.js';
-import { greedyBot } from '../../core/bot.js';
+import { variedBot } from '../../core/bot.js';
 import type { PairingBattle, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
@@ -40,12 +40,12 @@ export function MatchScreen({ seed, onExit }: Props) {
   const battle = () => {
     let round: RoundResult | null = null;
     const ok = act(() => {
-      round = match.playRound(greedyBot);
+      round = match.playRound(variedBot);
       // humano eliminado: resolve o resto da partida instantaneamente
       // (sem playback) para fechar o pódio dos bots
       let guard = 0;
       while (!match.player(HUMAN).alive && match.state.phase === 'prep' && guard++ < 50) {
-        match.playRound(greedyBot);
+        match.playRound(variedBot);
       }
     });
     if (!ok || round === null) return;

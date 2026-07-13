@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { initGameData, resetDataCache, type GameConfig } from '../core/data.js';
 import { createMatch } from '../core/match.js';
-import { greedyBot } from '../core/bot.js';
+import { variedBot } from '../core/bot.js';
 import type { TraitDef, UnitDef } from '../core/types.js';
 
 function readJson<T>(relPath: string): T {
@@ -47,7 +47,7 @@ for (const cand of candidates) {
   for (let seed = 1; seed <= SEEDS; seed++) {
     const m = createMatch(seed);
     let guard = 0;
-    while (m.state.phase === 'prep' && guard++ < 60) m.playRound(greedyBot);
+    while (m.state.phase === 'prep' && guard++ < 60) m.playRound(variedBot);
     rounds.push(m.state.history.length);
   }
   rounds.sort((a, b) => a - b);
