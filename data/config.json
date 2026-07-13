@@ -32,5 +32,13 @@
     { "untilRound": 999, "odds": [30, 35, 25, 10] }
   ],
   "poolCopies": { "1": 10, "2": 8, "3": 6, "4": 4 },
-  "prep": { "seconds": 30 }
+  "prep": { "seconds": 30 },
+  "bots": {
+    "gulosoMaxRerolls": 3,
+    "roladorMaxRerolls": 5,
+    "roladorReservaMin": 2,
+    "economistaTetoPoupanca": 10,
+    "economistaRodadaGastar": 6,
+    "economistaHpDesespero": 4
+  }
 }

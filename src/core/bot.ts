@@ -1,17 +1,15 @@
-// ── Bot guloso do MVP (GDD §4). ─────────────────────────────────────────────
-// Estratégia mínima e determinística, suficiente para validar o loop:
-//  1. funde todos os pares disponíveis;
-//  2. compra priorizando quem completa par, depois a mais cara que pagar;
-//  3. reroll (limitado) se sobra elixir e nada comprável;
-//  4. posiciona até o limite: melee na frente, ranged atrás, centro primeiro.
-// Usa exclusivamente as ações validadas do Match — o bot não toca no estado
-// diretamente, exatamente como a UI da Fase 2b fará.
+// ── Bots do MVP (GDD §4). ───────────────────────────────────────────────────
+// Helpers de fusão, compra e posicionamento parametrizados por perfil.
+// Todos os perfis usam exclusivamente as ações validadas do Match — o bot não
+// toca no estado diretamente, exatamente como a UI faz.
+//
+// Perfis (Frente 2): guloso (baseline), economista, rolador, colecionador —
+// ver a definição de cada um em PROFILES; knobs numéricos em config.bots.
 
 import { loadConfig, unitById } from './data.js';
 import { copiesInvested, type Match } from './match.js';
 import type { PlayerState, UnitInstance } from './types.js';
 
-const MAX_REROLLS_PER_TURN = 3;
 const COL_ORDER = [2, 1, 3, 0, 4]; // colunas centrais primeiro
 
 function allUnits(p: PlayerState): UnitInstance[] {
@@ -43,8 +41,34 @@ function mergeAllPairs(match: Match, playerId: number): void {
   }
 }
 
-/** Compra gulosa: completa pares > mais cara; reroll limitado se nada comprável. */
-function buyPhase(match: Match, playerId: number): void {
+interface Offer {
+  unitId: string;
+  slot: number;
+  custo: number;
+  /** compra completaria um par 1★ (fusão imediata) */
+  par: boolean;
+}
+
+function shopOffers(match: Match, playerId: number): Offer[] {
+  const p = match.player(playerId);
+  const owned1Star = new Set(allUnits(p).filter((u) => u.stars === 1).map((u) => u.unitId));
+  return p.shop
+    .map((unitId, slot) => ({ unitId, slot }))
+    .filter((o): o is { unitId: string; slot: number } => o.unitId !== null)
+    .filter((o) => match.state.pool[o.unitId] > 0)
+    .map((o) => ({ ...o, custo: unitById(o.unitId).custo, par: owned1Star.has(o.unitId) }));
+}
+
+interface BuyPolicy {
+  /** elixir que o perfil se recusa a gastar neste turno */
+  reserve(p: PlayerState, round: number): number;
+  maxRerolls: number;
+  /** decide a compra entre as ofertas pagáveis; null = prefere reroll/parar */
+  choose(options: Offer[]): Offer | null;
+}
+
+/** Loop de compra compartilhado: funde → compra pela política → reroll se ela recusar. */
+function buyPhase(match: Match, playerId: number, policy: BuyPolicy): void {
   const cfg = loadConfig();
   const p = match.player(playerId);
   let rerolls = 0;
@@ -52,41 +76,49 @@ function buyPhase(match: Match, playerId: number): void {
     mergeAllPairs(match, playerId);
     if (p.bench.length >= cfg.player.benchSlots) return;
 
-    const owned1Star = new Set(allUnits(p).filter((u) => u.stars === 1).map((u) => u.unitId));
-    const options = p.shop
-      .map((unitId, slot) => ({ unitId, slot }))
-      .filter((o): o is { unitId: string; slot: number } => o.unitId !== null)
-      .filter((o) => match.state.pool[o.unitId] > 0)
-      .map((o) => ({ ...o, custo: unitById(o.unitId).custo, par: owned1Star.has(o.unitId) }))
-      .filter((o) => o.custo <= p.elixir);
+    const budget = p.elixir - policy.reserve(p, match.state.round);
+    const options = shopOffers(match, playerId).filter((o) => o.custo <= budget);
+    const pick = options.length > 0 ? policy.choose(options) : null;
 
-    if (options.length === 0) {
-      if (p.elixir >= cfg.economy.rerollCost + 2 && rerolls < MAX_REROLLS_PER_TURN) {
-        match.reroll(playerId);
-        rerolls++;
-        continue;
-      }
-      return;
+    if (pick) {
+      match.buy(playerId, pick.slot);
+      continue;
     }
-
-    options.sort((a, b) => {
-      if (a.par !== b.par) return a.par ? -1 : 1; // completa par primeiro
-      if (a.custo !== b.custo) return b.custo - a.custo; // depois a mais cara
-      return a.slot - b.slot; // desempate: menor slot
-    });
-    match.buy(playerId, options[0].slot);
+    // política recusou (ou nada pagável): tenta reroll dentro do orçamento
+    if (budget >= cfg.economy.rerollCost + 2 && rerolls < policy.maxRerolls) {
+      match.reroll(playerId);
+      rerolls++;
+      continue;
+    }
+    return;
   }
 }
 
-/** Posiciona os melhores até o limite: melee rows 0–1, ranged rows 3–2. */
-function positionPhase(match: Match, playerId: number): void {
+/** Ordenação gulosa: completa par > mais cara > menor slot. */
+function greedyChoose(options: Offer[]): Offer | null {
+  if (options.length === 0) return null;
+  const sorted = [...options].sort((a, b) => {
+    if (a.par !== b.par) return a.par ? -1 : 1;
+    if (a.custo !== b.custo) return b.custo - a.custo;
+    return a.slot - b.slot;
+  });
+  return sorted[0];
+}
+
+type TeamSelector = (units: UnitInstance[], limit: number) => UnitInstance[];
+
+/** Titulares por valor bruto: custo × cópias investidas, desempate por uid. */
+const teamByCost: TeamSelector = (units, limit) => {
+  const score = (u: UnitInstance) => unitById(u.unitId).custo * copiesInvested(u.stars);
+  return [...units].sort((a, b) => score(b) - score(a) || a.uid - b.uid).slice(0, limit);
+};
+
+/** Posiciona os titulares: melee rows 0–1, ranged rows 3–2, centro primeiro. */
+function positionPhase(match: Match, playerId: number, selectTeam: TeamSelector): void {
   const p = match.player(playerId);
   const limit = match.boardLimit;
 
-  const score = (u: UnitInstance) => unitById(u.unitId).custo * copiesInvested(u.stars);
-  const desired = allUnits(p)
-    .sort((a, b) => score(b) - score(a) || a.uid - b.uid)
-    .slice(0, limit);
+  const desired = selectTeam(allUnits(p), limit);
   const desiredUids = new Set(desired.map((u) => u.uid));
 
   // tira do campo quem saiu do time titular (se o banco couber)
@@ -119,9 +151,14 @@ function positionPhase(match: Match, playerId: number): void {
   }
 }
 
-/** Turno completo do bot guloso. Assinatura compatível com BotFn do Match. */
+/** Turno completo do bot guloso (baseline do MVP). Assinatura BotFn. */
 export function greedyBot(match: Match, playerId: number): void {
-  buyPhase(match, playerId);
+  const bots = loadConfig().bots;
+  buyPhase(match, playerId, {
+    reserve: () => 0,
+    maxRerolls: bots.gulosoMaxRerolls,
+    choose: greedyChoose,
+  });
   mergeAllPairs(match, playerId);
-  positionPhase(match, playerId);
+  positionPhase(match, playerId, teamByCost);
 }

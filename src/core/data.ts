@@ -39,6 +39,14 @@ export interface GameConfig {
   shopOdds: { untilRound: number; odds: number[] }[];
   poolCopies: Record<string, number>;
   prep: { seconds: number };
+  bots: {
+    gulosoMaxRerolls: number;
+    roladorMaxRerolls: number;
+    roladorReservaMin: number;
+    economistaTetoPoupanca: number;
+    economistaRodadaGastar: number;
+    economistaHpDesespero: number;
+  };
 }
 
 export interface GameData {
