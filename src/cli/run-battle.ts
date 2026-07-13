@@ -11,23 +11,23 @@ import type { BattleResult, BattleSetup, Cell } from '../core/types.js';
 
 initFromDisk();
 
-// ── Composições de exemplo ──────────────────────────────────────────────────
-// Time A "Muralha": Protetor 3 (✓2), Bruto 2 (✓2), Místico 3 (✓2)
-// Time B "Lâminas na Sombra": Assassino 4 (✓4!), Caçador 2 (✓2), Vampírico 2 (✓2)
+// ── Composições de exemplo (tema Gatos, GDD v0.4) ───────────────────────────
+// Time A "Muralha de Pelos": Bolas de Pelo 4 (✓4!), Rua 2 (✓2), Burguês 1
+// Time B "Garras da Rua": Arranhadores 4 (✓4!), Selvagem 2 (✓2), Rua 1
 const setup: BattleSetup = {
   boardA: [
-    { unitId: 'colosso', stars: 1, cell: { col: 1, row: 0 } },
-    { unitId: 'guardiao', stars: 1, cell: { col: 2, row: 0 } },
-    { unitId: 'recruta', stars: 2, cell: { col: 3, row: 0 } },
-    { unitId: 'arqueira', stars: 2, cell: { col: 1, row: 2 } },
-    { unitId: 'cultista', stars: 1, cell: { col: 3, row: 2 } },
+    { unitId: 'persa', stars: 1, cell: { col: 1, row: 0 } },
+    { unitId: 'maine_coon', stars: 1, cell: { col: 2, row: 0 } },
+    { unitId: 'frajola', stars: 2, cell: { col: 3, row: 0 } },
+    { unitId: 'noruegues', stars: 1, cell: { col: 2, row: 1 } },
+    { unitId: 'telhado', stars: 2, cell: { col: 1, row: 2 } },
   ],
   boardB: [
-    { unitId: 'ladino', stars: 2, cell: { col: 1, row: 0 } },
-    { unitId: 'morcego', stars: 2, cell: { col: 3, row: 0 } },
-    { unitId: 'sombra', stars: 1, cell: { col: 2, row: 1 } },
-    { unitId: 'espectro', stars: 1, cell: { col: 2, row: 2 } },
-    { unitId: 'berserker', stars: 1, cell: { col: 0, row: 0 } },
+    { unitId: 'vira_lata', stars: 2, cell: { col: 1, row: 0 } },
+    { unitId: 'gato_do_mato', stars: 2, cell: { col: 3, row: 0 } },
+    { unitId: 'madame', stars: 1, cell: { col: 2, row: 1 } },
+    { unitId: 'savannah', stars: 1, cell: { col: 2, row: 2 } },
+    { unitId: 'bengal', stars: 1, cell: { col: 0, row: 2 } },
   ],
 };
 
@@ -89,8 +89,8 @@ for (const e of result.events) {
 }
 
 console.log('═══ MERGE ARENA — simulação de batalha (Fase 1) ═══\n');
-console.log(`Time A (Muralha):            ${fmtTraits(result, 'A')}`);
-console.log(`Time B (Lâminas na Sombra):  ${fmtTraits(result, 'B')}\n`);
+console.log(`Time A (Muralha de Pelos):  ${fmtTraits(result, 'A')}`);
+console.log(`Time B (Garras da Rua):     ${fmtTraits(result, 'B')}\n`);
 
 console.log('Tabuleiro no início da batalha (pós-teleporte dos Assassinos):\n');
 console.log(renderBoard(result, 0, true));

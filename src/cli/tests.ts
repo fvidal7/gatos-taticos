@@ -7,7 +7,7 @@ import { createGrid } from '../core/grid.js';
 import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage } from '../core/battle.js';
-import { loadConfig, loadUnits, unitById } from '../core/data.js';
+import { initGameData, loadConfig, loadUnits, resetDataCache, unitById } from '../core/data.js';
 import { createMatch, boardLimit, type Match } from '../core/match.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
@@ -65,105 +65,130 @@ const at = (unitId: string, col: number, row: number, stars = 1): UnitPlacement 
 });
 
 test('traits: threshold conta unidades DISTINTAS (duas cópias não ativam)', () => {
-  const ctx = resolveTraits([at('guardiao', 0, 0), at('guardiao', 1, 0)]);
-  const prot = ctx.active.find((t) => t.traitId === 'protetor')!;
-  assert.equal(prot.count, 1);
-  assert.equal(prot.activeThreshold, null);
+  const ctx = resolveTraits([at('frajola', 0, 0), at('frajola', 1, 0)]);
+  const rua = ctx.active.find((t) => t.traitId === 'rua')!;
+  assert.equal(rua.count, 1);
+  assert.equal(rua.activeThreshold, null);
 });
 
-test('traits: 2 místicos distintos dão escudo de 20% aos portadores', () => {
-  const ctx = resolveTraits([at('guardiao', 0, 0), at('arqueira', 1, 0), at('recruta', 2, 0)]);
-  assert.equal(ctx.effectsFor('guardiao').shieldPct, 0.2);
-  assert.equal(ctx.effectsFor('arqueira').shieldPct, 0.2);
-  assert.equal(ctx.effectsFor('recruta').shieldPct, 0); // não é místico
+test('traits: 2 gatos de rua distintos dão +15% de roubo de vida aos portadores', () => {
+  const ctx = resolveTraits([at('telhado', 0, 0), at('vira_lata', 1, 0), at('gato_do_mato', 2, 0)]);
+  assert.equal(ctx.effectsFor('telhado').lifesteal, 0.15);
+  assert.equal(ctx.effectsFor('vira_lata').lifesteal, 0.15);
+  assert.equal(ctx.effectsFor('gato_do_mato').lifesteal, 0); // não é gato de rua
 });
 
 test('traits: threshold 4 substitui o 2 (não acumula)', () => {
   const ctx = resolveTraits([
-    at('ladino', 0, 0), at('morcego', 1, 0), at('sombra', 2, 0), at('espectro', 3, 0),
+    at('vira_lata', 0, 0), at('gato_do_mato', 1, 0), at('madame', 2, 0), at('savannah', 3, 0),
   ]);
-  const fx = ctx.effectsFor('ladino');
+  const fx = ctx.effectsFor('vira_lata');
   assert.equal(fx.backlineSpawn, true);
   assert.equal(fx.damageDealtMult, 1.25); // só o bônus do threshold 4
 });
 
 // ── Montagem de unidades ────────────────────────────────────────────────────
 test('stars: 2★ multiplica HP e ATK por 1,8 (via eventos de spawn)', () => {
-  const def = unitById('recruta');
+  const def = unitById('frajola');
   const r = simulateBattle({
-    boardA: [at('recruta', 0, 0, 2)],
-    boardB: [at('ladino', 0, 0)],
+    boardA: [at('frajola', 0, 0, 2)],
+    boardB: [at('vira_lata', 0, 0)],
   });
-  const spawn = r.events.find((e) => e.type === 'spawn' && e.unitId === 'recruta');
+  const spawn = r.events.find((e) => e.type === 'spawn' && e.unitId === 'frajola');
   assert.ok(spawn && spawn.type === 'spawn');
   assert.equal(spawn.hp, Math.round(def.hp * 1.8));
 });
 
-test('místico: escudo aparece no spawn e absorve dano antes do HP', () => {
-  const r = simulateBattle({
-    boardA: [at('guardiao', 2, 0), at('arqueira', 2, 3)],
-    boardB: [at('berserker', 2, 0)],
+test('escudo (shieldPct): absorve dano antes do HP — cobertura do motor p/ leva 2', () => {
+  // Nenhum trait da leva 1 usa escudo; testamos o motor com dados injetados.
+  const cfg = loadConfig();
+  resetDataCache();
+  initGameData({
+    units: [
+      { id: 'u_tanque', nome: 'U Tanque', custo: 1, traits: ['t_escudo'], hp: 1000, atk: 10, attackSpeed: 0.5, alcance: 1 },
+      { id: 'u_apoio', nome: 'U Apoio', custo: 1, traits: ['t_escudo'], hp: 500, atk: 10, attackSpeed: 0.5, alcance: 3 },
+      { id: 'u_atacante', nome: 'U Atacante', custo: 1, traits: ['t_neutro'], hp: 500, atk: 100, attackSpeed: 1.0, alcance: 1 },
+    ],
+    traits: [
+      { id: 't_escudo', nome: 'Escudo', thresholds: [{ count: 2, effects: [{ type: 'shieldPct', value: 0.2 }] }] },
+      { id: 't_neutro', nome: 'Neutro', thresholds: [{ count: 2, effects: [] }] },
+    ],
+    config: cfg,
   });
-  const spawn = r.events.find((e) => e.type === 'spawn' && e.unitId === 'guardiao');
-  assert.ok(spawn && spawn.type === 'spawn');
-  assert.ok(spawn.shield > 0);
-  // primeiro ataque recebido pelo guardião não reduz HP enquanto há escudo
-  const guardiaoIdx = spawn.idx;
-  const firstHit = r.events.find((e) => e.type === 'attack' && e.target === guardiaoIdx);
-  assert.ok(firstHit && firstHit.type === 'attack');
-  assert.equal(firstHit.targetHp, spawn.hp);
+  try {
+    const r = simulateBattle({
+      boardA: [at('u_tanque', 2, 0), at('u_apoio', 2, 3)],
+      boardB: [at('u_atacante', 2, 0)],
+    });
+    const spawn = r.events.find((e) => e.type === 'spawn' && e.unitId === 'u_tanque');
+    assert.ok(spawn && spawn.type === 'spawn');
+    assert.equal(spawn.shield, Math.round(1000 * 0.2));
+    const firstHit = r.events.find((e) => e.type === 'attack' && e.target === spawn.idx);
+    assert.ok(firstHit && firstHit.type === 'attack');
+    assert.equal(firstHit.targetHp, spawn.hp); // escudo segurou o primeiro golpe
+  } finally {
+    resetDataCache();
+    initFromDisk();
+  }
 });
 
-test('protetor: com trait ativo, dano recebido é reduzido em 20%', () => {
-  // Sem trait: 1 protetor isolado
+test('bolas de pelo: ✓2 dá +20% HP; ✓4 dá +40% HP e −15% dano recebido', () => {
+  const base = unitById('frajola').hp;
   const sem = simulateBattle({
-    boardA: [at('recruta', 2, 0)],
-    boardB: [at('ladino', 2, 0)],
+    boardA: [at('frajola', 2, 0)],
+    boardB: [at('vira_lata', 2, 0)],
   });
-  // Com trait: recruta + guardiao (2 protetores distintos)
-  const com = simulateBattle({
-    boardA: [at('recruta', 2, 0), at('guardiao', 0, 3)],
-    boardB: [at('ladino', 2, 0)],
+  const com2 = simulateBattle({
+    boardA: [at('frajola', 2, 0), at('persa', 0, 3)],
+    boardB: [at('vira_lata', 2, 0)],
   });
-  const idxSem = sem.events.find((e) => e.type === 'spawn' && e.unitId === 'recruta')!.idx;
-  const idxCom = com.events.find((e) => e.type === 'spawn' && e.unitId === 'recruta')!.idx;
-  const hitSem = sem.events.find((e) => e.type === 'attack' && e.target === idxSem);
-  const hitCom = com.events.find((e) => e.type === 'attack' && e.target === idxCom);
-  assert.ok(hitSem?.type === 'attack' && hitCom?.type === 'attack');
-  assert.equal(hitCom.dmg, Math.round(hitSem.dmg * 0.8));
+  const com4 = simulateBattle({
+    boardA: [at('frajola', 2, 0), at('persa', 0, 0), at('maine_coon', 4, 0), at('noruegues', 1, 3)],
+    boardB: [at('vira_lata', 2, 0)],
+  });
+  const spawnOf = (r: typeof sem) => r.events.find((e) => e.type === 'spawn' && e.unitId === 'frajola')!;
+  const s2 = spawnOf(com2);
+  const s4 = spawnOf(com4);
+  assert.ok(s2.type === 'spawn' && s4.type === 'spawn');
+  assert.equal(s2.hp, Math.round(base * 1.2));
+  assert.equal(s4.hp, Math.round(base * 1.4));
+  const hitSem = sem.events.find((e) => e.type === 'attack' && e.target === spawnOf(sem).idx);
+  const hitCom4 = com4.events.find((e) => e.type === 'attack' && e.target === s4.idx);
+  assert.ok(hitSem?.type === 'attack' && hitCom4?.type === 'attack');
+  assert.equal(hitCom4.dmg, Math.round(hitSem.dmg * 0.85));
 });
 
-test('assassino: com 2 distintos, spawnam na retaguarda inimiga', () => {
+test('arranhadores: com 2 distintos, spawnam na retaguarda inimiga', () => {
   const cfg = loadConfig();
   const r = simulateBattle({
-    boardA: [at('ladino', 1, 0), at('morcego', 3, 0)],
-    boardB: [at('colosso', 2, 0)],
+    boardA: [at('vira_lata', 1, 0), at('gato_do_mato', 3, 0)],
+    boardB: [at('persa', 2, 0)],
   });
   for (const e of r.events) {
-    if (e.type === 'spawn' && (e.unitId === 'ladino' || e.unitId === 'morcego')) {
+    if (e.type === 'spawn' && (e.unitId === 'vira_lata' || e.unitId === 'gato_do_mato')) {
       // retaguarda do lado B = linhas mais fundas do tabuleiro global
-      assert.ok(e.cell.row >= cfg.grid.rows - 2, `assassino spawnou em row ${e.cell.row}`);
+      assert.ok(e.cell.row >= cfg.grid.rows - 2, `arranhador spawnou em row ${e.cell.row}`);
     }
   }
 });
 
-test('vampírico: portadores curam ao causar dano', () => {
+test('gatos de rua: portadores curam ao causar dano (roubo de vida)', () => {
   const r = simulateBattle({
-    boardA: [at('morcego', 2, 0), at('espectro', 1, 0)],
-    boardB: [at('colosso', 2, 0), at('guardiao', 1, 0)],
+    boardA: [at('vira_lata', 2, 0), at('frajola', 1, 0)],
+    boardB: [at('persa', 2, 0), at('maine_coon', 1, 0)],
   });
-  const vampIdx = r.events
-    .filter((e) => e.type === 'spawn' && (e.unitId === 'morcego' || e.unitId === 'espectro'))
+  const ruaIdx = r.events
+    .filter((e) => e.type === 'spawn' && (e.unitId === 'vira_lata' || e.unitId === 'frajola'))
     .map((e) => e.idx);
-  const heals = r.events.filter((e) => e.type === 'heal' && vampIdx.includes(e.idx));
+  const heals = r.events.filter((e) => e.type === 'heal' && ruaIdx.includes(e.idx));
   assert.ok(heals.length > 0, 'esperava eventos de cura por roubo de vida');
 });
 
 // ── Batalha ─────────────────────────────────────────────────────────────────
 test('batalha: termina, tem vencedor e o perdedor não tem sobreviventes', () => {
   const r = simulateBattle({
-    boardA: [at('colosso', 1, 0), at('guardiao', 3, 0), at('arqueira', 2, 2)],
-    boardB: [at('recruta', 2, 0)],
+    boardA: [at('persa', 1, 0), at('maine_coon', 3, 0), at('telhado', 2, 2)],
+    boardB: [at('frajola', 2, 0)],
   });
   assert.equal(r.winner, 'A');
   assert.equal(r.survivors.B.length, 0);
@@ -174,8 +199,8 @@ test('batalha: termina, tem vencedor e o perdedor não tem sobreviventes', () =>
 test('batalha: dano ao jogador = base + 1 por sobrevivente', () => {
   const cfg = loadConfig();
   const r = simulateBattle({
-    boardA: [at('colosso', 1, 0), at('guardiao', 3, 0), at('arqueira', 2, 2)],
-    boardB: [at('recruta', 2, 0)],
+    boardA: [at('persa', 1, 0), at('maine_coon', 3, 0), at('telhado', 2, 2)],
+    boardB: [at('frajola', 2, 0)],
   });
   const dmg = playerDamage(r);
   assert.equal(dmg.B, cfg.playerDamage.base + cfg.playerDamage.perSurvivor * r.survivors.A.length);
@@ -217,12 +242,12 @@ test('determinismo: mesmo setup produz eventos idênticos (amostra rápida)', ()
 test('validação: célula duplicada e unidade desconhecida lançam erro', () => {
   assert.throws(() =>
     simulateBattle({
-      boardA: [at('recruta', 0, 0), at('ladino', 0, 0)],
-      boardB: [at('recruta', 0, 0)],
+      boardA: [at('frajola', 0, 0), at('vira_lata', 0, 0)],
+      boardB: [at('frajola', 0, 0)],
     }),
   );
   assert.throws(() =>
-    simulateBattle({ boardA: [at('nao_existe', 0, 0)], boardB: [at('recruta', 0, 0)] }),
+    simulateBattle({ boardA: [at('nao_existe', 0, 0)], boardB: [at('frajola', 0, 0)] }),
   );
 });
 
@@ -269,12 +294,12 @@ test('economia: renda = base + juros (1 por 5 guardados, teto 2)', () => {
 test('compra: debita custo, remove do pool compartilhado e vai para o banco', () => {
   const m = humanMatch();
   const p = m.state.players[0];
-  p.shop[0] = 'recruta'; // custo 1
+  p.shop[0] = 'vira_lata'; // custo 1
   p.elixir = 5;
-  const before = m.state.pool['recruta'];
+  const before = m.state.pool['vira_lata'];
   const u = m.buy(0, 0);
   assert.equal(p.elixir, 4);
-  assert.equal(m.state.pool['recruta'], before - 1);
+  assert.equal(m.state.pool['vira_lata'], before - 1);
   assert.equal(p.shop[0], null);
   assert.ok(p.bench.some((b) => b.uid === u.uid));
 });
@@ -283,31 +308,31 @@ test('compra inválida: sem elixir, slot vazio e banco cheio lançam erro', () =
   const cfg = loadConfig();
   const m = humanMatch();
   const p = m.state.players[0];
-  p.shop[0] = 'lorde_carmesim'; // custo 4
+  p.shop[0] = 'maine_coon'; // custo 4
   p.elixir = 3;
   assert.throws(() => m.buy(0, 0), /elixir/);
   p.shop[1] = null;
   p.elixir = 10;
   assert.throws(() => m.buy(0, 1), /vazio/);
-  while (p.bench.length < cfg.player.benchSlots) giveUnit(m, p, 'recruta');
+  while (p.bench.length < cfg.player.benchSlots) giveUnit(m, p, 'vira_lata');
   assert.throws(() => m.buy(0, 0), /banco cheio/);
 });
 
 test('venda: devolve investido − 1 e devolve as cópias ao pool (1★ e 2★)', () => {
   const m = humanMatch();
   const p = m.state.players[0];
-  const before = m.state.pool['guardiao']; // custo 2
-  const u1 = giveUnit(m, p, 'guardiao');
-  m.state.pool['guardiao'] -= 1;
+  const before = m.state.pool['telhado']; // custo 2
+  const u1 = giveUnit(m, p, 'telhado');
+  m.state.pool['telhado'] -= 1;
   p.elixir = 0;
   assert.equal(m.sell(0, u1.uid), 1); // 2×1 − 1
   assert.equal(p.elixir, 1);
-  assert.equal(m.state.pool['guardiao'], before);
+  assert.equal(m.state.pool['telhado'], before);
 
-  const u2 = giveUnit(m, p, 'guardiao', 2); // investimento 2 cópias
-  m.state.pool['guardiao'] -= 2;
+  const u2 = giveUnit(m, p, 'telhado', 2); // investimento 2 cópias
+  m.state.pool['telhado'] -= 2;
   assert.equal(m.sell(0, u2.uid), 3); // 2×2 − 1
-  assert.equal(m.state.pool['guardiao'], before);
+  assert.equal(m.state.pool['telhado'], before);
 });
 
 test('reroll: debita 1 e re-sorteia a loja', () => {
@@ -342,17 +367,17 @@ test('fusão: 2 cópias idênticas sobem estrela; regras inválidas lançam erro
   const cfg = loadConfig();
   const m = humanMatch();
   const p = m.state.players[0];
-  const a = giveUnit(m, p, 'recruta');
-  const b = giveUnit(m, p, 'recruta');
-  const c = giveUnit(m, p, 'ladino');
+  const a = giveUnit(m, p, 'frajola');
+  const b = giveUnit(m, p, 'frajola');
+  const c = giveUnit(m, p, 'vira_lata');
   assert.throws(() => m.merge(0, a.uid, c.uid), /mesma unidade/);
   const merged = m.merge(0, a.uid, b.uid);
   assert.equal(merged.stars, 2);
-  assert.equal(p.bench.filter((u) => u.unitId === 'recruta').length, 1);
-  const d = giveUnit(m, p, 'recruta'); // 1★ não funde com 2★
+  assert.equal(p.bench.filter((u) => u.unitId === 'frajola').length, 1);
+  const d = giveUnit(m, p, 'frajola'); // 1★ não funde com 2★
   assert.throws(() => m.merge(0, d.uid, merged.uid), /mesmo nível/);
-  const e3 = giveUnit(m, p, 'recruta', 3);
-  const f3 = giveUnit(m, p, 'recruta', 3);
+  const e3 = giveUnit(m, p, 'frajola', 3);
+  const f3 = giveUnit(m, p, 'frajola', 3);
   assert.throws(() => m.merge(0, e3.uid, f3.uid), new RegExp(`${cfg.stars.max}`));
 });
 
@@ -369,7 +394,7 @@ test('boardLimit: 3 nas rodadas 1–2, sobe nas rodadas 3/5/7 até 6', () => {
 test('posicionamento: respeita limite de campo e célula ocupada', () => {
   const m = humanMatch(); // rodada 1 → limite 3
   const p = m.state.players[0];
-  const us = Array.from({ length: 4 }, () => giveUnit(m, p, 'recruta'));
+  const us = Array.from({ length: 4 }, () => giveUnit(m, p, 'frajola'));
   m.place(0, us[0].uid, { col: 0, row: 0 });
   m.place(0, us[1].uid, { col: 1, row: 0 });
   assert.throws(() => m.place(0, us[2].uid, { col: 1, row: 0 }), /ocupada/);
@@ -420,16 +445,16 @@ test('pareamento: 3 vivos → 1 dupla + fantasma com dono rodando; 2 vivos → d
 test('eliminação: HP ≤ 0 elimina, placements corretos, unidades voltam ao pool', () => {
   const m = humanMatch();
   const [p0, p1, p2, p3] = m.state.players;
-  const before = m.state.pool['colosso'];
-  giveUnit(m, p2, 'colosso', 2); // eliminado deve devolver 2 cópias
-  m.state.pool['colosso'] -= 2;
+  const before = m.state.pool['persa'];
+  giveUnit(m, p2, 'persa', 2); // eliminado deve devolver 2 cópias
+  m.state.pool['persa'] -= 2;
   p2.hp = 1;
   p3.hp = 1;
   m.playRound(); // tabuleiros vazios: empate geral, −1 HP em todos
   assert.ok(!p2.alive && !p3.alive);
   assert.equal(p3.placement, 4); // desempate: maior id fica pior
   assert.equal(p2.placement, 3);
-  assert.equal(m.state.pool['colosso'], before);
+  assert.equal(m.state.pool['persa'], before);
   assert.equal(p2.bench.length, 0);
   assert.ok(p0.alive && p1.alive);
   assert.equal(m.state.phase, 'prep');
@@ -470,17 +495,17 @@ test('economista: preserva múltiplos de 5 cedo; gasta na rodada de gatilho', ()
   const m = humanMatch();
   const p = m.state.players[0];
   // já tem corpo em campo (regra "campo primeiro, poupança depois")
-  giveUnit(m, p, 'recruta');
-  giveUnit(m, p, 'arqueira');
-  giveUnit(m, p, 'ladino');
-  p.shop = ['lorde_carmesim', 'colosso', 'guardiao']; // 4+3+2 = dá para gastar tudo
+  giveUnit(m, p, 'frajola');
+  giveUnit(m, p, 'telhado');
+  giveUnit(m, p, 'vira_lata');
+  p.shop = ['maine_coon', 'persa', 'bengal']; // 4+3+2 = dá para gastar tudo
   p.elixir = 9;
   botByProfile.economista(m, 0);
   assert.ok(p.elixir >= 5, `economista gastou os juros (sobrou ${p.elixir})`);
   assert.ok(p.board.length > 0, 'economista deve posicionar o que comprou');
 
   m.state.round = cfg.bots.economistaRodadaGastar;
-  p.shop = ['lorde_carmesim', 'colosso', 'guardiao'];
+  p.shop = ['maine_coon', 'persa', 'bengal'];
   p.elixir = 9;
   p.bench = [];
   botByProfile.economista(m, 0);
@@ -490,28 +515,61 @@ test('economista: preserva múltiplos de 5 cedo; gasta na rodada de gatilho', ()
 test('rolador: completa par antes de comprar unidade mais cara', () => {
   const m = humanMatch();
   const p = m.state.players[0];
-  giveUnit(m, p, 'recruta');
-  m.state.pool['recruta'] -= 1;
-  p.shop = ['lorde_carmesim', 'recruta', 'colosso'];
-  p.elixir = 5; // paga o lorde (4), mas o par de recruta (1) vem primeiro
+  giveUnit(m, p, 'vira_lata');
+  m.state.pool['vira_lata'] -= 1;
+  p.shop = ['maine_coon', 'vira_lata', 'persa'];
+  p.elixir = 5; // paga o maine coon (4), mas o par de vira-lata (1) vem primeiro
   botByProfile.rolador(m, 0);
-  const recruta2 = [...p.bench, ...p.board.map((b) => b.unit)].find(
-    (u) => u.unitId === 'recruta' && u.stars === 2,
+  const viraLata2 = [...p.bench, ...p.board.map((b) => b.unit)].find(
+    (u) => u.unitId === 'vira_lata' && u.stars === 2,
   );
-  assert.ok(recruta2, 'rolador deveria ter fundido recruta 2★');
+  assert.ok(viraLata2, 'rolador deveria ter fundido vira-lata 2★');
 });
 
 test('colecionador: prefere a oferta que ativa threshold de trait', () => {
   const m = humanMatch();
   const p = m.state.players[0];
-  giveUnit(m, p, 'recruta'); // protetor + bruto (1 distinto em cada)
-  m.state.pool['recruta'] -= 1;
-  p.shop = ['morcego', 'guardiao', null]; // morcego custo 1 (score baixo) vs guardiao custo 2 (ativa protetor ✓2)
+  giveUnit(m, p, 'frajola'); // rua + bola de pelo (1 distinto em cada)
+  m.state.pool['frajola'] -= 1;
+  p.shop = ['gato_do_mato', 'telhado', null]; // gato-do-mato abre traits novos (score 2) vs telhado ativa Rua ✓2 (score 4)
   p.elixir = 2; // só dá para UMA compra
   botByProfile.colecionador(m, 0);
   const owned = [...p.bench, ...p.board.map((b) => b.unit)].map((u) => u.unitId);
-  assert.ok(owned.includes('guardiao'), 'colecionador deveria escolher guardiao (ativa Protetor ✓2)');
-  assert.ok(!owned.includes('morcego'));
+  assert.ok(owned.includes('telhado'), 'colecionador deveria escolher telhado (ativa Gatos de Rua ✓2)');
+  assert.ok(!owned.includes('gato_do_mato'));
+});
+
+test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓4, banco não conta', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  m.state.round = 7; // boardLimit 6 comporta os 4 burgueses
+  const p = m.state.players[0];
+
+  // 2 burgueses distintos EM CAMPO → +1
+  const u1 = giveUnit(m, p, 'madame');
+  const u2 = giveUnit(m, p, 'siames');
+  m.place(0, u1.uid, { col: 0, row: 0 });
+  m.place(0, u2.uid, { col: 1, row: 0 });
+  p.elixir = 0;
+  m.playRound();
+  assert.equal(p.elixir, cfg.economy.baseIncome + 1);
+
+  // 4 distintos em campo → +2
+  const u3 = giveUnit(m, p, 'persa');
+  const u4 = giveUnit(m, p, 'maneki');
+  m.place(0, u3.uid, { col: 2, row: 0 });
+  m.place(0, u4.uid, { col: 3, row: 0 });
+  p.elixir = 0;
+  m.playRound();
+  assert.equal(p.elixir, cfg.economy.baseIncome + 2);
+
+  // burgueses só no banco não geram bônus
+  const q = m.state.players[1];
+  giveUnit(m, q, 'madame');
+  giveUnit(m, q, 'siames');
+  q.elixir = 0;
+  m.playRound();
+  assert.equal(q.elixir, cfg.economy.baseIncome);
 });
 
 test('variedBot: partida termina, placements 1–4, pool ok e mesma seed → mesmo estado', () => {

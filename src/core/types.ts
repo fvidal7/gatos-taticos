@@ -9,6 +9,10 @@ export interface UnitDef {
   atk: number;
   attackSpeed: number; // ataques por segundo
   alcance: number; // em células hexagonais
+  /** arte da unidade (arquivo em /sprites) — usado só pela UI; o core ignora */
+  sprite?: string;
+  /** arte alternativa a partir de 3★ (ex.: Bengal coberto de folhagem) */
+  spriteStars3?: string;
 }
 
 export type TraitEffectType =
