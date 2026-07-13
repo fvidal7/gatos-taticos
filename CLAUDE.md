@@ -7,7 +7,7 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
 - **Fase 1 concluída**: motor de simulação headless em `/src/core` + dados em `/data`. Determinismo verificado (1000 batalhas → hash idêntico), ~0,3ms/batalha.
 - **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (bot guloso). 31 testes; partida de bots determinística no console.
 - **Fase 2b concluída (aguardando playtest do Felipe)**: UI React em `/src/ui` (Vite, mobile-first, PWA) — tela única com drag-and-drop por pointer events, batalha animada por playback de `BattleEvent[]`, home/pódio/replay. Os dados entram no core por injeção (`initGameData`): CLIs usam `src/cli/node-data.ts`, a UI usa `src/ui/data-init.ts`.
-- **Próximo**: playtest (perguntas do GDD §9) e Fase 3 (balanceamento). Partidas estão terminando em 5–8 rodadas vs alvo de 8–12 — knob de ajuste é `playerDamage`, não a economia.
+- **Fase 3 em andamento**: `npm run balance` (winrate por unidade/trait em batalhas isoladas + colocação em partidas de bots) e `npx tsx src/cli/sweep-damage.ts` (duração). Dano ao jogador já recalibrado (1/sobrevivente). Felipe vai redesenhar unidades/traits junto com o tema (tudo de uma vez) — segurar calibração fina de stats até lá; a ferramenta re-valida em ~1 min.
 
 ## Comandos
 
@@ -17,6 +17,7 @@ npm run build         # build de produção (PWA)
 npm run typecheck     # tsc -p . (core+cli, sem DOM) && tsc -p tsconfig.ui.json (UI)
 npm run battle        # batalha de demonstração no console
 npm run match         # partida completa de 4 bots no console (npm run match -- <seed>)
+npm run balance       # relatório de balanceamento (npm run balance -- <batalhas> <partidas> <seed>)
 npm test              # suíte de testes do core (deve SEMPRE passar antes de commit)
 npm run determinism   # verificação de determinismo (rodar após mexer em battle.ts/grid.ts)
 ```

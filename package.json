@@ -13,6 +13,7 @@
     "typecheck": "tsc -p . && tsc -p tsconfig.ui.json",
     "battle": "tsx src/cli/run-battle.ts",
     "match": "tsx src/cli/run-match.ts",
+    "balance": "tsx src/cli/balance.ts",
     "test": "tsx src/cli/tests.ts",
     "determinism": "tsx src/cli/determinism.ts"
   },
