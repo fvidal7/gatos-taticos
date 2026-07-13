@@ -247,6 +247,35 @@ button {
 .chip-cost-3 { background: var(--cost-3); }
 .chip-cost-4 { background: var(--cost-4); }
 
+/* Com sprite: o fundo colorido vira um anel de custo atrás da arte */
+.chip-sprite {
+  background: transparent;
+  box-shadow: none;
+}
+
+.chip-sprite::before {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 2.5px solid currentColor;
+}
+
+.chip-sprite.chip-cost-1 { color: var(--cost-1); }
+.chip-sprite.chip-cost-2 { color: var(--cost-2); }
+.chip-sprite.chip-cost-3 { color: var(--cost-3); }
+.chip-sprite.chip-cost-4 { color: var(--cost-4); }
+
+.chip-img {
+  position: relative;
+  width: 96%;
+  height: 96%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+
 .chip-stars {
   position: absolute;
   top: -18%;

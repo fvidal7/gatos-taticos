@@ -16,15 +16,24 @@ interface Props {
   dead?: boolean;
 }
 
-/** Placeholder visual da unidade: círculo colorido por custo + iniciais + estrelas. */
+/**
+ * Visual da unidade: sprite (assets do tema) quando existe; senão o
+ * placeholder de círculo colorido por custo + iniciais. A partir de 3★ usa
+ * a arte alternativa se houver (regra de arte nº 3 — intensidade por estrela).
+ */
 export function UnitChip({ unitId, stars, sizePx, hpPct, shieldPct, dead }: Props) {
   const def = unitById(unitId);
+  const spriteFile = stars >= 3 && def.spriteStars3 ? def.spriteStars3 : def.sprite;
   return (
     <div
-      className={`chip chip-cost-${def.custo}${dead ? ' chip-dead' : ''}`}
+      className={`chip chip-cost-${def.custo}${dead ? ' chip-dead' : ''}${spriteFile ? ' chip-sprite' : ''}`}
       style={{ width: sizePx, height: sizePx, fontSize: sizePx * 0.34 }}
     >
-      <span className="chip-initials">{initials(def.nome)}</span>
+      {spriteFile ? (
+        <img className="chip-img" src={`/sprites/${spriteFile}`} alt={initials(def.nome)} draggable={false} />
+      ) : (
+        <span className="chip-initials">{initials(def.nome)}</span>
+      )}
       <span className="chip-stars" style={{ fontSize: sizePx * 0.22 }}>
         {'★'.repeat(stars)}
       </span>
