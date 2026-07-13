@@ -3,37 +3,38 @@
     "id": "rua",
     "nome": "Gatos de Rua",
     "thresholds": [
-      { "count": 2, "effects": [{ "type": "lifesteal", "value": 0.15 }] },
-      { "count": 4, "effects": [{ "type": "lifesteal", "value": 0.3 }] }
+      { "count": 2, "effects": [{ "type": "lifesteal", "value": 0.15 }], "desc": "Roubo de vida 15%" },
+      { "count": 4, "effects": [{ "type": "lifesteal", "value": 0.3 }], "desc": "Roubo de vida 30%" }
     ]
   },
   {
     "id": "selvagem",
     "nome": "Gatos Selvagens",
     "thresholds": [
-      { "count": 2, "effects": [{ "type": "attackSpeedMult", "value": 1.25 }] },
-      { "count": 4, "effects": [{ "type": "attackSpeedMult", "value": 1.28 }] }
+      { "count": 2, "effects": [{ "type": "attackSpeedMult", "value": 1.25 }], "desc": "+25% velocidade de ataque" },
+      { "count": 4, "effects": [{ "type": "attackSpeedMult", "value": 1.28 }], "desc": "+28% velocidade de ataque" }
     ]
   },
   {
     "id": "burgues",
     "nome": "Gatos Burgueses",
     "thresholds": [
-      { "count": 2, "effects": [{ "type": "incomePerRound", "value": 1 }] },
-      { "count": 4, "effects": [{ "type": "incomePerRound", "value": 2 }] }
+      { "count": 2, "effects": [{ "type": "incomePerRound", "value": 1 }], "desc": "+1 elixir por rodada" },
+      { "count": 4, "effects": [{ "type": "incomePerRound", "value": 2 }], "desc": "+2 elixir por rodada" }
     ]
   },
   {
     "id": "arranhador",
     "nome": "Arranhadores",
     "thresholds": [
-      { "count": 2, "effects": [{ "type": "backlineSpawn" }] },
+      { "count": 2, "effects": [{ "type": "backlineSpawn" }], "desc": "Saltam para a retaguarda inimiga" },
       {
         "count": 4,
         "effects": [
           { "type": "backlineSpawn" },
           { "type": "damageDealtMult", "value": 1.25 }
-        ]
+        ],
+        "desc": "Saltam para a retaguarda e +25% de dano"
       }
     ]
   },
@@ -41,16 +42,16 @@
     "id": "bola_de_pelo",
     "nome": "Bolas de Pelo",
     "thresholds": [
-      { "count": 2, "effects": [{ "type": "hpMult", "value": 1.2 }] },
-      { "count": 4, "effects": [{ "type": "hpMult", "value": 1.28 }] }
+      { "count": 2, "effects": [{ "type": "hpMult", "value": 1.2 }], "desc": "+20% de HP máximo" },
+      { "count": 4, "effects": [{ "type": "hpMult", "value": 1.28 }], "desc": "+28% de HP máximo" }
     ]
   },
   {
     "id": "cacador",
     "nome": "Caçadores",
     "thresholds": [
-      { "count": 2, "effects": [{ "type": "damageDealtMult", "value": 1.15 }] },
-      { "count": 4, "effects": [{ "type": "damageDealtMult", "value": 1.3 }] }
+      { "count": 2, "effects": [{ "type": "damageDealtMult", "value": 1.15 }], "desc": "+15% de dano" },
+      { "count": 4, "effects": [{ "type": "damageDealtMult", "value": 1.3 }], "desc": "+30% de dano" }
     ]
   }
 ]

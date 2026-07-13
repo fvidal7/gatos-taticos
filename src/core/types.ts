@@ -35,6 +35,8 @@ export interface TraitEffect {
 export interface TraitThreshold {
   count: number;
   effects: TraitEffect[];
+  /** texto curto do efeito para a UI (o core ignora) */
+  desc?: string;
 }
 
 export interface TraitDef {
