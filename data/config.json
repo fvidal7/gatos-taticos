@@ -24,7 +24,7 @@
     "boardLimitUpRounds": [3, 5, 7],
     "boardLimitMax": 6
   },
-  "playerDamage": { "base": 2, "perSurvivor": 1, "drawDamage": 1 },
+  "playerDamage": { "base": 0, "perSurvivor": 1, "drawDamage": 1 },
   "shopOdds": [
     { "untilRound": 2, "odds": [80, 20, 0, 0] },
     { "untilRound": 4, "odds": [55, 30, 15, 0] },
