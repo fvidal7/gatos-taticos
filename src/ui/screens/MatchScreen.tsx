@@ -21,9 +21,10 @@ type UiPhase =
 
 interface Props {
   seed: number;
+  onExit(): void;
 }
 
-export function MatchScreen({ seed }: Props) {
+export function MatchScreen({ seed, onExit }: Props) {
   const cfg = loadConfig();
   const { match, version, act, toast, dismissToast } = useMatch(seed);
   const me = match.player(HUMAN);
@@ -40,6 +41,12 @@ export function MatchScreen({ seed }: Props) {
     let round: RoundResult | null = null;
     const ok = act(() => {
       round = match.playRound(greedyBot);
+      // humano eliminado: resolve o resto da partida instantaneamente
+      // (sem playback) para fechar o pódio dos bots
+      let guard = 0;
+      while (!match.player(HUMAN).alive && match.state.phase === 'prep' && guard++ < 50) {
+        match.playRound(greedyBot);
+      }
     });
     if (!ok || round === null) return;
     const r: RoundResult = round;
@@ -154,18 +161,25 @@ export function MatchScreen({ seed }: Props) {
       {ui.kind === 'over' && (
         <div className="overlay">
           <div className="overlay-card">
-            <h2>Fim de partida</h2>
+            <h2>{me.placement === 1 ? '🏆 Vitória!' : 'Fim de partida'}</h2>
             <ul className="summary-list">
               {[...match.state.players]
                 .sort((a, b) => (a.placement ?? 9) - (b.placement ?? 9))
                 .map((p) => (
-                  <li key={p.id} className="summary-line">
+                  <li
+                    key={p.id}
+                    className={`summary-line${p.id === HUMAN ? ' summary-me' : ''}`}
+                  >
                     <span>
+                      {p.placement === 1 ? '👑 ' : ''}
                       {p.placement}º {p.id === HUMAN ? 'Você' : p.nome}
                     </span>
                   </li>
                 ))}
             </ul>
+            <button className="btn btn-battle" onClick={onExit}>
+              Jogar de novo
+            </button>
           </div>
         </div>
       )}

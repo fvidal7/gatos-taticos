@@ -1,7 +1,16 @@
+import { useState } from 'react';
+import { HomeScreen } from './screens/HomeScreen.js';
 import { MatchScreen } from './screens/MatchScreen.js';
 
-// Tela inicial e fluxo completo entram na etapa 2b·5;
-// por ora, direto para uma partida com seed fixa.
+type Screen = { kind: 'home' } | { kind: 'match'; seed: number };
+
 export function App() {
-  return <MatchScreen seed={42} />;
+  const [screen, setScreen] = useState<Screen>({ kind: 'home' });
+
+  if (screen.kind === 'home') {
+    return <HomeScreen onPlay={(seed) => setScreen({ kind: 'match', seed })} />;
+  }
+  return (
+    <MatchScreen key={screen.seed} seed={screen.seed} onExit={() => setScreen({ kind: 'home' })} />
+  );
 }
