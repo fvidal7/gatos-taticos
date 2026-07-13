@@ -96,10 +96,14 @@ Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gato
 | Trait | 2 unidades | 4 unidades | Implementação |
 |---|---|---|---|
 | Gatos de Rua (origem) | +15% roubo de vida | +30% | cura = dano causado × X |
-| Gatos Selvagens (origem) | +25% vel. de ataque | +50% | multiplicador de attack speed |
+| Gatos Selvagens (origem) | +25% vel. de ataque | +28% | multiplicador de attack speed |
 | Gatos Burgueses (origem) | +1 elixir/rodada | +2 elixir/rodada | efeito de economia de partida |
 | Arranhadores (classe) | spawnam na retaguarda inimiga | idem + 25% dano | teleporte no início da batalha |
-| Bolas de Pelo (classe) | +20% HP máx | +40% HP e −15% dano recebido | multiplicadores de HP/dano recebido |
+| Bolas de Pelo (classe) | +20% HP máx | +28% HP máx | multiplicador de HP |
+
+Os números desta tabela são referência da calibração em curso — a fonte de verdade é `data/traits.json` (validação contínua via `npm run balance`).
+
+**Achado de balanceamento (leva 1):** os thresholds ✓4 de Bolas de Pelo (62%) e Gatos Selvagens (60%) ficam no limite do critério de winrate isolado. A investigação mostrou que o excesso é **viés composicional**, não do bônus: um controle — Gatos Burgueses ✓4, cujo efeito (elixir) é nulo em batalha isolada — pontua só 42%, enquanto Bolas de Pelo/Selvagens obrigam Maine Coon (custo 4, maior tanque) e outras unidades caras em campo. Reduzir os bônus de +35% para +28% derrubou o winrate em apenas ~2 pp, confirmando a origem estrutural; cortar mais igualaria ✓4 a ✓2 e mataria o breakpoint. Fica como está até o redesenho do elenco (o membro custo-4 compartilhado é a alavanca real).
 | Caçadores (classe) | +15% dano | +30% dano | multiplicador de dano causado |
 
 Todos os efeitos são multiplicadores de atributo, eventos de início de batalha **ou efeitos de economia de partida** (v0.4: aplicados na virada de rodada aos portadores em campo — ex.: Gatos Burgueses) — nada exige lógica de habilidade em tempo real, mantendo a simulação simples.

@@ -7,7 +7,7 @@ import { createGrid } from '../core/grid.js';
 import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage } from '../core/battle.js';
-import { initGameData, loadConfig, loadUnits, resetDataCache, unitById } from '../core/data.js';
+import { initGameData, loadConfig, loadUnits, resetDataCache, traitById, unitById } from '../core/data.js';
 import { createMatch, boardLimit, type Match } from '../core/match.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
@@ -132,12 +132,12 @@ test('escudo (shieldPct): absorve dano antes do HP — cobertura do motor p/ lev
   }
 });
 
-test('bolas de pelo: ✓2 dá +20% HP; ✓4 dá +40% HP e −15% dano recebido', () => {
+test('bolas de pelo: multiplicador de HP dos thresholds aplicado no spawn', () => {
+  // valores esperados vêm do próprio traits.json — o teste cobre o MECANISMO,
+  // a calibração fica livre para a Fase 3
+  const th = traitById('bola_de_pelo').thresholds;
+  const mult = (i: number) => th[i].effects.find((e) => e.type === 'hpMult')!.value!;
   const base = unitById('frajola').hp;
-  const sem = simulateBattle({
-    boardA: [at('frajola', 2, 0)],
-    boardB: [at('vira_lata', 2, 0)],
-  });
   const com2 = simulateBattle({
     boardA: [at('frajola', 2, 0), at('persa', 0, 3)],
     boardB: [at('vira_lata', 2, 0)],
@@ -146,16 +146,12 @@ test('bolas de pelo: ✓2 dá +20% HP; ✓4 dá +40% HP e −15% dano recebido',
     boardA: [at('frajola', 2, 0), at('persa', 0, 0), at('maine_coon', 4, 0), at('noruegues', 1, 3)],
     boardB: [at('vira_lata', 2, 0)],
   });
-  const spawnOf = (r: typeof sem) => r.events.find((e) => e.type === 'spawn' && e.unitId === 'frajola')!;
+  const spawnOf = (r: typeof com2) => r.events.find((e) => e.type === 'spawn' && e.unitId === 'frajola')!;
   const s2 = spawnOf(com2);
   const s4 = spawnOf(com4);
   assert.ok(s2.type === 'spawn' && s4.type === 'spawn');
-  assert.equal(s2.hp, Math.round(base * 1.2));
-  assert.equal(s4.hp, Math.round(base * 1.4));
-  const hitSem = sem.events.find((e) => e.type === 'attack' && e.target === spawnOf(sem).idx);
-  const hitCom4 = com4.events.find((e) => e.type === 'attack' && e.target === s4.idx);
-  assert.ok(hitSem?.type === 'attack' && hitCom4?.type === 'attack');
-  assert.equal(hitCom4.dmg, Math.round(hitSem.dmg * 0.85));
+  assert.equal(s2.hp, Math.round(base * mult(0)));
+  assert.equal(s4.hp, Math.round(base * mult(1)));
 });
 
 test('arranhadores: com 2 distintos, spawnam na retaguarda inimiga', () => {

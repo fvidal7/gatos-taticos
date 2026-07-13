@@ -12,7 +12,7 @@
     "nome": "Gatos Selvagens",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "attackSpeedMult", "value": 1.25 }] },
-      { "count": 4, "effects": [{ "type": "attackSpeedMult", "value": 1.5 }] }
+      { "count": 4, "effects": [{ "type": "attackSpeedMult", "value": 1.28 }] }
     ]
   },
   {
@@ -42,13 +42,7 @@
     "nome": "Bolas de Pelo",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "hpMult", "value": 1.2 }] },
-      {
-        "count": 4,
-        "effects": [
-          { "type": "hpMult", "value": 1.4 },
-          { "type": "damageTakenMult", "value": 0.85 }
-        ]
-      }
+      { "count": 4, "effects": [{ "type": "hpMult", "value": 1.28 }] }
     ]
   },
   {
