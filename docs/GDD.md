@@ -1,4 +1,4 @@
-# GDD — Autochess (nome provisório: "Merge Arena")
+# GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
 **Versão:** 0.3 · **Data:** 13/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas por protótipo (jogável no celular); decisões da implementação incorporadas
 

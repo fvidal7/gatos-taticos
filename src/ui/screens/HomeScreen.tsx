@@ -17,7 +17,7 @@ export function HomeScreen({ onPlay }: Props) {
   return (
     <div className="home-screen">
       <div className="home-logo">⬡</div>
-      <h1 className="home-title">Merge Arena</h1>
+      <h1 className="home-title">Gatos Táticos</h1>
       <p className="home-sub">4 jogadores · compre, posicione, funda — a batalha é automática</p>
       <button className="btn btn-battle home-play" onClick={play}>
         Jogar

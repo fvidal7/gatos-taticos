@@ -8,8 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Merge Arena',
-        short_name: 'Merge Arena',
+        name: 'Gatos Táticos',
+        short_name: 'Gatos Táticos',
         description: 'Autobattler de 4 jogadores: compre, posicione, funda.',
         theme_color: '#1a1233',
         background_color: '#1a1233',
