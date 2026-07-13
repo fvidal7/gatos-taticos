@@ -6,8 +6,10 @@
   "description": "Fase 1 — motor de simulação headless do autochess (GDD v0.2)",
   "scripts": {
     "dev": "vite",
+    "dev:lan": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
+    "preview:lan": "vite preview --host",
     "typecheck": "tsc -p . && tsc -p tsconfig.ui.json",
     "battle": "tsx src/cli/run-battle.ts",
     "match": "tsx src/cli/run-match.ts",
