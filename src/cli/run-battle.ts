@@ -11,22 +11,22 @@ import type { BattleResult, BattleSetup, Cell } from '../core/types.js';
 
 initFromDisk();
 
-// ── Composições de exemplo (tema Gatos, GDD v0.4) ───────────────────────────
-// Time A "Muralha de Pelos": Bolas de Pelo 4 (✓4!), Rua 2 (✓2), Burguês 1
-// Time B "Garras da Rua": Arranhadores 4 (✓4!), Selvagem 2 (✓2), Rua 1
+// ── Composições de exemplo (tema Gatos, GDD v0.5) ───────────────────────────
+// Time A "Bênção Adormecida": Místicos 3 (✓2, escudo), Dorminhocos 2 (✓2)
+// Time B "Garras da Rua": Arranhadores 4 (✓4!), Selvagem 2 (✓2)
 const setup: BattleSetup = {
   boardA: [
-    { unitId: 'persa', stars: 1, cell: { col: 1, row: 0 } },
-    { unitId: 'maine_coon', stars: 1, cell: { col: 2, row: 0 } },
-    { unitId: 'frajola', stars: 2, cell: { col: 3, row: 0 } },
-    { unitId: 'noruegues', stars: 1, cell: { col: 2, row: 1 } },
-    { unitId: 'telhado', stars: 2, cell: { col: 1, row: 2 } },
+    { unitId: 'gato_fantasma', stars: 1, cell: { col: 1, row: 0 } },
+    { unitId: 'mau', stars: 1, cell: { col: 2, row: 2 } },
+    { unitId: 'ragdoll', stars: 2, cell: { col: 2, row: 0 } },
+    { unitId: 'savannah', stars: 1, cell: { col: 3, row: 0 } },
+    { unitId: 'gato_sombra', stars: 1, cell: { col: 1, row: 1 } },
   ],
   boardB: [
     { unitId: 'vira_lata', stars: 2, cell: { col: 1, row: 0 } },
     { unitId: 'gato_do_mato', stars: 2, cell: { col: 3, row: 0 } },
     { unitId: 'madame', stars: 1, cell: { col: 2, row: 1 } },
-    { unitId: 'savannah', stars: 1, cell: { col: 2, row: 2 } },
+    { unitId: 'gato_sombra', stars: 1, cell: { col: 2, row: 2 } },
     { unitId: 'bengal', stars: 1, cell: { col: 0, row: 2 } },
   ],
 };
@@ -89,8 +89,8 @@ for (const e of result.events) {
 }
 
 console.log('═══ MERGE ARENA — simulação de batalha (Fase 1) ═══\n');
-console.log(`Time A (Muralha de Pelos):  ${fmtTraits(result, 'A')}`);
-console.log(`Time B (Garras da Rua):     ${fmtTraits(result, 'B')}\n`);
+console.log(`Time A (Bênção Adormecida):  ${fmtTraits(result, 'A')}`);
+console.log(`Time B (Garras da Rua):      ${fmtTraits(result, 'B')}\n`);
 
 console.log('Tabuleiro no início da batalha (pós-teleporte dos Assassinos):\n');
 console.log(renderBoard(result, 0, true));

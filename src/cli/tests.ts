@@ -80,7 +80,7 @@ test('traits: 2 gatos de rua distintos dão +15% de roubo de vida aos portadores
 
 test('traits: threshold 4 substitui o 2 (não acumula)', () => {
   const ctx = resolveTraits([
-    at('vira_lata', 0, 0), at('gato_do_mato', 1, 0), at('madame', 2, 0), at('savannah', 3, 0),
+    at('vira_lata', 0, 0), at('gato_do_mato', 1, 0), at('madame', 2, 0), at('gato_sombra', 3, 0),
   ]);
   const fx = ctx.effectsFor('vira_lata');
   assert.equal(fx.backlineSpawn, true);
@@ -132,6 +132,66 @@ test('escudo (shieldPct): absorve dano antes do HP — cobertura do motor p/ lev
   }
 });
 
+test('místicos: 2 distintos dão escudo inicial aos portadores (trait real)', () => {
+  const r = simulateBattle({
+    boardA: [at('gato_sombra', 2, 0), at('mau', 2, 3)],
+    boardB: [at('frajola', 2, 0)],
+  });
+  const spawn = r.events.find((e) => e.type === 'spawn' && e.unitId === 'gato_sombra');
+  assert.ok(spawn && spawn.type === 'spawn');
+  assert.ok(spawn.shield > 0, 'místico deveria ter escudo inicial');
+});
+
+test('dorminhoco: dorme no início (não age) e acorda amplificado', () => {
+  const cfg = loadConfig();
+  // savannah + maneki = 2 dorminhocos distintos → ✓2 (dorme 30 ticks, +60%)
+  const r = simulateBattle({
+    boardA: [at('savannah', 2, 0), at('maneki', 0, 0)],
+    boardB: [at('frajola', 2, 0)],
+  });
+  const spawn = r.events.find((e) => e.type === 'spawn' && e.unitId === 'savannah');
+  assert.ok(spawn && spawn.type === 'spawn');
+  assert.equal(spawn.sleepUntilTick, 30);
+  // não ataca enquanto dorme
+  const antes = r.events.filter((e) => e.type === 'attack' && e.idx === spawn.idx && e.t < 30);
+  assert.equal(antes.length, 0);
+  // acorda em t=30
+  const wake = r.events.find((e) => e.type === 'wake' && e.idx === spawn.idx);
+  assert.ok(wake && wake.type === 'wake');
+  assert.equal(wake.t, 30);
+  // ataques após acordar refletem o wakeMult (ATK × 1,6)
+  const ataques = r.events.filter((e) => e.type === 'attack' && e.idx === spawn.idx);
+  assert.ok(ataques.length > 0, 'savannah ataca após acordar');
+  const atkMontado = Math.round(unitById('savannah').atk * Math.pow(cfg.stars.statMultPerStar, spawn.stars - 1));
+  assert.equal(ataques[0].type === 'attack' && ataques[0].dmg, Math.round(atkMontado * 1.6));
+});
+
+test('dorminhoco: recebe dano reduzido enquanto dorme', () => {
+  const cfg = loadConfig();
+  // atacante forte encostado num dorminhoco adormecido
+  const r = simulateBattle({
+    boardA: [at('savannah', 2, 0), at('maneki', 2, 1)],
+    boardB: [at('maine_coon', 2, 0)],
+  });
+  const spawn = r.events.find((e) => e.type === 'spawn' && e.unitId === 'savannah')!;
+  assert.ok(spawn.type === 'spawn');
+  const golpesDormindo = r.events.filter(
+    (e) => e.type === 'attack' && e.target === spawn.idx && e.t < spawn.sleepUntilTick,
+  );
+  const golpesAcordado = r.events.filter(
+    (e) => e.type === 'attack' && e.target === spawn.idx && e.t >= spawn.sleepUntilTick,
+  );
+  // se houve golpes nos dois estados, os de sono batem por ~sleepDamageTakenMult
+  if (golpesDormindo.length > 0 && golpesAcordado.length > 0) {
+    const dorm = golpesDormindo[0].type === 'attack' ? golpesDormindo[0].dmg : 0;
+    const acord = golpesAcordado[0].type === 'attack' ? golpesAcordado[0].dmg : 0;
+    assert.ok(dorm < acord, `dano dormindo (${dorm}) deveria ser menor que acordado (${acord})`);
+    assert.ok(dorm <= Math.ceil(acord * cfg.battle.sleepDamageTakenMult) + 1);
+  } else {
+    assert.ok(golpesDormindo.length > 0, 'esperava golpes no dorminhoco durante o sono');
+  }
+});
+
 test('bolas de pelo: multiplicador de HP dos thresholds aplicado no spawn', () => {
   // valores esperados vêm do próprio traits.json — o teste cobre o MECANISMO,
   // a calibração fica livre para a Fase 3
@@ -143,7 +203,7 @@ test('bolas de pelo: multiplicador de HP dos thresholds aplicado no spawn', () =
     boardB: [at('vira_lata', 2, 0)],
   });
   const com4 = simulateBattle({
-    boardA: [at('frajola', 2, 0), at('persa', 0, 0), at('maine_coon', 4, 0), at('noruegues', 1, 3)],
+    boardA: [at('frajola', 2, 0), at('persa', 0, 0), at('maine_coon', 4, 0), at('gato_fantasma', 1, 3)],
     boardB: [at('vira_lata', 2, 0)],
   });
   const spawnOf = (r: typeof com2) => r.events.find((e) => e.type === 'spawn' && e.unitId === 'frajola')!;
