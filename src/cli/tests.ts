@@ -314,6 +314,50 @@ test('compra inválida: sem elixir, slot vazio e banco cheio lançam erro', () =
   assert.throws(() => m.buy(0, 0), /banco cheio/);
 });
 
+test('auto-fusão: comprar 2ª cópia funde para 2★ mesmo com o banco lotado', () => {
+  const cfg = loadConfig();
+  const m = humanMatch();
+  const p = m.state.players[0];
+  // banco cheio: 1 cópia 1★ de vira_lata + os demais slots com outra unidade
+  const alvo = giveUnit(m, p, 'vira_lata');
+  while (p.bench.length < cfg.player.benchSlots) giveUnit(m, p, 'frajola');
+  p.shop[0] = 'vira_lata';
+  p.elixir = 5;
+  const benchAntes = p.bench.length;
+  const u = m.buy(0, 0);
+  assert.equal(u.uid, alvo.uid); // a cópia existente subiu
+  assert.equal(u.stars, 2);
+  assert.equal(p.bench.length, benchAntes); // banco não cresceu — a comprada não ocupou slot
+  assert.equal(p.bench.filter((x) => x.unitId === 'vira_lata').length, 1);
+});
+
+test('auto-fusão: cascata 1★ + 2★ existentes → 3★ ao comprar a 3ª cópia', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  giveUnit(m, p, 'vira_lata', 1);
+  giveUnit(m, p, 'vira_lata', 2);
+  p.shop[0] = 'vira_lata';
+  p.elixir = 5;
+  const u = m.buy(0, 0);
+  // comprada(1★)+1★ → 2★, que funde com o 2★ existente → 3★
+  assert.equal(u.stars, 3);
+  const viras = p.bench.filter((x) => x.unitId === 'vira_lata');
+  assert.equal(viras.length, 1); // uma única unidade restante
+  assert.equal(viras[0].stars, 3);
+});
+
+test('auto-fusão: com espaço no banco, 2ª cópia também funde (não fica 2×1★)', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  giveUnit(m, p, 'vira_lata');
+  p.shop[0] = 'vira_lata';
+  p.elixir = 5;
+  m.buy(0, 0);
+  const viras = p.bench.filter((x) => x.unitId === 'vira_lata');
+  assert.equal(viras.length, 1);
+  assert.equal(viras[0].stars, 2);
+});
+
 test('venda: devolve investido − 1 e devolve as cópias ao pool (1★ e 2★)', () => {
   const m = humanMatch();
   const p = m.state.players[0];

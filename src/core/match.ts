@@ -113,6 +113,12 @@ export class Match {
 
   // ── Ações de preparação (validadas) ────────────────────────────────────────
 
+  /**
+   * Compra a unidade do slot. Se já houver uma cópia idêntica de 1★ (banco ou
+   * campo), a compra FUNDE automaticamente (estilo TFT) e cascateia até 3★ —
+   * a unidade comprada nunca ocupa o banco, então funde mesmo com banco cheio.
+   * Só rejeita por "banco cheio" quando a compra NÃO completa fusão.
+   */
   buy(playerId: number, slotIdx: number): UnitInstance {
     const cfg = loadConfig();
     const p = this.actingPlayer(playerId);
@@ -121,14 +127,53 @@ export class Match {
     if (unitId === null) throw new Error(`Slot ${slotIdx} está vazio`);
     const def = unitById(unitId);
     if (p.elixir < def.custo) throw new Error(`${p.nome}: elixir insuficiente (${p.elixir} < ${def.custo})`);
-    if (p.bench.length >= cfg.player.benchSlots) throw new Error(`${p.nome}: banco cheio`);
     if (this.state.pool[unitId] <= 0) throw new Error(`Pool esgotado para ${unitId}`);
+
+    // cópia fundível: mesma unidade em 1★ (a comprada é 1★), menor uid
+    const mergeTarget = this.instances(p)
+      .filter((u) => u.unitId === unitId && u.stars === 1)
+      .sort((a, b) => a.uid - b.uid)[0];
+
+    if (!mergeTarget && p.bench.length >= cfg.player.benchSlots) {
+      throw new Error(`${p.nome}: banco cheio`);
+    }
+
     p.elixir -= def.custo;
     this.state.pool[unitId] -= 1;
     p.shop[slotIdx] = null;
+
+    if (mergeTarget) {
+      mergeTarget.stars += 1; // fusão com a unidade comprada (1★+1★ → 2★)
+      this.cascadeMerge(p, mergeTarget); // 2★ existente vira 3★, etc.
+      return mergeTarget;
+    }
     const unit: UnitInstance = { uid: this.state.nextUid++, unitId, stars: 1 };
     p.bench.push(unit);
     return unit;
+  }
+
+  /** Todas as instâncias do jogador (banco + campo), para busca de fusão. */
+  private instances(p: PlayerState): UnitInstance[] {
+    return [...p.bench, ...p.board.map((b) => b.unit)];
+  }
+
+  private removeInstance(p: PlayerState, uid: number): void {
+    p.bench = p.bench.filter((u) => u.uid !== uid);
+    p.board = p.board.filter((b) => b.unit.uid !== uid);
+  }
+
+  /** Sobe `target` enquanto houver outra cópia de mesmo nível para consumir. */
+  private cascadeMerge(p: PlayerState, target: UnitInstance): void {
+    const max = loadConfig().stars.max;
+    for (;;) {
+      if (target.stars >= max) return;
+      const other = this.instances(p)
+        .filter((u) => u.uid !== target.uid && u.unitId === target.unitId && u.stars === target.stars)
+        .sort((a, b) => a.uid - b.uid)[0];
+      if (!other) return;
+      this.removeInstance(p, other.uid);
+      target.stars += 1;
+    }
   }
 
   /** Venda devolve o investido − 1 (GDD 3.3) e devolve as cópias ao pool. */
