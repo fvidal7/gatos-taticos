@@ -48,7 +48,9 @@ Hex foi escolhido em vez de quadrado porque os 6 vizinhos equidistantes eliminam
 
 ### 3.2 Fusão
 
-Fusão **manual de 2 cópias idênticas** do mesmo nível, arrastando uma sobre a outra: 1★ + 1★ = 2★; 2★ + 2★ = 3★. Teto no MVP: 3★. Cada estrela multiplica HP e ATK por **1,8**. A fusão manual (em vez do auto-merge de 3 cópias do TFT) é mais tátil no mobile e dá ao jogador a decisão de segurar cópias no banco.
+Fusão de **2 cópias idênticas** do mesmo nível: 1★ + 1★ = 2★; 2★ + 2★ = 3★. Teto no MVP: 3★. Cada estrela multiplica HP e ATK por **1,8**.
+
+**Auto-fusão na compra (v0.4, estilo TFT)** — decisão revista: comprar uma unidade que já tem uma cópia idêntica de mesmo nível **funde automaticamente**, cascateando (1★+1★→2★ que, com um 2★ já em posse, vira 3★). A unidade comprada nunca ocupa o banco quando funde, então a **compra não é bloqueada por banco/campo cheios** desde que complete uma fusão — a cópia existente sobe de estrela onde estiver (mantém a posição no tabuleiro). Só há erro de "banco cheio" quando a compra não completa fusão e não há vaga. A v0.3 previa fusão manual arrastando cópia sobre cópia; o gesto manual (`Match.merge`) permanece disponível, mas com auto-fusão ele raramente é necessário. Motivo da mudança: com espaço cheio, perder a oportunidade de fusão por falta de slot era frustrante; o comportamento TFT é mais fluido no mobile.
 
 ### 3.3 Economia
 

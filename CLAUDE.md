@@ -37,7 +37,7 @@ Regra 1 na prática: o `tsconfig.json` raiz não tem lib DOM — se alguém impo
 ## Decisões de design travadas (GDD v0.3)
 
 - Grid hexagonal odd-r, 5×8 (4 linhas por lado); limite de campo 3→6 (sobe nas rodadas 3/5/7); banco 4 slots (configurável).
-- **Fusão manual de 2 cópias idênticas**: 1★→2★→3★; HP/ATK ×1,8 por estrela. (O handoff do tema citava 3 cópias — vale a decisão travada do GDD: 2.)
+- **Fusão de 2 cópias idênticas**: 1★→2★→3★; HP/ATK ×1,8 por estrela. **Auto-fusão na compra (estilo TFT, GDD 3.2 v0.4)**: comprar a 2ª cópia funde automaticamente e cascateia; a compra não é bloqueada por espaço cheio quando completa fusão. Gesto manual (`Match.merge`) ainda existe.
 - Economia: 4 elixir/rodada + juros leves (+1 por 5 guardados, teto +2); venda devolve investido −1; reroll 1; loja 3 ofertas; pool compartilhado entre os 4 jogadores.
 - 12 unidades, 6 traits (**thresholds 2/4** — os 2/4/6 do doc de tema são aspiração pós-MVP; contam unidades DISTINTAS, maior threshold substitui o menor, efeitos só nos portadores).
 - **Sem habilidades ativas no MVP** — profundidade via traits + posicionamento + merge. Não implementar sistema de habilidades sem atualizar o GDD antes. Mecânicas do tema que dependem disso (mana/Místicos completo, Miadores, lendários custo 5, itens/Catnip, Caixas de Papelão) são v0.2 de conteúdo.

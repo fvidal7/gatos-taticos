@@ -87,18 +87,14 @@ export function MatchScreen({ seed, onExit }: Props) {
 
   const onDrop = (p: DragPayload, t: DropTarget) => {
     if (p.kind === 'shop') {
-      // loja → banco/campo compra; sobre cópia idêntica compra e funde
-      if (t.kind === 'bench') act(() => void match.buy(HUMAN, p.slot));
-      else if (t.kind === 'cell')
-        act(() => {
-          const u = match.buy(HUMAN, p.slot);
+      // buy já auto-funde (estilo TFT). Só posiciona se a unidade resultante
+      // ficou no banco — se fundiu com uma unidade em campo, já está no lugar.
+      act(() => {
+        const u = match.buy(HUMAN, p.slot);
+        if (t.kind === 'cell' && match.player(HUMAN).bench.some((b) => b.uid === u.uid)) {
           match.place(HUMAN, u.uid, t.cell);
-        });
-      else if (t.kind === 'unit')
-        act(() => {
-          const u = match.buy(HUMAN, p.slot);
-          match.merge(HUMAN, u.uid, t.uid);
-        });
+        }
+      });
       return;
     }
     // unidade do banco/campo
