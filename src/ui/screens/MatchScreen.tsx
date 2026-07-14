@@ -105,7 +105,8 @@ export function MatchScreen({ seed, onExit }: Props) {
     } else if (t.kind === 'bench') {
       if (p.from === 'board') act(() => match.bench(HUMAN, p.uid));
     } else if (t.kind === 'unit') {
-      act(() => void match.merge(HUMAN, p.uid, t.uid));
+      // sobre outra unidade: funde se der, senão troca de lugar
+      act(() => match.mergeOrSwap(HUMAN, p.uid, t.uid));
     } else if (t.kind === 'sell') {
       act(() => void match.sell(HUMAN, p.uid));
     }
