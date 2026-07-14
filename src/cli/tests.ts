@@ -445,6 +445,47 @@ test('posicionamento: respeita limite de campo e célula ocupada', () => {
   m.place(0, us[3].uid, { col: 3, row: 0 });
 });
 
+test('mergeOrSwap: campo↔campo não fundível troca as células', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const a = giveUnit(m, p, 'frajola');
+  const b = giveUnit(m, p, 'persa');
+  m.place(0, a.uid, { col: 0, row: 0 });
+  m.place(0, b.uid, { col: 1, row: 0 });
+  m.mergeOrSwap(0, a.uid, b.uid);
+  assert.deepEqual(p.board.find((x) => x.unit.uid === a.uid)!.cell, { col: 1, row: 0 });
+  assert.deepEqual(p.board.find((x) => x.unit.uid === b.uid)!.cell, { col: 0, row: 0 });
+  assert.equal(p.board.length, 2);
+  assert.equal(p.bench.length, 0);
+});
+
+test('mergeOrSwap: banco→campo não fundível faz swap (A entra, B vai pro banco)', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const a = giveUnit(m, p, 'frajola'); // banco
+  const b = giveUnit(m, p, 'persa');
+  m.place(0, b.uid, { col: 2, row: 1 }); // campo
+  m.mergeOrSwap(0, a.uid, b.uid);
+  const pa = p.board.find((x) => x.unit.uid === a.uid);
+  assert.ok(pa, 'A entrou no campo');
+  assert.deepEqual(pa!.cell, { col: 2, row: 1 });
+  assert.ok(p.bench.some((u) => u.uid === b.uid), 'B foi para o banco');
+  assert.equal(p.board.length, 1);
+  assert.equal(p.bench.length, 1);
+});
+
+test('mergeOrSwap: cópias idênticas fundem (não trocam)', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const a = giveUnit(m, p, 'frajola');
+  const b = giveUnit(m, p, 'frajola');
+  m.place(0, b.uid, { col: 0, row: 0 });
+  m.mergeOrSwap(0, a.uid, b.uid);
+  assert.equal(p.board.length, 1);
+  assert.equal(p.board[0].unit.stars, 2);
+  assert.equal(p.bench.length, 0);
+});
+
 test('pareamento: 4 vivos → 2 duplas cobrindo todos, oponentes rodam', () => {
   const m = humanMatch();
   const opponentOf0: number[] = [];

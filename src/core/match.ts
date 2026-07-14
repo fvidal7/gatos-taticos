@@ -249,6 +249,65 @@ export class Match {
     return dst.unit;
   }
 
+  /**
+   * Troca a posição de duas instâncias, preservando as contagens de campo e
+   * banco (logo nunca esbarra em limite):
+   *  - ambas em campo → trocam as células;
+   *  - uma em campo / outra no banco → a do campo vai ao banco e a do banco
+   *    ocupa a célula liberada;
+   *  - ambas no banco → sem efeito (o banco não tem posição).
+   */
+  swap(playerId: number, uidA: number, uidB: number): void {
+    const p = this.actingPlayer(playerId);
+    if (uidA === uidB) return;
+    const a = this.findUnit(p, uidA);
+    const b = this.findUnit(p, uidB);
+    if (a.placed && b.placed) {
+      const cellA = a.placed.cell;
+      a.placed.cell = b.placed.cell;
+      b.placed.cell = cellA;
+      return;
+    }
+    if (a.placed && !b.placed) {
+      this.moveToBoardSlot(p, b.unit, a.placed);
+      return;
+    }
+    if (!a.placed && b.placed) {
+      this.moveToBoardSlot(p, a.unit, b.placed);
+      return;
+    }
+    // ambas no banco: nada a fazer
+  }
+
+  /** Move `incoming` (do banco) para a célula de `outgoing` (no campo), mandando
+   *  `outgoing` de volta ao banco. Helper de swap. */
+  private moveToBoardSlot(p: PlayerState, incoming: UnitInstance, outgoing: PlacedUnit): void {
+    const cell = outgoing.cell;
+    p.board = p.board.filter((b) => b.unit.uid !== outgoing.unit.uid);
+    p.bench = p.bench.filter((u) => u.uid !== incoming.uid);
+    p.bench.push(outgoing.unit);
+    p.board.push({ unit: incoming, cell });
+  }
+
+  /**
+   * Arrastar uma unidade sobre outra: funde se forem cópias fundíveis (mesma
+   * unidade, mesmo nível, abaixo do teto); caso contrário, troca as posições.
+   * A regra de "funde ou troca" mora no core (a UI não decide).
+   */
+  mergeOrSwap(playerId: number, srcUid: number, dstUid: number): void {
+    const cfg = loadConfig();
+    const p = this.actingPlayer(playerId);
+    if (srcUid === dstUid) return;
+    const src = this.findUnit(p, srcUid);
+    const dst = this.findUnit(p, dstUid);
+    const fundivel =
+      src.unit.unitId === dst.unit.unitId &&
+      src.unit.stars === dst.unit.stars &&
+      dst.unit.stars < cfg.stars.max;
+    if (fundivel) this.merge(playerId, srcUid, dstUid);
+    else this.swap(playerId, srcUid, dstUid);
+  }
+
   // ── Pareamento (GDD §4) ────────────────────────────────────────────────────
   // Round-robin pelo método do círculo sobre os vivos (ordenados por id),
   // rotacionado pelo número da rodada. Com 3 vivos entra um BYE: quem cai no
