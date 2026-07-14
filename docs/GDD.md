@@ -46,6 +46,8 @@ Hex foi escolhido em vez de quadrado porque os 6 vizinhos equidistantes eliminam
 
 **Limite de unidades em campo:** começa em 3 e aumenta +1 nas rodadas 3, 5 e 7 (máximo 6). **Banco:** 4 slots no início — valor definido em `config.json` e tratado como knob de playtest, sem custo de refatoração para mudar. Banco pequeno é decisão de design (cria tensão entre segurar cópias para fusão ou vender), mas o número exato será calibrado jogando.
 
+**Auto-preenchimento do campo (v0.4):** ao iniciar a batalha, se o jogador tem menos unidades em campo do que o limite e ainda há unidades no banco, unidades **aleatórias** do banco sobem para completar o campo (rede de segurança contra ir à luta com espaço vazio). Posição por alcance: melee na frente, ranged no fundo, colunas do centro para a borda. Aleatoriedade via o RNG seedado do match (determinístico). Para os bots é inócuo — eles já preenchem o campo com os melhores; na prática só cobre o esquecimento do humano.
+
 ### 3.2 Fusão
 
 Fusão de **2 cópias idênticas** do mesmo nível: 1★ + 1★ = 2★; 2★ + 2★ = 3★. Teto no MVP: 3★. Cada estrela multiplica HP e ATK por **1,8**.

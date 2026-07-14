@@ -500,6 +500,30 @@ test('mergeOrSwap: cópias idênticas fundem (não trocam)', () => {
   assert.equal(p.bench.length, 0);
 });
 
+test('auto-fill: completa o campo com unidades do banco ao iniciar o round', () => {
+  const m = humanMatch(); // round 1 → limite de campo 3
+  const p = m.state.players[0];
+  for (let i = 0; i < 5; i++) giveUnit(m, p, 'frajola'); // 5 no banco, campo vazio
+  m.state.players.forEach((pp) => (pp.hp = 10)); // ninguém morre na batalha
+  m.playRound();
+  assert.equal(p.board.length, 3); // subiu até o limite
+  assert.equal(p.bench.length, 2); // sobraram 2 no banco
+});
+
+test('auto-fill: campo cheio não toca no banco (no-op)', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  for (let i = 0; i < 3; i++) {
+    const u = giveUnit(m, p, 'frajola');
+    m.place(0, u.uid, { col: i, row: 0 }); // enche o campo (limite 3)
+  }
+  const noBanco = giveUnit(m, p, 'persa');
+  m.state.players.forEach((pp) => (pp.hp = 10));
+  m.playRound();
+  assert.equal(p.board.length, 3);
+  assert.ok(p.bench.some((u) => u.uid === noBanco.uid), 'banco intacto');
+});
+
 test('pareamento: 4 vivos → 2 duplas cobrindo todos, oponentes rodam', () => {
   const m = humanMatch();
   const opponentOf0: number[] = [];
@@ -537,20 +561,15 @@ test('pareamento: 3 vivos → 1 dupla + fantasma com dono rodando; 2 vivos → d
   assert.ok(!ps[0].ghost);
 });
 
-test('eliminação: HP ≤ 0 elimina, placements corretos, unidades voltam ao pool', () => {
+test('eliminação: HP ≤ 0 elimina, mortes simultâneas por desempate, partida termina', () => {
   const m = humanMatch();
   const [p0, p1, p2, p3] = m.state.players;
-  const before = m.state.pool['persa'];
-  giveUnit(m, p2, 'persa', 2); // eliminado deve devolver 2 cópias
-  m.state.pool['persa'] -= 2;
   p2.hp = 1;
   p3.hp = 1;
   m.playRound(); // tabuleiros vazios: empate geral, −1 HP em todos
   assert.ok(!p2.alive && !p3.alive);
   assert.equal(p3.placement, 4); // desempate: maior id fica pior
   assert.equal(p2.placement, 3);
-  assert.equal(m.state.pool['persa'], before);
-  assert.equal(p2.bench.length, 0);
   assert.ok(p0.alive && p1.alive);
   assert.equal(m.state.phase, 'prep');
 
@@ -561,6 +580,26 @@ test('eliminação: HP ≤ 0 elimina, placements corretos, unidades voltam ao po
   assert.equal(p1.placement, 2);
   assert.equal(p0.placement, 1);
   assert.throws(() => m.playRound(), /terminou/);
+});
+
+test('eliminação: unidades do eliminado voltam ao pool', () => {
+  const m = humanMatch();
+  const [p0, p1, p2, p3] = m.state.players;
+  // rodada 1: duplas (0 vs 3) e (1 vs 2). p2 (fraco) perde para p1 (forte).
+  const before = m.state.pool['persa'];
+  const fraca = giveUnit(m, p2, 'persa', 2); // 2 cópias investidas
+  m.state.pool['persa'] -= 2;
+  m.place(2, fraca.uid, { col: 2, row: 0 });
+  const forte = giveUnit(m, p1, 'maine_coon', 3);
+  m.place(1, forte.uid, { col: 2, row: 0 });
+  p2.hp = 1; // perde a batalha e é eliminado
+  p0.hp = 10;
+  p3.hp = 10; // empate entre eles, sobrevivem
+  m.playRound();
+  assert.ok(!p2.alive, 'p2 eliminado');
+  assert.ok(p1.alive);
+  assert.equal(m.state.pool['persa'], before); // as 2 cópias voltaram
+  assert.equal(p2.board.length, 0);
 });
 
 test('partida completa de bots: termina, coloca 1º–4º e pool nunca negativo', () => {
@@ -658,9 +697,14 @@ test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓4, banco não 
   m.playRound();
   assert.equal(p.elixir, cfg.economy.baseIncome + 2);
 
-  // burgueses só no banco não geram bônus
+  // burgueses só no banco não geram bônus. Campo cheio de não-burgueses para
+  // o auto-preenchimento não mover os burgueses do banco.
   const q = m.state.players[1];
-  giveUnit(m, q, 'madame');
+  for (let i = 0; i < boardLimit(7); i++) {
+    const u = giveUnit(m, q, 'frajola'); // rua/bola de pelo (não burguês)
+    m.place(1, u.uid, { col: i % 5, row: Math.floor(i / 5) });
+  }
+  giveUnit(m, q, 'madame'); // burguês fica no banco (campo cheio)
   giveUnit(m, q, 'siames');
   q.elixir = 0;
   m.playRound();

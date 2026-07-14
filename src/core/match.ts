@@ -369,9 +369,43 @@ export class Match {
   }
 
   /**
-   * Fecha a preparação e resolve a rodada: bots agem, batalhas rodam, dano é
-   * aplicado, eliminações e colocações são processadas e — se a partida não
-   * acabou — a rodada seguinte começa (renda + juros, loja nova, limite novo).
+   * Completa o campo com unidades ALEATÓRIAS do banco quando ele está abaixo do
+   * limite (rede de segurança ao iniciar a batalha). Determinístico via o RNG
+   * do match. Cada unidade vai para a célula livre condizente com seu alcance:
+   * melee (≤1) na frente, ranged (>1) no fundo; colunas do centro para a borda.
+   */
+  private autoFillBoard(p: PlayerState): void {
+    const cfg = loadConfig();
+    const limit = boardLimit(this.state.round);
+    const occupied = (): Set<string> => new Set(p.board.map((b) => `${b.cell.col},${b.cell.row}`));
+
+    while (p.board.length < limit && p.bench.length > 0) {
+      const unit = p.bench[this.rng.int(p.bench.length)];
+      const melee = unitById(unit.unitId).alcance <= 1;
+      const front = Array.from({ length: cfg.grid.rowsPerSide }, (_, i) => i); // [0..rows-1]
+      const rows = melee ? front : [...front].reverse(); // melee frente, ranged fundo
+      const occ = occupied();
+      let cell: Cell | null = null;
+      for (const row of rows) {
+        for (const col of [2, 1, 3, 0, 4].filter((c) => c < cfg.grid.cols)) {
+          if (!occ.has(`${col},${row}`)) {
+            cell = { col, row };
+            break;
+          }
+        }
+        if (cell) break;
+      }
+      if (!cell) break; // sem célula livre (não deveria ocorrer com board < limit)
+      p.bench = p.bench.filter((u) => u.uid !== unit.uid);
+      p.board.push({ unit, cell });
+    }
+  }
+
+  /**
+   * Fecha a preparação e resolve a rodada: bots agem, o campo é completado com
+   * o banco, batalhas rodam, dano é aplicado, eliminações e colocações são
+   * processadas e — se a partida não acabou — a rodada seguinte começa (renda +
+   * juros, loja nova, limite novo).
    */
   playRound(botFn?: BotFn): RoundResult {
     const cfg = loadConfig();
@@ -382,6 +416,9 @@ export class Match {
         if (p.alive && p.isBot) botFn(this, p.id);
       }
     }
+
+    // Rede de segurança: completa o campo com unidades aleatórias do banco.
+    for (const p of this.alivePlayers()) this.autoFillBoard(p);
 
     const aliveBefore = this.alivePlayers().length;
     const preHp = new Map(this.state.players.map((p) => [p.id, p.hp]));
