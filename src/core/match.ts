@@ -36,10 +36,14 @@ export function copiesInvested(stars: number): number {
   return 2 ** (stars - 1);
 }
 
-/** Valor de venda (GDD 3.3): investido − 1. A UI usa para preview. */
+/**
+ * Valor de venda (GDD 3.3): investido − 1, com piso `sellMinRefund` (a unidade
+ * de custo 1 e 1★ renderia 0; o piso a mantém em 1). A UI usa para preview.
+ */
 export function sellRefund(unitId: string, stars: number): number {
   const cfg = loadConfig();
-  return Math.max(0, unitById(unitId).custo * copiesInvested(stars) - cfg.economy.sellRefundPenalty);
+  const bruto = unitById(unitId).custo * copiesInvested(stars) - cfg.economy.sellRefundPenalty;
+  return Math.max(cfg.economy.sellMinRefund, bruto);
 }
 
 /** Limite de unidades em campo na rodada (GDD 3.1): base +1 em cada rodada de upgrade. */

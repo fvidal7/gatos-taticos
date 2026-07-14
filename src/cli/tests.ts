@@ -358,6 +358,20 @@ test('auto-fusão: com espaço no banco, 2ª cópia também funde (não fica 2×
   assert.equal(viras[0].stars, 2);
 });
 
+test('venda: custo 1 e 1★ tem piso de 1 (não vende por 0); demais inalterados', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const u1 = giveUnit(m, p, 'vira_lata'); // custo 1, 1★ → piso 1 (antes: 0)
+  p.elixir = 0;
+  assert.equal(m.sell(0, u1.uid), 1);
+  assert.equal(p.elixir, 1);
+  // demais casos seguem investido − 1 (piso não afeta, todos já ≥ 1)
+  const u2 = giveUnit(m, p, 'vira_lata', 2); // custo 1, 2★ → 1×2 − 1 = 1
+  assert.equal(m.sell(0, u2.uid), 1);
+  const u3 = giveUnit(m, p, 'vira_lata', 3); // custo 1, 3★ → 1×4 − 1 = 3
+  assert.equal(m.sell(0, u3.uid), 3);
+});
+
 test('venda: devolve investido − 1 e devolve as cópias ao pool (1★ e 2★)', () => {
   const m = humanMatch();
   const p = m.state.players[0];

@@ -61,7 +61,7 @@ Recurso único: **Elixir**.
 | Renda por rodada | 4 (fixa, sem bônus de vitória/streak) |
 | Juros leves | +1 elixir por cada 5 guardados ao fim da rodada, teto de +2 (renda máx. 6) |
 | Elixir inicial (rodada 1) | 5 |
-| Venda de unidade | devolve o custo total investido − 1 |
+| Venda de unidade | devolve o custo total investido − 1, com piso de 1 (`sellMinRefund`) — custo 1 · 1★ renderia 0, o piso a mantém em 1 |
 | Reroll da loja | 1 elixir |
 | Loja | 3 ofertas, atualiza automaticamente a cada rodada |
 

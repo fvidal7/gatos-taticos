@@ -14,6 +14,7 @@
     "interestCap": 2,
     "startingElixir": 5,
     "sellRefundPenalty": 1,
+    "sellMinRefund": 1,
     "rerollCost": 1,
     "shopSlots": 3
   },

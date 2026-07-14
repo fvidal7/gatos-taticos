@@ -25,6 +25,7 @@ export interface GameConfig {
     interestCap: number;
     startingElixir: number;
     sellRefundPenalty: number;
+    sellMinRefund: number;
     rerollCost: number;
     shopSlots: number;
   };
