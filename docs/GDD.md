@@ -1,6 +1,8 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.4 · **Data:** 13/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema Gatos Táticos aplicado (leva 1)
+**Versão:** 0.5 · **Data:** 14/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema Gatos Táticos leva 2 aplicada (8 traits, 16 gatos)
+
+**Mudanças da v0.5:** leva 2 de conteúdo — origem **Gatos Místicos** (escudo inicial) e classe **Dorminhocos** (mecânica de sono no motor: dormem protegidos e acordam amplificados). Roster expandido para a **matriz 4×4 (16 gatos)**; 8 traits, mantendo thresholds 2/4. Motor ganhou o estado de sono (`sleepTicks`/`wakeMult`/evento `wake`, primeira alteração de `battle.ts` desde a Fase 1). Sprites do Mau Egípcio e Ragdoll na UI.
 
 **Mudanças da v0.4:** tema felino aplicado ao MVP — 6 traits (origens Rua/Selvagem/Burguês + classes Arranhadores/Bolas de Pelo/Caçadores) e 12 gatos (seção 3.4); nova categoria de efeito de trait: **economia de partida** (`incomePerRound`, Gatos Burgueses) — responde ao achado "juros fracos" da simulação; roadmap de conteúdo em levas (seção 3.7). Design completo do tema em `docs/GDD-tema-gatos.md`.
 
@@ -93,18 +95,22 @@ Regras do pool (v0.3, conforme implementação):
 
 **Sem habilidades ativas no MVP (v0.1).** Toda a profundidade vem de atributos, traits e posicionamento. Habilidades por unidade entram na v0.2, depois que o core loop estiver validado.
 
-#### Traits (v0.4 — tema Gatos, leva 1)
+#### Traits (v0.5 — tema Gatos, levas 1 e 2)
 
-Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gatos.md`). Leva 1: origens Rua/Selvagem/Burguês + classes Arranhadores/Bolas de Pelo/Caçadores.
+Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gatos.md`). Origens Rua/Selvagem/Burguês/**Místico** + classes Arranhadores/Bolas de Pelo/Caçadores/**Dorminhocos** (matriz 4×4).
 
 | Trait | 2 unidades | 4 unidades | Implementação |
 |---|---|---|---|
 | Gatos de Rua (origem) | +15% roubo de vida | +30% | cura = dano causado × X |
 | Gatos Selvagens (origem) | +25% vel. de ataque | +28% | multiplicador de attack speed |
 | Gatos Burgueses (origem) | +1 elixir/rodada | +2 elixir/rodada | efeito de economia de partida |
+| Gatos Místicos (origem) | escudo inicial 20% do HP | escudo 30% do HP | HP temporário no início (v0.5) |
 | Arranhadores (classe) | spawnam na retaguarda inimiga | idem + 25% dano | teleporte no início da batalha |
 | Bolas de Pelo (classe) | +20% HP máx | +28% HP máx | multiplicador de HP |
 | Caçadores (classe) | +15% dano | +30% dano | multiplicador de dano causado |
+| Dorminhocos (classe) | dormem 3s e acordam +25% atk/vel. | +40% | **estado de sono no motor (v0.5)** |
+
+**Dorminhocos (v0.5):** os portadores começam a batalha dormindo por `battle` ticks (config, ~3s) — não atacam nem se movem e recebem só `sleepDamageTakenMult` do dano (config 0.35). Ao acordar, ATK e vel. de ataque são multiplicados por `wakeMult`. Cria decisão de posicionamento (proteger o Dorminhoco até acordar). Determinístico.
 
 Os números desta tabela são referência da calibração em curso — a fonte de verdade é `data/traits.json` (validação contínua via `npm run balance`).
 
@@ -112,7 +118,7 @@ Os números desta tabela são referência da calibração em curso — a fonte d
 
 Todos os efeitos são multiplicadores de atributo, eventos de início de batalha **ou efeitos de economia de partida** (v0.4: aplicados na virada de rodada aos portadores em campo — ex.: Gatos Burgueses) — nada exige lógica de habilidade em tempo real, mantendo a simulação simples.
 
-#### Unidades (atributos 1★, v0.4 — os 12 gatos)
+#### Unidades (atributos 1★, v0.5 — os 16 gatos, matriz 4×4)
 
 | Unidade | Custo | Origem/Classe | HP | ATK | Vel. atq (atq/s) | Alcance |
 |---|---|---|---|---|---|---|
@@ -123,19 +129,21 @@ Todos os efeitos são multiplicadores de atributo, eventos de início de batalha
 | Gato de Telhado | 2 | Rua/Caçador | 500 | 60 | 0,9 | 3 |
 | Bengal | 2 | Selvagem/Caçador | 550 | 70 | 0,85 | 3 |
 | Siamês | 2 | Burguês/Caçador | 550 | 65 | 0,85 | 3 |
+| Gato Sombra | 2 | Místico/Arranhador | 560 | 72 | 0,95 | 1 |
 | Persa | 3 | Burguês/Bola de Pelo | 1400 | 60 | 0,6 | 1 |
-| Savannah | 3 | Selvagem/Arranhador | 750 | 95 | 1,0 | 1 |
-| Maneki-Neko | 3 | Burguês/Caçador | 700 | 85 | 0,9 | 3 |
+| Savannah | 3 | Selvagem/Dorminhoco | 750 | 95 | 1,0 | 1 |
+| Maneki-Neko | 3 | Burguês/Dorminhoco | 700 | 85 | 0,9 | 3 |
+| Gato Fantasma | 3 | Místico/Bola de Pelo | 1350 | 58 | 0,6 | 1 |
+| Ragdoll | 3 | Místico/Dorminhoco | 950 | 85 | 0,85 | 1 |
 | Maine Coon | 4 | Selvagem/Bola de Pelo | 1600 | 110 | 0,8 | 1 |
-| Norueguês da Floresta | 4 | Rua/Bola de Pelo | 1750 | 100 | 0,8 | 1 |
+| Norueguês da Floresta | 4 | Rua/Dorminhoco | 1750 | 100 | 0,8 | 1 |
+| Mau Egípcio | 4 | Místico/Caçador | 800 | 100 | 0,9 | 3 |
 
-Contagem por trait (4 distintas cada): Rua = Vira-lata, Frajola, Telhado, Norueguês · Selvagem = Gato-do-Mato, Bengal, Savannah, Maine Coon · Burguês = Madame, Siamês, Persa, Maneki · Arranhador = Vira-lata, Gato-do-Mato, Madame, Savannah · Bola de Pelo = Frajola, Persa, Maine Coon, Norueguês · Caçador = Telhado, Bengal, Siamês, Maneki.
-
-Notas da leva 1: Siamês e Maneki-Neko entram como Caçadores até a classe Miador existir; Savannah como Arranhador; Gato de Madame, Gato de Telhado e Gato-do-Mato preenchem lacunas do catálogo (renomeáveis). Stats herdados dos 12 do MVP anterior por custo/função — calibração contínua via `npm run balance`.
+Matriz 4×4 — cada célula Origem×Classe é um gato único, fechando 4 membros por trait sem duplicatas. Nomes de Gato Sombra/Gato Fantasma são placeholders (renomeáveis no JSON). Achado de calibração da leva 2: os traits novos ✓4 puxam winrate isolado alto (Dorminhoco ~77%) por **viés composicional** — seus membros são caros (3×c3 + 1×c4); o ✓2, caso comum, fica saudável (~57%). Mesma dinâmica documentada na leva 1.
 
 #### Roadmap de conteúdo (3.7)
 
-- **Leva 2**: origens Místico e Internet + classes Dorminhoco e Curioso (sprites Mau Egípcio, Ragdoll e Gatinho Laranja já prontos). Motor: timer de sono (Dorminhoco), evento de início seedado (Curioso/Internet — usa o `seed` reservado de `BattleSetup`).
+- **Leva 2 — ✅ implementada (parcial)**: origem Místico (escudo) + classe Dorminhoco (sono) no jogo. Faltam da leva 2 original: origem **Internet** (evento aleatório no início — usa o `seed` reservado de `BattleSetup`) e classe **Curioso** (derruba objeto: dano/atordoamento). Sprite do Gatinho Laranja já pronto para o Internet.
 - **v0.2 de conteúdo (habilidades)**: mana/habilidades ativas (Miadores, bênção de Bastet), Gatos Pretos (crítico/esquiva), Apartamento (território — requer redesenho: melee abandona o hex inicial ao perseguir), lendárias custo 5 (Schrödinger, O Laranja, Bastet, Dom Bigodes), mecânicas assinatura completas (sete vidas, zoomies, bola de pelo ao morrer, sangramento).
 - **Sistemas futuros**: itens (Catnip), Caixas de Papelão.
 
