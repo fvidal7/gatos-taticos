@@ -590,10 +590,39 @@ button {
   }
 }
 
+/* Dorminhoco: adormecido (esmaecido + Zzz) e o flash ao despertar */
+.battle-unit-sleeping .chip {
+  filter: saturate(0.5) brightness(0.75);
+}
+
+.sleep-zzz {
+  position: absolute;
+  top: -18%;
+  right: -6%;
+  font-size: 15px;
+  z-index: 6;
+  animation: zzz-bob 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes zzz-bob {
+  0%, 100% { transform: translateY(0); opacity: 0.85; }
+  50% { transform: translateY(-3px); opacity: 1; }
+}
+
+.battle-unit-waking .chip {
+  animation: wake-burst 0.4s ease-out;
+}
+@keyframes wake-burst {
+  0% { transform: scale(1.35); filter: brightness(2.2); }
+  100% { transform: scale(1); filter: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .battle-unit-hit .chip,
   .battle-unit-attacking .chip,
-  .low-hp .chip {
+  .low-hp .chip,
+  .sleep-zzz,
+  .battle-unit-waking .chip {
     animation: none;
   }
 }

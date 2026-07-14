@@ -39,6 +39,8 @@ interface UnitVis {
   deadAt: number | null;
   hitAt: number | null; // último tick em que recebeu dano
   attackingAt: number | null; // último tick em que desferiu ataque
+  sleepUntilTick: number; // Dorminhoco: dorme até este tick (0 = não dorme)
+  wokeAt: number | null; // tick em que acordou (para o flash de despertar)
 }
 
 interface Floaty {
@@ -72,7 +74,11 @@ function replayTo(result: BattleResult, tick: number): { units: Map<number, Unit
         deadAt: null,
         hitAt: null,
         attackingAt: null,
+        sleepUntilTick: e.sleepUntilTick,
+        wokeAt: null,
       });
+    } else if (e.type === 'wake') {
+      units.get(e.idx)!.wokeAt = e.t;
     } else if (e.type === 'move') {
       units.get(e.idx)!.cell = e.to;
     } else if (e.type === 'attack') {
@@ -202,12 +208,15 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
               const hit = u.hitAt !== null && tick - u.hitAt < REACT_TICKS;
               const attacking = u.attackingAt !== null && tick - u.attackingAt < REACT_TICKS;
               const low = u.alive && u.hp / u.maxHp < 0.25;
+              const sleeping = u.sleepUntilTick > tick;
+              const waking = u.wokeAt !== null && tick - u.wokeAt < 4;
               return (
                 <div
                   key={u.idx}
                   className={
                     `battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}` +
-                    `${hit ? ' battle-unit-hit' : ''}${attacking ? ' battle-unit-attacking' : ''}${low ? ' low-hp' : ''}`
+                    `${hit ? ' battle-unit-hit' : ''}${attacking ? ' battle-unit-attacking' : ''}` +
+                    `${low ? ' low-hp' : ''}${sleeping ? ' battle-unit-sleeping' : ''}${waking ? ' battle-unit-waking' : ''}`
                   }
                   style={{ left: x - size / 2, top: y - size / 2 }}
                 >
@@ -219,6 +228,7 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
                     shieldPct={u.shield / u.maxHp}
                     dead={!u.alive}
                   />
+                  {sleeping && <span className="sleep-zzz">💤</span>}
                 </div>
               );
             })}
