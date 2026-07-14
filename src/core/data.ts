@@ -17,6 +17,8 @@ export interface GameConfig {
     frenzyStartTick: number;
     frenzyAttackSpeedMult: number;
     moveIntervalTicks: number;
+    /** fração do dano recebido enquanto o Dorminhoco dorme (GDD v0.5) */
+    sleepDamageTakenMult: number;
   };
   stars: { statMultPerStar: number; max: number };
   economy: {

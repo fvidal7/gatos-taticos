@@ -5,7 +5,8 @@
     "maxTicks": 400,
     "frenzyStartTick": 300,
     "frenzyAttackSpeedMult": 2,
-    "moveIntervalTicks": 5
+    "moveIntervalTicks": 5,
+    "sleepDamageTakenMult": 0.35
   },
   "stars": { "statMultPerStar": 1.8, "max": 3 },
   "economy": {

@@ -128,6 +128,8 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
         damageDealtMult: fx.damageDealtMult,
         lifesteal: fx.lifesteal,
         backlineSpawn: fx.backlineSpawn,
+        sleepUntilTick: fx.sleepTicks, // 0 = não dorme
+        wakeMult: fx.wakeMult,
         cell: toGlobal(side, p.cell, cols, rowsPerSide),
         alive: true,
         targetIdx: null,
@@ -156,6 +158,7 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
     events.push({
       t: 0, type: 'spawn', idx: u.idx, side: u.side, unitId: u.unitId,
       stars: u.stars, cell: { ...u.cell }, hp: u.hp, shield: u.shield,
+      sleepUntilTick: u.sleepUntilTick,
     });
   }
 
@@ -193,6 +196,19 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
 
     for (const u of units) {
       if (!u.alive) continue;
+
+      // ── Dorminhoco (GDD v0.5): dorme até sleepUntilTick, depois acorda amplificado ──
+      if (u.sleepUntilTick > 0) {
+        if (tick >= u.sleepUntilTick) {
+          u.atk = Math.round(u.atk * u.wakeMult);
+          u.attackSpeed *= u.wakeMult;
+          u.sleepUntilTick = 0;
+          events.push({ t: tick, type: 'wake', idx: u.idx });
+        } else {
+          continue; // ainda dormindo: não age (mas ocupa a célula e pode ser atacado)
+        }
+      }
+
       const target = acquireTarget(u);
       if (!target) continue; // sem inimigos vivos — o loop externo encerra
 
@@ -201,7 +217,9 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
       if (dist <= u.range) {
         // ── Ataque ──
         if (tick >= u.nextAttackTick) {
-          const raw = u.atk * u.damageDealtMult * target.damageTakenMult;
+          // alvo dormindo recebe dano reduzido (Dorminhoco — GDD v0.5)
+          const sleepFactor = target.sleepUntilTick > tick ? cfg.battle.sleepDamageTakenMult : 1;
+          const raw = u.atk * u.damageDealtMult * target.damageTakenMult * sleepFactor;
           const dmg = Math.max(1, Math.round(raw));
           let remaining = dmg;
           if (target.shield > 0) {

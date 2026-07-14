@@ -16,6 +16,10 @@ export interface ResolvedEffects {
   backlineSpawn: boolean;
   /** elixir extra na virada de rodada (efeito de partida — GDD v0.4) */
   incomePerRound: number;
+  /** ticks que a unidade dorme no início da batalha (Dorminhoco — GDD v0.5) */
+  sleepTicks: number;
+  /** multiplicador de ATK/vel. ao acordar */
+  wakeMult: number;
 }
 
 const NEUTRAL: ResolvedEffects = {
@@ -27,6 +31,8 @@ const NEUTRAL: ResolvedEffects = {
   lifesteal: 0,
   backlineSpawn: false,
   incomePerRound: 0,
+  sleepTicks: 0,
+  wakeMult: 1,
 };
 
 export interface TraitContext {
@@ -80,6 +86,8 @@ export function resolveTraits(board: UnitPlacement[]): TraitContext {
           case 'lifesteal': out.lifesteal += e.value!; break;
           case 'backlineSpawn': out.backlineSpawn = true; break;
           case 'incomePerRound': out.incomePerRound += e.value!; break;
+          case 'sleepTicks': out.sleepTicks = Math.max(out.sleepTicks, e.value!); break;
+          case 'wakeMult': out.wakeMult = Math.max(out.wakeMult, e.value!); break;
         }
       }
     }

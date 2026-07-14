@@ -25,7 +25,12 @@ export type TraitEffectType =
   | 'backlineSpawn'
   // efeito de ECONOMIA DE PARTIDA (GDD v0.4): aplicado pelo match na virada
   // de rodada aos portadores em campo; ignorado pela batalha.
-  | 'incomePerRound';
+  | 'incomePerRound'
+  // DORMINHOCO (GDD v0.5): a unidade começa dormindo por `sleepTicks` ticks
+  // (protegida, sem agir) e ao acordar multiplica ATK e vel. de ataque por
+  // `wakeMult`.
+  | 'sleepTicks'
+  | 'wakeMult';
 
 export interface TraitEffect {
   type: TraitEffectType;
@@ -94,6 +99,10 @@ export interface CombatUnit {
   damageDealtMult: number;
   lifesteal: number;
   backlineSpawn: boolean;
+  /** tick em que a unidade acorda; 0 = nunca dormiu (Dorminhoco, GDD v0.5) */
+  sleepUntilTick: number;
+  /** multiplicador de ATK/vel. aplicado ao acordar */
+  wakeMult: number;
   cell: Cell; // coordenadas globais
   alive: boolean;
   targetIdx: number | null;
@@ -102,10 +111,11 @@ export interface CombatUnit {
 }
 
 export type BattleEvent =
-  | { t: number; type: 'spawn'; idx: number; side: Side; unitId: string; stars: number; cell: Cell; hp: number; shield: number }
+  | { t: number; type: 'spawn'; idx: number; side: Side; unitId: string; stars: number; cell: Cell; hp: number; shield: number; sleepUntilTick: number }
   | { t: number; type: 'move'; idx: number; from: Cell; to: Cell }
   | { t: number; type: 'attack'; idx: number; target: number; dmg: number; targetHp: number; targetShield: number }
   | { t: number; type: 'heal'; idx: number; amount: number; hp: number }
+  | { t: number; type: 'wake'; idx: number } // Dorminhoco acordou (GDD v0.5)
   | { t: number; type: 'death'; idx: number; killer: number };
 
 export interface Survivor {
