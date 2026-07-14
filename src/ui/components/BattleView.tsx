@@ -37,6 +37,8 @@ interface UnitVis {
   shield: number;
   alive: boolean;
   deadAt: number | null;
+  hitAt: number | null; // último tick em que recebeu dano
+  attackingAt: number | null; // último tick em que desferiu ataque
 }
 
 interface Floaty {
@@ -46,6 +48,9 @@ interface Floaty {
   text: string;
   kind: 'dmg' | 'heal';
 }
+
+// Janela (em ticks) em que uma unidade fica "reagindo" a um ataque dado/recebido.
+const REACT_TICKS = 2;
 
 function replayTo(result: BattleResult, tick: number): { units: Map<number, UnitVis>; floaties: Floaty[] } {
   const units = new Map<number, UnitVis>();
@@ -65,6 +70,8 @@ function replayTo(result: BattleResult, tick: number): { units: Map<number, Unit
         shield: e.shield,
         alive: true,
         deadAt: null,
+        hitAt: null,
+        attackingAt: null,
       });
     } else if (e.type === 'move') {
       units.get(e.idx)!.cell = e.to;
@@ -72,6 +79,8 @@ function replayTo(result: BattleResult, tick: number): { units: Map<number, Unit
       const u = units.get(e.target)!;
       u.hp = e.targetHp;
       u.shield = e.targetShield;
+      u.hitAt = e.t;
+      units.get(e.idx)!.attackingAt = e.t;
       if (tick - e.t < FLOATY_TICKS) {
         floaties.push({ key: `a${e.t}-${e.idx}-${e.target}`, idx: e.target, t: e.t, text: `-${e.dmg}`, kind: 'dmg' });
       }
@@ -190,10 +199,16 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
             .map((u) => {
               const { x, y } = toScreen(u.cell);
               const size = layout.hexW * 0.78;
+              const hit = u.hitAt !== null && tick - u.hitAt < REACT_TICKS;
+              const attacking = u.attackingAt !== null && tick - u.attackingAt < REACT_TICKS;
+              const low = u.alive && u.hp / u.maxHp < 0.25;
               return (
                 <div
                   key={u.idx}
-                  className={`battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}`}
+                  className={
+                    `battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}` +
+                    `${hit ? ' battle-unit-hit' : ''}${attacking ? ' battle-unit-attacking' : ''}${low ? ' low-hp' : ''}`
+                  }
                   style={{ left: x - size / 2, top: y - size / 2 }}
                 >
                   <UnitChip

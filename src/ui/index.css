@@ -546,6 +546,58 @@ button {
   pointer-events: none;
 }
 
+/* ── Feedback de dano ── */
+
+/* flash de impacto em quem recebe dano */
+.battle-unit-hit .chip {
+  animation: hit-flash 0.22s ease-out;
+}
+@keyframes hit-flash {
+  0% {
+    filter: brightness(2.4) saturate(0.4);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+/* lunge sutil em quem desfere o ataque */
+.battle-unit-attacking {
+  z-index: 4;
+}
+.battle-unit-attacking .chip {
+  animation: lunge 0.22s ease-out;
+}
+@keyframes lunge {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+
+/* borda pulsante em quem está quase morrendo (HP < 25%) */
+.low-hp .chip {
+  outline: 2px solid var(--danger);
+  outline-offset: 1px;
+  border-radius: 50%;
+  animation: low-pulse 0.9s ease-in-out infinite;
+}
+@keyframes low-pulse {
+  0%, 100% {
+    outline-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  }
+  50% {
+    outline-color: var(--danger);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-unit-hit .chip,
+  .battle-unit-attacking .chip,
+  .low-hp .chip {
+    animation: none;
+  }
+}
+
 .battle-foe .chip {
   outline: 2px solid rgb(255 93 108 / 55%);
 }
