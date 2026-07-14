@@ -145,6 +145,7 @@ export class Match {
     p.elixir -= def.custo;
     this.state.pool[unitId] -= 1;
     p.shop[slotIdx] = null;
+    if (this.state.pool[unitId] <= 0) this.pruneStaleShops(unitId);
 
     if (mergeTarget) {
       mergeTarget.stars += 1; // fusão com a unidade comprada (1★+1★ → 2★)
@@ -154,6 +155,21 @@ export class Match {
     const unit: UnitInstance = { uid: this.state.nextUid++, unitId, stars: 1 };
     p.bench.push(unit);
     return unit;
+  }
+
+  /**
+   * Remove das lojas de TODOS os jogadores as ofertas congeladas de `unitId`
+   * quando seu estoque no pool compartilhado zera (GDD 3.3). A loja não reserva
+   * cópias no sorteio, então uma compra que esvazia o pool deve apagar as
+   * ofertas idênticas já exibidas — inclusive slots duplicados de quem comprou.
+   */
+  private pruneStaleShops(unitId: string): void {
+    for (const p of this.state.players) {
+      if (!p.alive) continue;
+      for (let i = 0; i < p.shop.length; i++) {
+        if (p.shop[i] === unitId) p.shop[i] = null;
+      }
+    }
   }
 
   /** Todas as instâncias do jogador (banco + campo), para busca de fusão. */

@@ -362,6 +362,36 @@ test('compra: debita custo, remove do pool compartilhado e vai para o banco', ()
   assert.ok(p.bench.some((b) => b.uid === u.uid));
 });
 
+test('compra que esgota o pool: apaga a oferta congelada de todas as lojas', () => {
+  const m = humanMatch();
+  const p0 = m.state.players[0];
+  const p1 = m.state.players[1];
+  m.state.pool['vira_lata'] = 1; // só resta 1 cópia no pool compartilhado
+  p0.shop[0] = 'vira_lata';
+  p0.shop[1] = 'vira_lata'; // slot duplicado do próprio comprador
+  p1.shop[2] = 'vira_lata'; // oferta congelada de outro jogador
+  p0.elixir = 5;
+  m.buy(0, 0);
+  assert.equal(m.state.pool['vira_lata'], 0);
+  assert.equal(p0.shop[0], null); // slot comprado
+  assert.equal(p0.shop[1], null); // duplicado do comprador some
+  assert.equal(p1.shop[2], null); // oferta congelada do outro jogador some
+});
+
+test('compra que NÃO esgota o pool: mantém as ofertas idênticas exibidas', () => {
+  const m = humanMatch();
+  const p0 = m.state.players[0];
+  const p1 = m.state.players[1];
+  m.state.pool['vira_lata'] = 3; // sobra estoque após a compra
+  p0.shop[0] = 'vira_lata';
+  p1.shop[1] = 'vira_lata';
+  p0.elixir = 5;
+  m.buy(0, 0);
+  assert.equal(m.state.pool['vira_lata'], 2);
+  assert.equal(p0.shop[0], null); // só o slot comprado
+  assert.equal(p1.shop[1], 'vira_lata'); // oferta do outro jogador permanece
+});
+
 test('compra inválida: sem elixir, slot vazio e banco cheio lançam erro', () => {
   const cfg = loadConfig();
   const m = humanMatch();

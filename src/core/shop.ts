@@ -12,6 +12,9 @@
 //
 // O roll NÃO reserva cópias — só a compra remove do pool. Dois slots podem
 // oferecer a última cópia de uma unidade; a validação acontece na compra.
+// Quando uma compra ZERA o estoque de uma unidade, o Match apaga as ofertas
+// congeladas dela em todas as lojas (Match.pruneStaleShops), para que uma
+// unidade esgotada não continue exibida — evitando a compra que falharia.
 
 import { loadConfig, loadUnits } from './data.js';
 import type { Rng } from './rng.js';

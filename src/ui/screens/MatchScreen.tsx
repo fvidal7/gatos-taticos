@@ -162,16 +162,17 @@ export function MatchScreen({ seed, onExit }: Props) {
         mergeUid={mergeUid}
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
       />
-      <Shop
-        player={me}
-        onReroll={() => act(() => match.reroll(HUMAN))}
-        onBattle={battle}
-        secondsLeft={ui.kind === 'prep' ? secondsLeft : null}
-        battleDisabled={ui.kind !== 'prep'}
-        onDragStart={start}
-        sellDrag={drag?.payload.kind === 'unit' ? drag.payload : null}
-        sellHover={drag?.target?.kind === 'sell'}
-      />
+      {ui.kind === 'prep' && (
+        <Shop
+          player={me}
+          onReroll={() => act(() => match.reroll(HUMAN))}
+          onBattle={battle}
+          secondsLeft={secondsLeft}
+          onDragStart={start}
+          sellDrag={drag?.payload.kind === 'unit' ? drag.payload : null}
+          sellHover={drag?.target?.kind === 'sell'}
+        />
+      )}
       {ui.kind === 'summary' && (
         <RoundSummary round={ui.round} match={match} onContinue={continueFromSummary} />
       )}

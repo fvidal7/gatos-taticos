@@ -8,17 +8,17 @@ interface Props {
   player: PlayerState;
   onReroll(): void;
   onBattle(): void;
-  /** segundos restantes da preparação (null = sem timer ativo) */
-  secondsLeft: number | null;
-  battleDisabled?: boolean;
+  /** segundos restantes da preparação (a loja só existe nessa fase) */
+  secondsLeft: number;
   onDragStart(e: React.PointerEvent, payload: DragPayload): void;
   /** unidade sendo arrastada (habilita o modo "vender") */
   sellDrag: { unitId: string; stars: number } | null;
   sellHover?: boolean;
 }
 
-/** Loja: 3 ofertas + reroll + elixir + botão/timer de batalha (GDD §6). */
-export function Shop({ player, onReroll, onBattle, secondsLeft, battleDisabled, onDragStart, sellDrag, sellHover }: Props) {
+/** Loja: 3 ofertas + reroll + elixir + botão/timer de batalha (GDD §6).
+ *  Renderizada só na fase de preparação (o MatchScreen a oculta em batalha). */
+export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover }: Props) {
   const cfg = loadConfig();
   return (
     <div className="shop" data-sell>
@@ -58,8 +58,8 @@ export function Shop({ player, onReroll, onBattle, secondsLeft, battleDisabled, 
         <button className="btn btn-reroll" onClick={onReroll} disabled={player.elixir < cfg.economy.rerollCost}>
           ↻ {cfg.economy.rerollCost}
         </button>
-        <button className="btn btn-battle" onClick={onBattle} disabled={battleDisabled}>
-          {battleDisabled ? 'Em batalha…' : `Batalhar${secondsLeft !== null ? ` · ${secondsLeft}s` : ''}`}
+        <button className="btn btn-battle" onClick={onBattle}>
+          Batalhar · {secondsLeft}s
         </button>
       </div>
     </div>
