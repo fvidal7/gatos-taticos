@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadConfig } from '../../core/data.js';
 import { variedBot } from '../../core/bot.js';
+import { resolveTraits } from '../../core/traits.js';
 import type { PairingBattle, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
@@ -13,6 +14,7 @@ import { BattleView } from '../components/BattleView.js';
 import { RoundSummary } from '../components/RoundSummary.js';
 import { UnitChip } from '../components/UnitChip.js';
 import { UnitDetails } from '../components/UnitDetails.js';
+import { TraitDetails } from '../components/TraitDetails.js';
 
 type UiPhase =
   | { kind: 'prep' }
@@ -31,7 +33,11 @@ export function MatchScreen({ seed, onExit }: Props) {
   const me = match.player(HUMAN);
   const [ui, setUi] = useState<UiPhase>({ kind: 'prep' });
   const [secondsLeft, setSecondsLeft] = useState(cfg.prep.seconds);
-  const [selected, setSelected] = useState<{ unitId: string; stars: number } | null>(null);
+  const [detail, setDetail] = useState<
+    | { kind: 'unit'; unitId: string; stars: number }
+    | { kind: 'trait'; traitId: string; count: number }
+    | null
+  >(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -110,7 +116,15 @@ export function MatchScreen({ seed, onExit }: Props) {
   };
 
   const onTap = (p: DragPayload) => {
-    setSelected({ unitId: p.unitId, stars: p.kind === 'unit' ? p.stars : 1 });
+    setDetail({ kind: 'unit', unitId: p.unitId, stars: p.kind === 'unit' ? p.stars : 1 });
+  };
+
+  const openTrait = (traitId: string) => {
+    const active = resolveTraits(
+      me.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: b.cell })),
+    ).active;
+    const count = active.find((t) => t.traitId === traitId)?.count ?? 0;
+    setDetail({ kind: 'trait', traitId, count });
   };
 
   const { drag, start } = useDnd(onDrop, onTap);
@@ -133,7 +147,7 @@ export function MatchScreen({ seed, onExit }: Props) {
         />
       ) : (
         <>
-          <TraitsPanel player={me} version={version} />
+          <TraitsPanel player={me} version={version} onSelectTrait={openTrait} />
           <PrepBoard
             player={me}
             boardLimit={match.boardLimit}
@@ -198,8 +212,11 @@ export function MatchScreen({ seed, onExit }: Props) {
           />
         </div>
       )}
-      {selected && (
-        <UnitDetails unitId={selected.unitId} stars={selected.stars} onClose={() => setSelected(null)} />
+      {detail?.kind === 'unit' && (
+        <UnitDetails unitId={detail.unitId} stars={detail.stars} onClose={() => setDetail(null)} />
+      )}
+      {detail?.kind === 'trait' && (
+        <TraitDetails traitId={detail.traitId} count={detail.count} onClose={() => setDetail(null)} />
       )}
       {toast && (
         <div className="toast" onClick={dismissToast}>

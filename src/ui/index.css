@@ -175,17 +175,19 @@ button {
 
 .trait-chip {
   font-size: 10px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--tc, var(--line)) 12%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--tc, var(--line)) 40%, var(--line));
   color: var(--text-dim);
+  cursor: pointer;
 }
 
 .trait-on {
   color: var(--text);
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  border-color: var(--tc, var(--accent));
+  background: color-mix(in srgb, var(--tc, var(--accent)) 26%, var(--panel));
+  font-weight: 600;
 }
 
 /* ── Tabuleiro ── */
@@ -849,6 +851,85 @@ button {
   color: var(--text-dim);
   font-weight: 700;
   font-size: 11px;
+}
+
+/* ── Detalhes do trait (bottom sheet) ── */
+
+.trait-details {
+  position: relative;
+  width: min(480px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-top: 3px solid var(--tc, var(--accent));
+  border-radius: 16px 16px 0 0;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: sheet-up 0.18s ease-out;
+}
+
+.tdetails-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.tdetails-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--tc, var(--text));
+}
+
+.tdetails-count {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.tdetails-thresholds {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tdetails-thresholds li {
+  font-size: 13px;
+  color: var(--text-dim);
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--bg-2);
+}
+
+.tdetails-thresholds li.th-active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--tc, var(--accent)) 22%, var(--bg-2));
+  font-weight: 600;
+}
+
+.tdetails-members-title {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.tdetails-member-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tdetails-member {
+  font-size: 12px;
+  background: var(--bg-2);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.tdetails-member-cost {
+  color: var(--elixir);
+  font-weight: 700;
 }
 
 /* ── Toast ── */

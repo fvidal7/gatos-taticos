@@ -1,14 +1,17 @@
 import { useMemo } from 'react';
 import { resolveTraits } from '../../core/traits.js';
 import type { PlayerState } from '../../core/types.js';
+import { traitColor } from '../traitColor.js';
 
 interface Props {
   player: PlayerState;
   version: number;
+  onSelectTrait(traitId: string): void;
 }
 
-/** Traits ativos do tabuleiro do jogador (contagem vem do core). */
-export function TraitsPanel({ player, version }: Props) {
+/** Traits ativos do tabuleiro do jogador (contagem vem do core). Cada chip
+ *  usa a cor da trait e abre o detalhe ao toque. */
+export function TraitsPanel({ player, version, onSelectTrait }: Props) {
   const active = useMemo(
     () =>
       resolveTraits(
@@ -23,10 +26,15 @@ export function TraitsPanel({ player, version }: Props) {
   return (
     <div className="traits-panel">
       {active.map((t) => (
-        <span key={t.traitId} className={`trait-chip${t.activeThreshold ? ' trait-on' : ''}`}>
+        <button
+          key={t.traitId}
+          className={`trait-chip${t.activeThreshold ? ' trait-on' : ''}`}
+          style={{ ['--tc' as string]: traitColor(t.traitId) }}
+          onClick={() => onSelectTrait(t.traitId)}
+        >
           {t.nome} {t.count}
-          {t.activeThreshold ? `✓` : ''}
-        </span>
+          {t.activeThreshold ? '✓' : ''}
+        </button>
       ))}
     </div>
   );

@@ -43,6 +43,8 @@ export interface TraitDef {
   id: string;
   nome: string;
   thresholds: TraitThreshold[];
+  /** cor identitária da trait (hex) para a UI — o core ignora */
+  cor?: string;
 }
 
 // Célula em coordenadas offset (odd-r, pointy-top): col ∈ [0, cols), row ∈ [0, rows)

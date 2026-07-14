@@ -4,6 +4,7 @@
 
 import { loadTraits, unitById } from '../../core/data.js';
 import { scaledStats } from '../../core/stats.js';
+import { traitColor } from '../traitColor.js';
 import { UnitChip } from './UnitChip.js';
 
 interface Props {
@@ -44,7 +45,7 @@ export function UnitDetails({ unitId, stars, onClose }: Props) {
         <div className="details-traits">
           {traits.map((t) => (
             <div key={t.id} className="details-trait">
-              <span className="details-trait-name">{t.nome}</span>
+              <span className="details-trait-name" style={{ color: traitColor(t.id) }}>{t.nome}</span>
               <ul>
                 {t.thresholds.map((th) => (
                   <li key={th.count}>
