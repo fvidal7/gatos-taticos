@@ -163,7 +163,9 @@ test('dorminhoco: dorme no início (não age) e acorda amplificado', () => {
   const ataques = r.events.filter((e) => e.type === 'attack' && e.idx === spawn.idx);
   assert.ok(ataques.length > 0, 'savannah ataca após acordar');
   const atkMontado = Math.round(unitById('savannah').atk * Math.pow(cfg.stars.statMultPerStar, spawn.stars - 1));
-  assert.equal(ataques[0].type === 'attack' && ataques[0].dmg, Math.round(atkMontado * 1.6));
+  // wakeMult ✓2 vem do próprio traits.json (calibração livre)
+  const wakeMult = traitById('dorminhoco').thresholds[0].effects.find((ef) => ef.type === 'wakeMult')!.value!;
+  assert.equal(ataques[0].type === 'attack' && ataques[0].dmg, Math.round(atkMontado * wakeMult));
 });
 
 test('dorminhoco: recebe dano reduzido enquanto dorme', () => {
