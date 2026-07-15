@@ -191,9 +191,6 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
         <button className="btn btn-mini" onClick={() => setSpeed(speed === 1 ? 2 : 1)}>
           {speed}×
         </button>
-        <button className="btn btn-mini" onClick={() => setTick(result.ticks)}>
-          ≫
-        </button>
       </div>
       <div ref={ref} className="battle-board-wrap">
         <div
