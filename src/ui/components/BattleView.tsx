@@ -6,7 +6,7 @@
 // espelhado apenas em PIXELS para ficar embaixo.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { loadConfig } from '../../core/data.js';
+import { loadConfig, unitById } from '../../core/data.js';
 import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
 import type { BattleResult, Cell, Side } from '../../core/types.js';
 import { UnitChip } from './UnitChip.js';
@@ -51,12 +51,26 @@ interface Floaty {
   kind: 'dmg' | 'heal';
 }
 
+// Raio (tracer) de um ataque à distância: da célula do atacante à do alvo.
+interface Shot {
+  key: string;
+  from: Cell;
+  to: Cell;
+  t: number;
+}
+
 // Janela (em ticks) em que uma unidade fica "reagindo" a um ataque dado/recebido.
 const REACT_TICKS = 2;
+// Janela em que o tracer de um ataque à distância fica visível.
+const SHOT_TICKS = 3;
 
-function replayTo(result: BattleResult, tick: number): { units: Map<number, UnitVis>; floaties: Floaty[] } {
+function replayTo(
+  result: BattleResult,
+  tick: number,
+): { units: Map<number, UnitVis>; floaties: Floaty[]; shots: Shot[] } {
   const units = new Map<number, UnitVis>();
   const floaties: Floaty[] = [];
+  const shots: Shot[] = [];
   const FLOATY_TICKS = 8;
   for (const e of result.events) {
     if (e.t > tick) break;
@@ -86,9 +100,14 @@ function replayTo(result: BattleResult, tick: number): { units: Map<number, Unit
       u.hp = e.targetHp;
       u.shield = e.targetShield;
       u.hitAt = e.t;
-      units.get(e.idx)!.attackingAt = e.t;
+      const attacker = units.get(e.idx)!;
+      attacker.attackingAt = e.t;
       if (tick - e.t < FLOATY_TICKS) {
         floaties.push({ key: `a${e.t}-${e.idx}-${e.target}`, idx: e.target, t: e.t, text: `-${e.dmg}`, kind: 'dmg' });
+      }
+      // atacante à distância desenha um tracer até o alvo
+      if (tick - e.t < SHOT_TICKS && unitById(attacker.unitId).alcance > 1) {
+        shots.push({ key: `s${e.t}-${e.idx}-${e.target}`, from: attacker.cell, to: u.cell, t: e.t });
       }
     } else if (e.type === 'heal') {
       units.get(e.idx)!.hp = e.hp;
@@ -101,7 +120,7 @@ function replayTo(result: BattleResult, tick: number): { units: Map<number, Unit
       u.deadAt = e.t;
     }
   }
-  return { units, floaties };
+  return { units, floaties, shots };
 }
 
 interface Props {
@@ -138,7 +157,7 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [result, tps]);
 
-  const { units, floaties } = useMemo(() => replayTo(result, tick), [result, tick]);
+  const { units, floaties, shots } = useMemo(() => replayTo(result, tick), [result, tick]);
 
   // raio limitado pela LARGURA e pela ALTURA disponíveis (telas curtas)
   const width = size.w;
@@ -232,6 +251,20 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
                 </div>
               );
             })}
+        {width > 0 &&
+          shots.map((s) => {
+            const a = toScreen(s.from);
+            const b = toScreen(s.to);
+            const len = Math.hypot(b.x - a.x, b.y - a.y);
+            const ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+            return (
+              <div
+                key={s.key}
+                className="tracer"
+                style={{ left: a.x, top: a.y, width: len, transform: `rotate(${ang}deg)` }}
+              />
+            );
+          })}
         {width > 0 &&
           floaties.map((f) => {
             const u = units.get(f.idx);

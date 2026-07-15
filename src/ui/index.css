@@ -6,8 +6,11 @@
   --panel: #2e2255;
   --line: #4a3a80;
   --text: #f0ecff;
-  --text-dim: #a99cd6;
+  --text-dim: #b9ade2; /* levemente mais claro que #a99cd6 — contraste em painéis */
   --accent: #ffb547;
+
+  /* fonte de display (títulos); corpo segue system-ui */
+  --font-display: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --elixir: #c86bfa;
   --danger: #ff5d6c;
   --ok: #4ade80;
@@ -47,6 +50,16 @@ button {
   border: none;
   background: none;
   cursor: pointer;
+}
+
+/* Fonte de display só nos títulos/elementos de destaque. */
+.home-title,
+.round-badge,
+.overlay-card h2,
+.battle-result,
+.details-name,
+.tdetails-name {
+  font-family: var(--font-display);
 }
 
 /* ── Tela de partida (layout vertical, GDD §6) ────────────────────────────── */
@@ -137,7 +150,7 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 800;
   text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
 }
@@ -457,7 +470,7 @@ button {
 }
 
 .shop-traits {
-  font-size: 8.5px;
+  font-size: 9px;
   color: var(--text-dim);
   text-align: center;
 }
@@ -469,10 +482,15 @@ button {
 }
 
 .elixir-badge {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
-  color: var(--elixir);
+  color: #fff;
+  background: color-mix(in srgb, var(--elixir) 28%, var(--bg-2));
+  border: 1px solid color-mix(in srgb, var(--elixir) 55%, var(--line));
+  border-radius: 10px;
+  padding: 5px 10px;
   min-width: 46px;
+  text-align: center;
 }
 
 .btn {
@@ -480,6 +498,15 @@ button {
   padding: 10px 14px;
   font-weight: 700;
   font-size: 13px;
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.btn:not(:disabled):hover {
+  filter: brightness(1.08);
+}
+
+.btn:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 .btn:disabled {
@@ -690,6 +717,22 @@ button {
 
 .battle-foe .chip {
   outline: 2px solid rgb(255 93 108 / 55%);
+}
+
+/* Tracer de ataque à distância (Caçadores, alcance > 1): raio que some. */
+.tracer {
+  position: absolute;
+  height: 2px;
+  transform-origin: left center;
+  background: linear-gradient(90deg, transparent, var(--accent));
+  border-radius: 2px;
+  z-index: 8;
+  pointer-events: none;
+  animation: tracer-fade 0.28s ease-out forwards;
+}
+@keyframes tracer-fade {
+  from { opacity: 0.9; }
+  to { opacity: 0; }
 }
 
 .floaty {
