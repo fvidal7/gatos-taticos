@@ -444,10 +444,11 @@ button {
 .shop-banner {
   align-self: stretch;
   margin: -8px -4px 2px;
-  padding: 3px 8px;
+  padding: 3px 5px;
   background: var(--cc);
   display: flex;
   align-items: center;
+  gap: 4px;
 }
 
 .shop-cost {
@@ -463,10 +464,21 @@ button {
   opacity: 0.85;
 }
 
+/* nome dentro da faixa de custo: branco sobre a cor, com reticências se
+   não couber (min-width: 0 é o que permite o ellipsis num filho flex).
+   10px dá folga para o nome mais longo do roster ("Pinsher Felino") em
+   telas de 360px; o destaque vem do branco-sobre-cor + peso, não do tamanho. */
 .shop-name {
-  font-size: 11px;
-  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  text-align: center;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 45%);
 }
 
 .shop-traits {

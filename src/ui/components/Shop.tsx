@@ -46,9 +46,9 @@ export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sel
                     {def.custo}
                     <span className="shop-cost-elx">⚗</span>
                   </span>
+                  <span className="shop-name">{def.nome}</span>
                 </div>
                 <UnitChip unitId={unitId} stars={1} sizePx={44} />
-                <span className="shop-name">{def.nome}</span>
                 <span className="shop-traits">
                   {def.traits.map((t) => traitById(t).nome).join(' · ')}
                 </span>
