@@ -11,11 +11,22 @@
 //     dos dois lados). Winrate dos lados que contêm cada unidade / cada trait
 //     ativo. Baseline 50%; bandeira em >60% ou <40%.
 //
+//     ⚠ O winrate POR TRAIT desta medida é OBSERVACIONAL e confunde o bônus
+//     com o custo dos membros: randomBoard sorteia unidades uniformemente, sem
+//     olhar custo, então um tabuleiro com Dorminhoco ✓4 é por construção um
+//     tabuleiro de 3×c3+1×c4. Em 10k batalhas, 84% da variação do winrate ✓4 é
+//     explicada só pela soma de custo dos membros (r = 0,92) — ajustar
+//     traits.json quase não move esses números. Para o efeito CAUSAL do bônus
+//     (mesmo tabuleiro com e sem o trait), use `npm run ablation`. O winrate
+//     por UNIDADE não sofre desse viés e segue válido aqui.
+//
 //  2. PARTIDA COMPLETA — partidas de 4 bots gulosos. Para cada jogador,
 //     registramos o último tabuleiro que ele usou (antes da rodada em que
 //     morreu, ou o final se venceu) e atribuímos a colocação às unidades e
 //     traits ativos daquele tabuleiro. Baselines: colocação média 2,5 e
-//     taxa de 1º lugar 25%.
+//     taxa de 1º lugar 25%. A coluna ATIVAÇÃO (% dos tabuleiros reais em que o
+//     threshold saiu) mede se o breakpoint existe no jogo de verdade — um
+//     efeito bem calibrado que quase nunca ativa é conteúdo morto.
 
 import { initFromDisk } from './node-data.js';
 import { simulateBattle } from '../core/battle.js';
@@ -93,6 +104,8 @@ const matchProfile = new Map<string, Tally>();
 
 const t1 = performance.now();
 let roundsSum = 0;
+// denominador da taxa de ativação: tabuleiros reais efetivamente contabilizados
+let boardsRegistrados = 0;
 for (let i = 0; i < N_MATCHES; i++) {
   const m = createMatch(SEED_BASE + 1_000_000 + i);
   // último tabuleiro usado por jogador (registrado antes de cada rodada)
@@ -119,6 +132,7 @@ for (let i = 0; i < N_MATCHES; i++) {
       tally(matchProfile, profileFor(m.state.seed, p.id), placement === 1, placement);
     }
     if (!board || board.length === 0 || placement === null) continue;
+    boardsRegistrados++;
     const won = placement === 1;
     for (const unitId of new Set(board.map((b) => b.unitId))) {
       tally(matchUnit, unitId, won, placement);
@@ -168,10 +182,28 @@ for (const [unitId, t] of [...matchUnit].sort((a, b) => a[1].placementSum / a[1]
     `${def.nome.padEnd(17)}  ${String(def.custo).padStart(4)}  ${String(t.n).padStart(8)}  ${(t.placementSum / t.n).toFixed(2).padStart(11)}  ${pct(t.wins / t.n)}`,
   );
 }
-console.log(`\ntrait ativo         amostras  coloc.média  1º lugar`);
+console.log(
+  `\ntrait ativo         amostras  ativação  coloc.média  1º lugar   (ativação = % dos ${boardsRegistrados} tabuleiros reais)`,
+);
 for (const [key, t] of [...matchTrait].sort((a, b) => a[1].placementSum / a[1].n - b[1].placementSum / b[1].n)) {
+  const ativacao = t.n / boardsRegistrados;
   console.log(
-    `${traitLabel(key).padEnd(18)}  ${String(t.n).padStart(8)}  ${(t.placementSum / t.n).toFixed(2).padStart(11)}  ${pct(t.wins / t.n)}`,
+    `${traitLabel(key).padEnd(18)}  ${String(t.n).padStart(8)}  ${pct(ativacao)}${ativacao < 0.01 ? '☠' : ' '} ${(t.placementSum / t.n).toFixed(2).padStart(11)}  ${pct(t.wins / t.n)}`,
+  );
+}
+
+// Conteúdo morto: breakpoint que quase nunca sai numa partida real. O efeito
+// pode estar perfeitamente calibrado — ele simplesmente não acontece.
+const mortos = [...matchTrait].filter(([, t]) => t.n / boardsRegistrados < 0.01);
+if (mortos.length > 0) {
+  console.log(
+    `\n☠ Conteúdo morto — breakpoints ativos em <1% dos tabuleiros reais (${mortos.length} de ${matchTrait.size}):`,
+  );
+  console.log(
+    `  ${mortos.map(([key]) => traitLabel(key)).join(' · ')}\n` +
+      `  Estão no GDD e no traits.json, mas não existem no jogo. Calibrar o efeito\n` +
+      `  deles não muda nada enquanto a ATIVAÇÃO não subir (alavancas: thresholds,\n` +
+      `  limite de campo, distribuição de custo dos membros).`,
   );
 }
 
@@ -182,9 +214,22 @@ for (const [key, t] of [...matchProfile].sort((a, b) => a[1].placementSum / a[1]
   );
 }
 
-const worst = [...battleUnit, ...battleTrait]
-  .map(([, t]) => t.wins / t.n)
-  .filter((wr) => wr > 0.6 || wr < 0.4).length;
+// O critério do GDD §7 (40–60% em batalha isolada) é aplicável às UNIDADES,
+// cujo winrate a medida 1 estima sem viés. Para TRAITS a mesma medida é
+// observacional (ver nota no topo), então reportamos os dois separadamente em
+// vez de somar tudo num número que mistura sinal com viés.
+const fora = (m: Map<string, Tally>): number =>
+  [...m].map(([, t]) => t.wins / t.n).filter((wr) => wr > 0.6 || wr < 0.4).length;
+const foraUnidades = fora(battleUnit);
+const foraTraits = fora(battleTrait);
+
 console.log(
-  `\nCritério da Fase 3 (batalha isolada 40–60%): ${worst === 0 ? 'ATENDIDO ✓' : `${worst} fora da faixa ⚠`}`,
+  `\nCritério da Fase 3 — unidades (batalha isolada 40–60%): ${
+    foraUnidades === 0 ? 'ATENDIDO ✓' : `${foraUnidades} fora da faixa ⚠`
+  }`,
+);
+console.log(
+  `Traits: ${foraTraits} fora da faixa nesta medida — número OBSERVACIONAL, não conclua daqui.\n` +
+    `  84% da variação do winrate ✓4 vem do custo dos membros, não do bônus.\n` +
+    `  Para o efeito causal de cada trait: npm run ablation`,
 );

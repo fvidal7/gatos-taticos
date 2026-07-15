@@ -14,6 +14,7 @@
     "battle": "tsx src/cli/run-battle.ts",
     "match": "tsx src/cli/run-match.ts",
     "balance": "tsx src/cli/balance.ts",
+    "ablation": "tsx src/cli/ablation.ts",
     "test": "tsx src/cli/tests.ts",
     "determinism": "tsx src/cli/determinism.ts"
   },
