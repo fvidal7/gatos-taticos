@@ -181,7 +181,54 @@ for (const trait of BASE_TRAITS) {
     });
   }
 }
-useData(null); // restaura os dados originais no processo
+// ── Efeito causal de +1 estrela (fusão) ──────────────────────────────────────
+// Mesma técnica e MESMA MÉTRICA da tabela de traits: mesmo tabuleiro, mesmo
+// oponente, muda só a estrela de UMA unidade. Serve para responder na unidade
+// dos traits (pp de winrate) a afirmação que o GDD §4 carrega desde a Fase 2a
+// — "a fusão domina o meta" — em vez de sustentá-la por argumento.
+//
+// Comparação honesta: uma fusão afeta 1 unidade; um trait ✓2 afeta 2 e um ✓4
+// afeta 4. Por isso o relatório também normaliza por unidade afetada.
+
+interface StarRow {
+  from: number;
+  efeito: number;
+  ic95: number;
+  decisivo: number;
+}
+
+const starRows: StarRow[] = [];
+useData(null);
+
+for (const from of [1, 2]) {
+  const deltas: number[] = [];
+  for (let i = 0; i < N_PAIRS; i++) {
+    const rng = createRng(SEED_BASE + i * 2);
+    const A = place(rng, rng.shuffle(BASE_UNITS).slice(0, BOARD_SIZE));
+    A[0].stars = from; // a unidade que vai (ou não) subir de estrela
+    const rngB = createRng(SEED_BASE + i * 2 + 1);
+    const B = place(rngB, rngB.shuffle(BASE_UNITS).slice(0, BOARD_SIZE));
+
+    const semFusao = scoreA(simulateBattle({ boardA: A, boardB: B }));
+    const comFusao = scoreA(
+      simulateBattle({
+        boardA: A.map((p, idx) => (idx === 0 ? { ...p, stars: from + 1 } : p)),
+        boardB: B,
+      }),
+    );
+    deltas.push(comFusao - semFusao);
+  }
+  battles += N_PAIRS * 2;
+  const efeito = mean(deltas);
+  const se = Math.sqrt(mean(deltas.map((d) => (d - efeito) ** 2)) / deltas.length);
+  starRows.push({
+    from,
+    efeito: efeito * 100,
+    ic95: 1.96 * se * 100,
+    decisivo: deltas.filter((d) => d !== 0).length / deltas.length,
+  });
+}
+
 const dt = (performance.now() - t0) / 1000;
 
 // ── Relatório ────────────────────────────────────────────────────────────────
@@ -211,6 +258,40 @@ console.log(
     `wr com/sem = winrate do lado que carrega o trait, com e sem o bônus\n` +
     `efeito    = wr com − wr sem, pareado — o quanto o BÔNUS vale, em pontos percentuais\n` +
     `decisivo  = % de tabuleiros em que ligar o bônus virou o resultado da batalha`,
+);
+
+// ── Fusão vs traits, na mesma métrica ────────────────────────────────────────
+
+console.log(`\n── FUSÃO: efeito causal de +1 estrela em UMA unidade ──\n`);
+console.log(`fusão              efeito      IC95   decisivo`);
+for (const r of starRows) {
+  console.log(
+    `${`${r.from}★ → ${r.from + 1}★`.padEnd(16)}  ${pp(r.efeito)}   ${`±${r.ic95.toFixed(1)}`.padStart(5)}   ${pct(r.decisivo)}`,
+  );
+}
+
+// Comparação: o efeito de UM trait é diluído entre os portadores; o de uma
+// fusão se concentra numa unidade. As duas leituras estão abaixo.
+const medTraits = (th: number): number => {
+  const v = rows.filter((r) => r.threshold === th && !r.controle).map((r) => r.efeito).sort((a, b) => a - b);
+  return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+};
+const thresholds = [...new Set(rows.map((r) => r.threshold))].sort((a, b) => a - b);
+const fusao1 = starRows.find((r) => r.from === 1)!;
+
+console.log(`\nFUSÃO vs TRAITS — o eixo que o GDD §4 diz dominar o meta, medido:\n`);
+console.log(`  1 fusão (1★→2★), afetando 1 unidade ....... ${pp(fusao1.efeito)}`);
+for (const th of thresholds) {
+  const m = medTraits(th);
+  console.log(
+    `  trait ✓${th} mediano, afetando ${th} unidades ...... ${pp(m)}` +
+      `   (${pp(m / th)}/unidade afetada)`,
+  );
+}
+console.log(
+  `\n  → por unidade afetada, uma fusão vale ${(fusao1.efeito / (medTraits(thresholds[0]) / thresholds[0])).toFixed(1)}× o trait ✓${thresholds[0]} mediano.` +
+    `\n  Lembrando que fundir custa 2 cópias e ativar um ✓${thresholds[0]} custa 2 unidades distintas:\n` +
+    `  mesmo preço em elixir, decisão oposta em composição.`,
 );
 
 // Validação do método: o controle negativo tem de ficar dentro do próprio IC.
