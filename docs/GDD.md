@@ -1,6 +1,12 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.6 · **Data:** 15/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 com métrica causal
+**Versão:** 0.7 · **Data:** 15/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 — diagnóstico fechado, redesign em aberto
+
+**Mudanças da v0.7:** a **fusão foi medida na mesma métrica dos traits** e o diagnóstico da Fase 3 fechou. Uma fusão 1★→2★ vale **+11,7 pp** afetando 1 unidade; o trait ✓4 mediano vale **+9,6 pp** afetando 4. Ou seja: duas unidades investidas em fusão rendem mais que quatro investidas num trait inteiro — "a fusão domina o meta" (§4) deixou de ser impressão e virou número. Três consequências, todas corrigindo a v0.6:
+
+1. **O nerf do Dorminhoco está cancelado** (§3.4, §8). Comparado à fusão — a alternativa real do jogador — o Dorminhoco (+20,3 pp) é o único trait perto de ser uma escolha racional; os outros seis é que estão ~2× fracos. A v0.6 o chamou de "único desbalanceado" por compará-lo com a mediana dos outros traits em vez de compará-lo com o custo de oportunidade.
+2. **O critério do §7 foi corrigido** pelo mesmo motivo: o benchmark de um trait é a **fusão**, não a mediana dos outros traits. O critério da v0.6 teria mandado nerfar o único trait saudável.
+3. **Thresholds 2/3 foram testados e não resolvem** (§3.4): a ativação sobe muito (7 breakpoints mortos → 1), mas a hierarquia estratégica não se move (colecionador 12,6% → 12,3%). Ativação e relevância estratégica são coisas diferentes.
 
 **Mudanças da v0.6:** correção de **metodologia de balanceamento** — nenhuma regra de jogo mudou, mudou o instrumento que decide se ela está certa. O critério "winrate isolado 40–60%" media, para traits, o **custo dos membros** e não o bônus: 84% da variação do winrate ✓4 é explicada só pela soma de custo dos membros do trait (r = 0,92, n = 8). Novo instrumento: `npm run ablation` mede o efeito **causal** de cada trait (mesmo tabuleiro, mesmo oponente, com e sem o bônus), validado por controle negativo. Consequências registradas: critério da Fase 3 reescrito (§7); 3 dos 4 alarmes anteriores eram falsos e o Dorminhoco é o único trait desbalanceado (§3.4); 7 dos 16 breakpoints são **conteúdo morto** e o ✓4 é matematicamente inviável no formato atual (§3.4); a matriz de custos por trait tem amplitude 5–13 (§3.4). As decisões de redesign que esses achados exigem estão em aberto (§8).
 
@@ -131,7 +137,24 @@ Efeito causal do bônus, em pontos percentuais de winrate (2000 pares por linha,
 | Gato de Rua | +1,8 | +6,8 | 52,5% |
 | Gato Burguês | 0,0 | 0,0 | 39,5% (controle) |
 
-**Três dos quatro alarmes do critério antigo eram falsos.** Gato Místico ✓4 (66%) foi acusado por carregar membros caros — seu bônus (+10,3) é *menor* que o do Caçador (+11,5), que nunca foi flagado por ter membros mais baratos. Gato Burguês ✓4 (39,5% "fraca") tem efeito de economia que a batalha não mede. Arranhador ✓4 (26,3%, aparentemente o pior trait do jogo) tem bônus saudável: o que o afunda é o elenco, não o efeito. **Só o Dorminhoco é desbalanceado de verdade** — quase o dobro do segundo colocado, e o único nerf que os dados sustentam. Os outros seis ✓4 ficam agrupados entre +6,8 e +11,5.
+**Três dos quatro alarmes do critério antigo eram falsos.** Gato Místico ✓4 (66%) foi acusado por carregar membros caros — seu bônus (+10,3) é *menor* que o do Caçador (+11,5), que nunca foi flagado por ter membros mais baratos. Gato Burguês ✓4 (39,5% "fraca") tem efeito de economia que a batalha não mede. Arranhador ✓4 (26,3%, aparentemente o pior trait do jogo) tem bônus saudável: o que o afunda é o elenco, não o efeito. Os seis ✓4 não-controle ficam entre +6,8 e +11,5, com o Dorminhoco isolado em +20,3.
+
+**A fusão como benchmark (v0.7) — e por que o "nerf do Dorminhoco" foi cancelado.** Comparar traits *entre si* é o mesmo erro de método da v0.5, só que mais sutil: a mediana dos traits não é a alternativa do jogador. A alternativa é **fundir**. Medida com a mesma ablação (`npm run ablation` reporta as duas lado a lado):
+
+| | efeito causal | unidades afetadas | por unidade |
+|---|---|---|---|
+| **Fusão 1★→2★** | **+11,7 pp** | 1 | +11,7 |
+| **Fusão 2★→3★** | **+16,9 pp** | 1 | +16,9 |
+| Trait ✓2 mediano | +3,5 pp | 2 | +1,8 |
+| Trait ✓4 mediano | +9,6 pp | 4 | +2,4 |
+
+A decisão real do jogador com **duas unidades de mesmo custo** é: duas cópias (funde) ou duas distintas (ativa ✓2)? Mesmo elixir — fundir rende +11,7 pp, o trait rende +3,5. E o número que fecha o caso: **uma fusão, com 2 unidades, vale mais que um ✓4 inteiro, que exige 4** (+11,7 vs +9,6) — metade das unidades, metade dos slots, mais resultado. `statMultPerStar: 1.8` (+80% de HP e ATK) é o eixo do jogo; os traits, com +15% a +30%, são decoração.
+
+Logo, para quatro unidades distintas num ✓4 empatarem com as duas fusões que você faria com elas, o ✓4 precisaria valer **~+23 pp** (extrapolação: duas fusões não foram medidas somadas). Nessa régua, **o Dorminhoco (+20,3) é o único trait perto de ser uma escolha racional, e os outros seis estão ~2× fracos demais**. A v0.6 mandava nerfá-lo; isso teria removido o único trait que competia com fundir e o relatório teria aplaudido. **Nerf cancelado** (§8.3).
+
+Hipótese a testar, não conclusão: o Dorminhoco é o único trait com **mecânica** de verdade no motor (dorme protegido, acorda amplificado) e lidera com folga, o que é o princípio do `GDD-tema-gatos.md` — *"toda trait tem uma mecânica assinatura, nunca apenas +stat flat"* — funcionando. Mas Caçador ✓4 (+11,5) é stat puro e vem em segundo, então a mecânica não explica tudo.
+
+**Thresholds 2/3: testado, não resolve (v0.7).** Trocar os oito ✓4 por ✓3 sobre a matriz atual **ressuscita a ativação** — conteúdo morto cai de 7 de 16 para 1 de 16 — e **não move o meta**: colecionador 12,6% → 12,3%, rolador 43,0% → 41,9%. Os traits passaram a ativar por acidente (Arranhador ✓3 em 39,3% dos tabuleiros, sem ninguém perseguir), e bônus que cai no colo não é decisão. Duas previsões se confirmaram: a desigualdade da matriz persiste no ✓3 (Arranhador custa 3 e ativa 39,3%; Dorminhoco custa 9 e ativa 0,7% — 56×), e o ✓2 degenera em passagem (Arranhador ✓2 caiu para 18,3% de 1º lugar, a pior linha do relatório). **Lição de método: ativação ≠ relevância estratégica.** O alvo não é ativação alta — 39% é tão ruim quanto 0,7%, por motivos opostos; é a faixa em que perseguir o trait custa algo.
 
 **Conteúdo morto (v0.6).** Em ~4000 tabuleiros de partida real, **7 dos 16 breakpoints ativam em menos de 1%** — todos os ✓4 exceto Arranhador (Dorminhoco ✓4 saiu 1 vez em 4000). Estão escritos aqui e no `traits.json`, mas não existem no jogo; calibrar o efeito deles não muda nada enquanto a ativação não subir. `npm run balance` agora reporta a ativação como coluna e marca esses casos com ☠.
 
@@ -274,10 +297,13 @@ Decisões de UX da v0.3 (conforme implementação):
 | # | Teste | Instrumento | Estado |
 |---|---|---|---|
 | 1 | Winrate isolado de cada unidade em 40–60% | `npm run balance` | ✅ atendido (16/16) |
-| 2 | Nenhum trait com efeito causal > 2× a mediana do seu threshold | `npm run ablation` | ⚠ Dorminhoco (+20,3 pp vs mediana +9,5) |
-| 3 | Nenhum breakpoint com ativação < 1% em partida real | `npm run balance` (coluna ativação) | ⚠ 7 de 16 — exige decisão de design (§8) |
+| 2 | **Perseguir traits compete com fundir**: nenhum perfil de bot com >2× a taxa de 1º lugar de outro | `npm run balance` (perfis) | ⚠ rolador 43% vs colecionador 12,6% (3,4×) |
+| 3 | Efeito causal de um trait ≈ o das fusões que as mesmas unidades comprariam | `npm run ablation` (traits + fusão) | ⚠ ✓4 mediano +9,6 pp vs ~+23 pp necessários |
+| 4 | Breakpoints numa faixa de ativação em que perseguí-los custa algo | `npm run balance` (coluna ativação) | ⚠ 7 de 16 em <1% |
 
-O teste 3 é o que hoje bloqueia a fase, e não se resolve com números: nenhuma calibração de `traits.json` ou de custos torna o ✓4 alcançável (§3.4). É decisão de formato.
+**Correção da v0.7 — o benchmark de um trait é a fusão, não os outros traits.** O critério da v0.6 ("nenhum trait com efeito causal > 2× a mediana do seu threshold") repetia, mais sutilmente, o erro que a v0.6 corrigiu: media traits contra traits, ignorando a alternativa real do jogador. Ele apontava o Dorminhoco — e mandaria nerfar o **único** trait que compete com fundir, deixando o meta ainda mais morto e o relatório verde (§3.4). Um critério que aprova o jogo ficando pior está errado, não o jogo.
+
+O teste 2 é o que de fato bloqueia a fase: é a forma mensurável da pergunta (b) do §9. Ele não se resolve com calibração — thresholds 2/3 foram testados e não o moveram (§3.4), e a matriz de custos endereça equidade, não relevância. É decisão de design (§8).
 
 **Fora do escopo do MVP:** habilidades ativas por unidade (v0.2), **trait econômico** estilo Goblin do Merge Tactics — ex. "Mercador: 2/4 em campo geram +1/+2 elixir por rodada" — candidato forte para a segunda leva de conteúdo (v0.2), itens/equipamentos, Modifiers por partida, Rulers, PvE/creeps, progressão entre partidas, monetização.
 
@@ -285,9 +311,14 @@ O teste 3 é o que hoje bloqueia a fase, e não se resolve com números: nenhuma
 
 ## 8. Questões em aberto
 
-**Abertas pela v0.6 (bloqueiam a Fase 3).** As decisões 1 e 2 são ambas necessárias — nenhuma substitui a outra — e a **sequência é: elenco primeiro, formato depois**.
+**Abertas (bloqueiam a Fase 3).** A v0.7 reordenou esta lista: a raiz é **a irrelevância estratégica dos traits diante da fusão** (decisão 0). As decisões 1 e 2, que a v0.6 tratava como o caminho, resolvem equidade e ativação — problemas reais, mas nenhum dos dois move o meta (§3.4, teste do ✓3). Elas continuam válidas; deixaram de ser prioritárias.
 
-1. **Equalizar a matriz de custos (primeiro).** A amplitude 5–13 (§3.4) é grande demais para ser intencional. Existe solução de custo-mínimo que a reduz a 9–10 preservando **todas as artes prontas**, mantendo Chibiu/Jerred em custo 4, sem saltos ≥3 e sem alterar a distribuição do elenco (4×c1, 4×c2, 5×c3, 3×c4 — as odds da loja seguem válidas): 8 unidades mexidas (Frajolinha 1→2, Telhudo 2→3, Zé Matin 1→3, Savannah 3→1, Pinsher 1→3, Siamês 2→1, Neko 3→2, Fantasma 3→1).
+0. **Fazer traits competirem com fundir (a raiz).** Uma fusão vale +11,7 pp com 2 unidades; um ✓4 vale +9,6 pp com 4 (§3.4). Enquanto isso valer, o eixo "traits" não existe — o bot que só funde ganha 43% e o que persegue traits, 12,6%. Caminhos, do mais barato ao mais caro:
+   - **Buffar os efeitos atuais** (`traits.json`, 5 min, reversível) — multiplicar os bônus por ~2–3× e ver se o colecionador sai do último lugar. É o **teste que discrimina** as duas hipóteses abaixo, e por isso deve vir primeiro, independentemente da opção escolhida: se buff de stat resolve, o problema era calibração; se não resolve, é estrutural e a mecânica se justifica com evidência em vez de fé;
+   - **Dar mecânica às traits** (habilidades, v0.2 de conteúdo) — a resposta que o `GDD-tema-gatos.md` já prescrevia (*"nunca apenas +stat flat"*), e o Dorminhoco é a evidência a favor (§3.4). É a mudança mais cara da mesa e **não pode ser iniciada sem atualizar este GDD antes** (regra do `CLAUDE.md`);
+   - **Nerfar a fusão** (`config.json`: `statMultPerStar`) — o parâmetro mais acoplado do jogo (afeta duração, economia, dano ao jogador) e uma decisão de fundação (§3.2). Nivela por baixo: enfraquece o que funciona para que o que não funciona pareça melhor. Vale **medir** onde a fusão encontraria os traits — a informação é barata e útil —, mas como solução é o último recurso, num jogo cuja fantasia central é fundir.
+
+1. **Equalizar a matriz de custos.** A amplitude 5–13 (§3.4) é grande demais para ser intencional. Existe solução de custo-mínimo que a reduz a 9–10 preservando **todas as artes prontas**, mantendo Chibiu/Jerred em custo 4, sem saltos ≥3 e sem alterar a distribuição do elenco (4×c1, 4×c2, 5×c3, 3×c4 — as odds da loja seguem válidas): 8 unidades mexidas (Frajolinha 1→2, Telhudo 2→3, Zé Matin 1→3, Savannah 3→1, Pinsher 1→3, Siamês 2→1, Neko 3→2, Fantasma 3→1).
 
    **Por que primeiro:** a matriz resultante é quase-latina — dá a cada trait a mesma *distribuição* {1,2,3,4}, não apenas a mesma soma. Logo os oito traits passam a ter **✓2 = 3, ✓3 = 6, ✓4 = 9–10 simultaneamente**: ela é **invariante ao threshold** que for escolhido depois, e nenhum trabalho é refeito. O ganho maior é que ela torna a decisão 2 mais simples — com custos iguais não há o que compensar, e o threshold pode ser **uniforme** para os oito. (Descartada por isso: a alternativa de *thresholds heterogêneos* — alguns traits em ✓3, outros em ✓4, com buff nos que ficassem — só existia para compensar a matriz torta. Ela também inverte a premissa: os traits que sobrariam em ✓4 seriam os mais **baratos** (Arranhador ✓4 = 5 elixir, o breakpoint mais ativado do jogo), então "recompensar a dificuldade" acabaria premiando o caminho mais fácil. Fora que breakpoint com <1% de ativação não tem amostra para ser calibrado.)
 
@@ -301,7 +332,7 @@ O teste 3 é o que hoje bloqueia a fase, e não se resolve com números: nenhuma
 
    Vale medir o ✓3 uniforme sobre a matriz **atual** antes de investir no redesign do elenco — não para reordenar as decisões, mas para confirmar que a ativação responde como a curva prevê. Se não responder, o alvo da matriz muda, e é melhor descobrir com 5 minutos de teste do que depois de reescrever oito gatos.
 
-3. **Nerf do Dorminhoco** (+20,3 pp, ~2× a mediana) — a única correção numérica que os dados sustentam. Independente de 1 e 2: a ablação já controla o custo, então o excesso é do bônus (que acumula defesa *e* ofensa). Candidatos: `wakeMult` ✓4 de 1,4, `sleepDamageTakenMult` 0,35, ou `sleepTicks` 30.
+3. ~~**Nerf do Dorminhoco**~~ — **cancelado na v0.7.** A v0.6 o apontou como "o único desbalanceado, ~2× a mediana" comparando-o com os outros traits. Contra a fusão — a alternativa real — ele é o único perto de ser uma escolha racional (+20,3 pp, quando o necessário é ~+23), e os outros seis é que estão fracos (§3.4). Nerfá-lo teria matado o único trait que competia com fundir, com o relatório aprovando. Se algo mudar aqui, é para **cima** nos outros seis — o que é a decisão 0.
 
 **Anteriores:**
 
