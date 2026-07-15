@@ -59,7 +59,7 @@ padrão (caso Bengal escuro vs Mau claro).
 
 ## Prompts aprovados
 
-### Vira-lata Caramelo (Rua/Arranhador)
+### Caramelo — raça: vira-lata caramelo (Rua/Arranhador)
 ```
 [UNIT] = scrappy caramel-colored mixed breed street cat, torn ear, confident
 smirk, small scar over eyebrow, faded red bandana around neck, claws out
@@ -100,7 +100,7 @@ jungle accents
 (camouflage look)
 ```
 
-### Mau Egípcio (Místico/Caçador) — REFERÊNCIA DE ESTILO
+### Najia — raça: Mau Egípcio (Místico/Caçador) — REFERÊNCIA DE ESTILO
 ```
 [UNIT] = elegant spotted egyptian mau cat, pale cream-gold coat, golden
 egyptian collar necklace and small ankh pendant, mystical glowing turquoise

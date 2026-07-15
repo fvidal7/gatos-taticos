@@ -114,7 +114,7 @@ Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gato
 
 Os números desta tabela são referência da calibração em curso — a fonte de verdade é `data/traits.json` (validação contínua via `npm run balance`).
 
-**Achado de balanceamento (leva 1):** os thresholds ✓4 de Bolas de Pelo (62%) e Gatos Selvagens (60%) ficam no limite do critério de winrate isolado. A investigação mostrou que o excesso é **viés composicional**, não do bônus: um controle — Gatos Burgueses ✓4, cujo efeito (elixir) é nulo em batalha isolada — pontua só 42%, enquanto Bolas de Pelo/Selvagens obrigam Maine Coon (custo 4, maior tanque) e outras unidades caras em campo. Reduzir os bônus de +35% para +28% derrubou o winrate em apenas ~2 pp, confirmando a origem estrutural; cortar mais igualaria ✓4 a ✓2 e mataria o breakpoint. Fica como está até o redesenho do elenco (o membro custo-4 compartilhado é a alavanca real).
+**Achado de balanceamento (leva 1):** os thresholds ✓4 de Bolas de Pelo (62%) e Gatos Selvagens (60%) ficam no limite do critério de winrate isolado. A investigação mostrou que o excesso é **viés composicional**, não do bônus: um controle — Gatos Burgueses ✓4, cujo efeito (elixir) é nulo em batalha isolada — pontua só 42%, enquanto Bolas de Pelo/Selvagens obrigam Chibiu (custo 4, maior tanque) e outras unidades caras em campo. Reduzir os bônus de +35% para +28% derrubou o winrate em apenas ~2 pp, confirmando a origem estrutural; cortar mais igualaria ✓4 a ✓2 e mataria o breakpoint. Fica como está até o redesenho do elenco (o membro custo-4 compartilhado é a alavanca real).
 
 Todos os efeitos são multiplicadores de atributo, eventos de início de batalha **ou efeitos de economia de partida** (v0.4: aplicados na virada de rodada aos portadores em campo — ex.: Gatos Burgueses) — nada exige lógica de habilidade em tempo real, mantendo a simulação simples.
 
@@ -122,24 +122,24 @@ Todos os efeitos são multiplicadores de atributo, eventos de início de batalha
 
 | Unidade | Custo | Origem/Classe | HP | ATK | Vel. atq (atq/s) | Alcance |
 |---|---|---|---|---|---|---|
-| Vira-lata Caramelo | 1 | Rua/Arranhador | 500 | 55 | 1,0 | 1 |
-| Frajola de Beco | 1 | Rua/Bola de Pelo | 700 | 40 | 0,7 | 1 |
-| Gato-do-Mato | 1 | Selvagem/Arranhador | 420 | 45 | 1,2 | 1 |
-| Gato de Madame | 1 | Burguês/Arranhador | 450 | 50 | 1,0 | 1 |
-| Gato de Telhado | 2 | Rua/Caçador | 500 | 60 | 0,9 | 3 |
+| Caramelo | 1 | Rua/Arranhador | 500 | 55 | 1,0 | 1 |
+| Frajolinha | 1 | Rua/Bola de Pelo | 700 | 40 | 0,7 | 1 |
+| Zé Matin | 1 | Selvagem/Arranhador | 420 | 45 | 1,2 | 1 |
+| Pinsher Felino | 1 | Burguês/Arranhador | 450 | 50 | 1,0 | 1 |
+| Telhudo | 2 | Rua/Caçador | 500 | 60 | 0,9 | 3 |
 | Bengal | 2 | Selvagem/Caçador | 550 | 70 | 0,85 | 3 |
 | Siamês | 2 | Burguês/Caçador | 550 | 65 | 0,85 | 3 |
-| Gato Sombra | 2 | Místico/Arranhador | 560 | 72 | 0,95 | 1 |
+| Sombra | 2 | Místico/Arranhador | 560 | 72 | 0,95 | 1 |
 | Persa | 3 | Burguês/Bola de Pelo | 1400 | 60 | 0,6 | 1 |
 | Savannah | 3 | Selvagem/Dorminhoco | 750 | 95 | 1,0 | 1 |
-| Maneki-Neko | 3 | Burguês/Dorminhoco | 700 | 85 | 0,9 | 3 |
-| Gato Fantasma | 3 | Místico/Bola de Pelo | 1350 | 58 | 0,6 | 1 |
+| Neko | 3 | Burguês/Dorminhoco | 700 | 85 | 0,9 | 3 |
+| Fantasma | 3 | Místico/Bola de Pelo | 1350 | 58 | 0,6 | 1 |
 | Ragdoll | 3 | Místico/Dorminhoco | 950 | 85 | 0,85 | 1 |
-| Maine Coon | 4 | Selvagem/Bola de Pelo | 1600 | 110 | 0,8 | 1 |
-| Norueguês da Floresta | 4 | Rua/Dorminhoco | 1750 | 100 | 0,8 | 1 |
-| Mau Egípcio | 4 | Místico/Caçador | 800 | 100 | 0,9 | 3 |
+| Chibiu | 4 | Selvagem/Bola de Pelo | 1600 | 110 | 0,8 | 1 |
+| Jerred | 4 | Rua/Dorminhoco | 1750 | 100 | 0,8 | 1 |
+| Najia | 4 | Místico/Caçador | 800 | 100 | 0,9 | 3 |
 
-Matriz 4×4 — cada célula Origem×Classe é um gato único, fechando 4 membros por trait sem duplicatas. Nomes de Gato Sombra/Gato Fantasma são placeholders (renomeáveis no JSON). Achado de calibração da leva 2: os traits novos ✓4 puxam winrate isolado alto (Dorminhoco ~77%) por **viés composicional** — seus membros são caros (3×c3 + 1×c4); o ✓2, caso comum, fica saudável (~57%). Mesma dinâmica documentada na leva 1.
+Matriz 4×4 — cada célula Origem×Classe é um gato único, fechando 4 membros por trait sem duplicatas. Os nomes são display-only (`data/units.json`); os `id` são a chave estável. Achado de calibração da leva 2: os traits novos ✓4 puxam winrate isolado alto (Dorminhoco ~77%) por **viés composicional** — seus membros são caros (3×c3 + 1×c4); o ✓2, caso comum, fica saudável (~57%). Mesma dinâmica documentada na leva 1.
 
 #### Roadmap de conteúdo (3.7)
 

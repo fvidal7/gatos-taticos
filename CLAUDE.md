@@ -8,7 +8,7 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
 - **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (4 perfis de bot — guloso/economista/rolador/colecionador — atribuídos por seed via `variedBot`; knobs em `config.bots`). 36 testes; partida de bots determinística no console.
 - **Fase 2b concluída**: UI React em `/src/ui` (Vite, mobile-first, PWA) — tela única com drag-and-drop por pointer events, batalha animada por playback de `BattleEvent[]`, home/pódio/replay. Dados entram no core por injeção (`initGameData`): CLIs usam `src/cli/node-data.ts`, a UI usa `src/ui/data-init.ts`. **Deployado**: https://gatos-taticos.vercel.app (publicar: `npx vercel deploy --prod --yes`).
 - **Fase 3 em andamento**: `npm run balance` (winrate por unidade/trait + colocação por perfil de bot) e `npx tsx src/cli/sweep-damage.ts` (duração). Dano ao jogador recalibrado (1/sobrevivente). Achados registrados no GDD §4: fusão domina o meta; juros fracos.
-- **Tema Gatos — levas 1 e 2 NO JOGO (GDD v0.5)**: 8 traits (Rua/Selvagem/Burguês/**Místico** × Arranhadores/Bolas de Pelo/Caçadores/**Dorminhocos**) e 16 gatos (matriz 4×4) em `/data`. Motor: economia de partida (`incomePerRound`, Burgueses) e **estado de sono** (`sleepTicks`/`wakeMult`/evento `wake`/`config.battle.sleepDamageTakenMult`, Dorminhocos). Sprites na UI (`public/sprites/`): Vira-lata, Bengal (1★/3★), Persa, **Mau Egípcio, Ragdoll**; fallback = círculo com iniciais. UI da batalha mostra sono (💤) e despertar. Resta da leva 2 original: Internet (evento seedado) + Curioso (GDD §3.7; sprite Gatinho Laranja pronto).
+- **Tema Gatos — levas 1 e 2 NO JOGO (GDD v0.5)**: 8 traits (Rua/Selvagem/Burguês/**Místico** × Arranhadores/Bolas de Pelo/Caçadores/**Dorminhocos**) e 16 gatos (matriz 4×4) em `/data`. Motor: economia de partida (`incomePerRound`, Burgueses) e **estado de sono** (`sleepTicks`/`wakeMult`/evento `wake`/`config.battle.sleepDamageTakenMult`, Dorminhocos). Sprites na UI (`public/sprites/`): Caramelo, Bengal (1★/3★), Persa, **Najia, Ragdoll**; fallback = círculo com iniciais. UI da batalha mostra sono (💤) e despertar. Resta da leva 2 original: Internet (evento seedado) + Curioso (GDD §3.7; sprite Gatinho Laranja pronto).
 
 ## Comandos
 
@@ -58,8 +58,8 @@ Regra 1 na prática: o `tsconfig.json` raiz não tem lib DOM — se alguém impo
 | Arquivo | Unidade | Origem/Classe | Status |
 |---|---|---|---|
 | persa_burgues.png | Persa | Burguês / Bola de Pelo | ✅ referência de estilo |
-| mau_egipcio.png | Mau Egípcio | Místico / Caçador | ✅ referência de estilo |
-| vira_lata_caramelo.png | Vira-lata Caramelo | Rua / Arranhador | ✅ |
+| mau_egipcio.png | Najia (raça: Mau Egípcio) | Místico / Caçador | ✅ referência de estilo |
+| vira_lata_caramelo.png | Caramelo (raça: vira-lata) | Rua / Arranhador | ✅ |
 | ragdoll_dorminhoco.png | Ragdoll | Apartamento / Dorminhoco | ✅ |
 | bengal_cacador_1star.png | Bengal 1★ | Selvagem / Caçador | ✅ |
 | bengal_cacador_3star.png | Bengal 3★ | Selvagem / Caçador | ✅ |

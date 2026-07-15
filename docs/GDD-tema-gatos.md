@@ -103,12 +103,12 @@ No início do combate, "derrubam algo da mesa": objeto cai em hexágono inimigo
 ### Com arte pronta (assets/sprites/)
 | Unidade | Custo | Origem/Classe | Nota |
 |---|---|---|---|
-| Vira-lata Caramelo | 1 | Rua/Arranhador | apelo BR imediato |
+| Caramelo (raça: vira-lata) | 1 | Rua/Arranhador | apelo BR imediato |
 | Gatinho Laranja | 1 | Internet/Curioso | bípede; derruba copo |
 | Bengal | 2 | Selvagem/Caçador | 1★/3★ prontos (progressão por folhagem) |
 | Persa | 3 | Burguês/Bola de Pelo | referência de estilo |
 | Ragdoll | 3 | Apartamento/Dorminhoco | silhueta "desligada" comunica a mecânica |
-| Mau Egípcio | 4 | Místico/Caçador | referência de estilo |
+| Najia (raça: Mau Egípcio) | 4 | Místico/Caçador | referência de estilo |
 
 ### Planejadas (sem arte)
 | Unidade | Custo | Origem/Classe | Gancho |
