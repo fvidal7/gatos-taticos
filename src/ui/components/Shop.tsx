@@ -38,9 +38,15 @@ export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sel
               <div
                 key={slot}
                 className={`shop-card${affordable ? '' : ' shop-card-poor'}`}
+                style={{ ['--cc']: `var(--cost-${def.custo})` } as React.CSSProperties}
                 onPointerDown={(e) => onDragStart(e, { kind: 'shop', slot, unitId })}
               >
-                <span className="shop-cost">{def.custo}</span>
+                <div className="shop-banner">
+                  <span className="shop-cost">
+                    {def.custo}
+                    <span className="shop-cost-elx">⚗</span>
+                  </span>
+                </div>
                 <UnitChip unitId={unitId} stars={1} sizePx={44} />
                 <span className="shop-name">{def.nome}</span>
                 <span className="shop-traits">

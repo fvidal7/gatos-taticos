@@ -231,7 +231,10 @@ button {
   touch-action: none;
 }
 
-/* ── Chip de unidade ── */
+/* ── Chip de unidade ─────────────────────────────────────────────────────── */
+/* Token unificado: TODA unidade (arte ou fallback) é uma silhueta/retrato num
+   anel na cor do custo. Antes o fallback era um disco chapado com iniciais —
+   duas linguagens visuais convivendo no mesmo tabuleiro. */
 
 .chip {
   position: relative;
@@ -239,35 +242,25 @@ button {
   display: grid;
   place-items: center;
   font-weight: 800;
-  color: #fff;
+  color: var(--text);
   text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
-  box-shadow: inset 0 -3px 6px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 40%);
 }
 
-.chip-cost-1 { background: var(--cost-1); }
-.chip-cost-2 { background: var(--cost-2); }
-.chip-cost-3 { background: var(--cost-3); }
-.chip-cost-4 { background: var(--cost-4); }
-
-/* Com sprite: o fundo colorido vira um anel de custo atrás da arte */
-.chip-sprite {
-  background: transparent;
-  box-shadow: none;
-}
-
-.chip-sprite::before {
+/* anel de custo (moldura) atrás da arte/iniciais — currentColor = cor do custo */
+.chip::before {
   content: '';
   position: absolute;
   inset: 6%;
   border-radius: 50%;
   background: var(--bg-2);
   border: 2.5px solid currentColor;
+  box-shadow: inset 0 -2px 5px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 38%);
 }
 
-.chip-sprite.chip-cost-1 { color: var(--cost-1); }
-.chip-sprite.chip-cost-2 { color: var(--cost-2); }
-.chip-sprite.chip-cost-3 { color: var(--cost-3); }
-.chip-sprite.chip-cost-4 { color: var(--cost-4); }
+.chip-cost-1 { color: var(--cost-1); }
+.chip-cost-2 { color: var(--cost-2); }
+.chip-cost-3 { color: var(--cost-3); }
+.chip-cost-4 { color: var(--cost-4); }
 
 .chip-img {
   position: relative;
@@ -276,6 +269,44 @@ button {
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
+}
+
+.chip-initials {
+  position: relative; /* acima do anel ::before */
+  color: var(--text);
+}
+
+/* Tier de estrela: 2★ engrossa o anel; 3★ ganha brilho dourado. */
+.chip-s2::before { border-width: 3px; }
+.chip-s3::before {
+  border-width: 3.5px;
+  border-color: color-mix(in srgb, var(--accent) 45%, currentColor);
+  box-shadow: inset 0 -2px 5px rgb(0 0 0 / 30%),
+    0 0 9px 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* Juice de fusão: pop + anel de energia ao subir de estrela. */
+.chip-pulse {
+  animation: chip-pop 0.5s ease-out;
+  z-index: 5;
+}
+@keyframes chip-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+.chip-burst {
+  position: absolute;
+  inset: -6%;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  pointer-events: none;
+  animation: chip-burst 0.55s ease-out forwards;
+}
+@keyframes chip-burst {
+  0% { opacity: 0.9; transform: scale(0.65); }
+  100% { opacity: 0; transform: scale(1.75); }
 }
 
 .chip-stars {
@@ -364,6 +395,7 @@ button {
   background: var(--bg-2);
   border: 1px solid var(--line);
   border-radius: 10px;
+  overflow: hidden;
   padding: 8px 4px 6px;
   display: flex;
   flex-direction: column;
@@ -371,6 +403,11 @@ button {
   gap: 4px;
   min-height: 108px;
   touch-action: none;
+}
+
+/* borda tingida pela cor do custo (--cc é setado inline por card) */
+.shop-card:not(.shop-card-empty) {
+  border-color: color-mix(in srgb, var(--cc) 50%, var(--line));
 }
 
 .shop-card-empty {
@@ -382,13 +419,27 @@ button {
   opacity: 0.55;
 }
 
+/* faixa superior na cor do custo — leitura de raridade num relance */
+.shop-banner {
+  align-self: stretch;
+  margin: -8px -4px 2px;
+  padding: 3px 8px;
+  background: var(--cc);
+  display: flex;
+  align-items: center;
+}
+
 .shop-cost {
-  position: absolute;
-  top: 4px;
-  left: 6px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  color: var(--elixir);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 45%);
+}
+
+.shop-cost-elx {
+  font-size: 10px;
+  margin-left: 1px;
+  opacity: 0.85;
 }
 
 .shop-name {
@@ -622,7 +673,9 @@ button {
   .battle-unit-attacking .chip,
   .low-hp .chip,
   .sleep-zzz,
-  .battle-unit-waking .chip {
+  .battle-unit-waking .chip,
+  .chip-pulse,
+  .chip-burst {
     animation: none;
   }
 }

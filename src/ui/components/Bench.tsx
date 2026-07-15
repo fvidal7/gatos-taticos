@@ -10,10 +10,11 @@ interface Props {
   highlight: boolean;
   mergeUid: number | null;
   draggingUid: number | null;
+  pulseUid: number | null;
 }
 
 /** Banco de reservas (slots do config). */
-export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid }: Props) {
+export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid, pulseUid }: Props) {
   const slots = loadConfig().player.benchSlots;
   return (
     <div className={`bench${highlight ? ' bench-highlight' : ''}`} data-bench>
@@ -37,7 +38,7 @@ export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid }:
                   })
                 }
               >
-                <UnitChip unitId={unit.unitId} stars={unit.stars} sizePx={52} />
+                <UnitChip unitId={unit.unitId} stars={unit.stars} sizePx={52} pulse={unit.uid === pulseUid} />
               </div>
             )}
           </div>

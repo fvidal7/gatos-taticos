@@ -33,6 +33,9 @@ export function MatchScreen({ seed, onExit }: Props) {
   const me = match.player(HUMAN);
   const [ui, setUi] = useState<UiPhase>({ kind: 'prep' });
   const [secondsLeft, setSecondsLeft] = useState(cfg.prep.seconds);
+  // uid da unidade que acabou de subir de estrela (juice de fusão), com nonce
+  // para reagendar a limpeza mesmo em fusões repetidas na mesma unidade.
+  const [pulse, setPulse] = useState<{ uid: number; nonce: number } | null>(null);
   const [detail, setDetail] = useState<
     | { kind: 'unit'; unitId: string; stars: number }
     | { kind: 'trait'; traitId: string; count: number }
@@ -44,6 +47,12 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(dismissToast, 2500);
     return () => clearTimeout(t);
   }, [toast, dismissToast]);
+
+  useEffect(() => {
+    if (!pulse) return;
+    const t = setTimeout(() => setPulse(null), 600);
+    return () => clearTimeout(t);
+  }, [pulse]);
 
   const battle = () => {
     let round: RoundResult | null = null;
@@ -85,11 +94,29 @@ export function MatchScreen({ seed, onExit }: Props) {
     }
   };
 
+  // Roda uma ação de preparação e, se alguma unidade subiu de estrela (fusão),
+  // dispara o "juice" no chip resultante. Compara as estrelas antes/depois —
+  // cobre auto-fusão na compra, cascata e fusão manual por igual.
+  const actWithMergeJuice = (fn: () => void): boolean => {
+    const before = new Map<number, number>();
+    for (const u of [...me.bench, ...me.board.map((b) => b.unit)]) before.set(u.uid, u.stars);
+    const ok = act(fn);
+    if (!ok) return false;
+    for (const u of [...me.bench, ...me.board.map((b) => b.unit)]) {
+      const prev = before.get(u.uid);
+      if (prev !== undefined && u.stars > prev) {
+        setPulse({ uid: u.uid, nonce: Date.now() });
+        break;
+      }
+    }
+    return ok;
+  };
+
   const onDrop = (p: DragPayload, t: DropTarget) => {
     if (p.kind === 'shop') {
       // buy já auto-funde (estilo TFT). Só posiciona se a unidade resultante
       // ficou no banco — se fundiu com uma unidade em campo, já está no lugar.
-      act(() => {
+      actWithMergeJuice(() => {
         const u = match.buy(HUMAN, p.slot);
         if (t.kind === 'cell' && match.player(HUMAN).bench.some((b) => b.uid === u.uid)) {
           match.place(HUMAN, u.uid, t.cell);
@@ -106,7 +133,7 @@ export function MatchScreen({ seed, onExit }: Props) {
       if (p.from === 'board') act(() => match.bench(HUMAN, p.uid));
     } else if (t.kind === 'unit') {
       // sobre outra unidade: funde se der, senão troca de lugar
-      act(() => match.mergeOrSwap(HUMAN, p.uid, t.uid));
+      actWithMergeJuice(() => match.mergeOrSwap(HUMAN, p.uid, t.uid));
     } else if (t.kind === 'sell') {
       act(() => void match.sell(HUMAN, p.uid));
     }
@@ -152,6 +179,7 @@ export function MatchScreen({ seed, onExit }: Props) {
             dropCell={dropCell}
             mergeUid={mergeUid}
             draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
+            pulseUid={pulse?.uid ?? null}
           />
         </>
       )}
@@ -161,6 +189,7 @@ export function MatchScreen({ seed, onExit }: Props) {
         highlight={drag !== null && (drag.payload.kind === 'shop' || drag.payload.from === 'board')}
         mergeUid={mergeUid}
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
+        pulseUid={pulse?.uid ?? null}
       />
       {ui.kind === 'prep' && (
         <Shop

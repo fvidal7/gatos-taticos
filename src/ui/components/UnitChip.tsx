@@ -14,19 +14,25 @@ interface Props {
   hpPct?: number;
   shieldPct?: number;
   dead?: boolean;
+  /** dispara o "juice" de fusão (pop + anel de energia) ao subir de estrela */
+  pulse?: boolean;
 }
 
 /**
- * Visual da unidade: sprite (assets do tema) quando existe; senão o
- * placeholder de círculo colorido por custo + iniciais. A partir de 3★ usa
- * a arte alternativa se houver (regra de arte nº 3 — intensidade por estrela).
+ * Visual da unidade: sprite (assets do tema) quando existe; senão a silhueta
+ * de fallback (iniciais) — em ambos os casos dentro do MESMO anel na cor do
+ * custo, para uma linguagem visual única. 2★/3★ intensificam o anel. A partir
+ * de 3★ usa a arte alternativa se houver (regra de arte nº 3).
  */
-export function UnitChip({ unitId, stars, sizePx, hpPct, shieldPct, dead }: Props) {
+export function UnitChip({ unitId, stars, sizePx, hpPct, shieldPct, dead, pulse }: Props) {
   const def = unitById(unitId);
   const spriteFile = stars >= 3 && def.spriteStars3 ? def.spriteStars3 : def.sprite;
+  const starClass = stars >= 3 ? ' chip-s3' : stars === 2 ? ' chip-s2' : '';
   return (
     <div
-      className={`chip chip-cost-${def.custo}${dead ? ' chip-dead' : ''}${spriteFile ? ' chip-sprite' : ''}`}
+      className={`chip chip-cost-${def.custo}${starClass}${dead ? ' chip-dead' : ''}${
+        spriteFile ? ' chip-sprite' : ''
+      }${pulse ? ' chip-pulse' : ''}`}
       style={{ width: sizePx, height: sizePx, fontSize: sizePx * 0.34 }}
     >
       {spriteFile ? (
@@ -37,6 +43,7 @@ export function UnitChip({ unitId, stars, sizePx, hpPct, shieldPct, dead }: Prop
       <span className="chip-stars" style={{ fontSize: sizePx * 0.22 }}>
         {'★'.repeat(stars)}
       </span>
+      {pulse && <span className="chip-burst" aria-hidden="true" />}
       {hpPct !== undefined && (
         <div className="chip-hpbar">
           <div className="chip-hpbar-fill" style={{ width: `${Math.max(0, hpPct) * 100}%` }} />

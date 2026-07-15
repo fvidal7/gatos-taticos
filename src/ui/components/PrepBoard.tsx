@@ -42,9 +42,10 @@ interface Props {
   dropCell: Cell | null;
   mergeUid: number | null;
   draggingUid: number | null;
+  pulseUid: number | null;
 }
 
-export function PrepBoard({ player, boardLimit, onDragStart, dropCell, mergeUid, draggingUid }: Props) {
+export function PrepBoard({ player, boardLimit, onDragStart, dropCell, mergeUid, draggingUid, pulseUid }: Props) {
   const cfg = loadConfig();
   const { cols, rowsPerSide } = cfg.grid;
   const [ref, width] = useElementWidth<HTMLDivElement>();
@@ -99,7 +100,7 @@ export function PrepBoard({ player, boardLimit, onDragStart, dropCell, mergeUid,
                   onDragStart(e, { kind: 'unit', uid: u.uid, unitId: u.unitId, stars: u.stars, from: 'board' })
                 }
               >
-                <UnitChip unitId={u.unitId} stars={u.stars} sizePx={size} />
+                <UnitChip unitId={u.unitId} stars={u.stars} sizePx={size} pulse={u.uid === pulseUid} />
               </div>
             );
           })}
