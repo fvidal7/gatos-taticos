@@ -1,7 +1,7 @@
 [
   {
     "id": "rua",
-    "nome": "Gatos de Rua",
+    "nome": "Gato de Rua",
     "cor": "#9aa7b0",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "lifesteal", "value": 0.15 }], "desc": "Roubo de vida 15%" },
@@ -10,7 +10,7 @@
   },
   {
     "id": "selvagem",
-    "nome": "Gatos Selvagens",
+    "nome": "Gato Selvagem",
     "cor": "#e0a458",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "attackSpeedMult", "value": 1.25 }], "desc": "+25% velocidade de ataque" },
@@ -19,7 +19,7 @@
   },
   {
     "id": "burgues",
-    "nome": "Gatos Burgueses",
+    "nome": "Gato Burguês",
     "cor": "#c39bd4",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "incomePerRound", "value": 1 }], "desc": "+1 elixir por rodada" },
@@ -28,7 +28,7 @@
   },
   {
     "id": "arranhador",
-    "nome": "Arranhadores",
+    "nome": "Arranhador",
     "cor": "#d98c9e",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "backlineSpawn" }], "desc": "Saltam para a retaguarda inimiga" },
@@ -44,7 +44,7 @@
   },
   {
     "id": "bola_de_pelo",
-    "nome": "Bolas de Pelo",
+    "nome": "Bola de Pelo",
     "cor": "#8fb0d8",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "hpMult", "value": 1.2 }], "desc": "+20% de HP máximo" },
@@ -53,7 +53,7 @@
   },
   {
     "id": "cacador",
-    "nome": "Caçadores",
+    "nome": "Caçador",
     "cor": "#93c9a0",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "damageDealtMult", "value": 1.15 }], "desc": "+15% de dano" },
@@ -62,7 +62,7 @@
   },
   {
     "id": "mistico",
-    "nome": "Gatos Místicos",
+    "nome": "Gato Místico",
     "cor": "#5bc0be",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "shieldPct", "value": 0.2 }], "desc": "Escudo inicial de 20% do HP" },
@@ -71,7 +71,7 @@
   },
   {
     "id": "dorminhoco",
-    "nome": "Dorminhocos",
+    "nome": "Dorminhoco",
     "cor": "#b0a8d9",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.25 }], "desc": "Dormem 3s protegidos e acordam com +25% de ataque e velocidade" },

@@ -97,18 +97,18 @@ Regras do pool (v0.3, conforme implementação):
 
 #### Traits (v0.5 — tema Gatos, levas 1 e 2)
 
-Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gatos.md`). Origens Rua/Selvagem/Burguês/**Místico** + classes Arranhadores/Bolas de Pelo/Caçadores/**Dorminhocos** (matriz 4×4).
+Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gatos.md`). Origens Rua/Selvagem/Burguês/**Místico** + classes Arranhador/Bola de Pelo/Caçador/**Dorminhoco** (matriz 4×4). Os nomes de exibição dos traits são no **singular** (`data/traits.json`, ex.: "Gato de Rua", "Arranhador") — a prosa deste doc usa o plural quando fala dos portadores.
 
 | Trait | 2 unidades | 4 unidades | Implementação |
 |---|---|---|---|
-| Gatos de Rua (origem) | +15% roubo de vida | +30% | cura = dano causado × X |
-| Gatos Selvagens (origem) | +25% vel. de ataque | +28% | multiplicador de attack speed |
-| Gatos Burgueses (origem) | +1 elixir/rodada | +2 elixir/rodada | efeito de economia de partida |
-| Gatos Místicos (origem) | escudo inicial 20% do HP | escudo 30% do HP | HP temporário no início (v0.5) |
-| Arranhadores (classe) | spawnam na retaguarda inimiga | idem + 25% dano | teleporte no início da batalha |
-| Bolas de Pelo (classe) | +20% HP máx | +28% HP máx | multiplicador de HP |
-| Caçadores (classe) | +15% dano | +30% dano | multiplicador de dano causado |
-| Dorminhocos (classe) | dormem 3s e acordam +25% atk/vel. | +40% | **estado de sono no motor (v0.5)** |
+| Gato de Rua (origem) | +15% roubo de vida | +30% | cura = dano causado × X |
+| Gato Selvagem (origem) | +25% vel. de ataque | +28% | multiplicador de attack speed |
+| Gato Burguês (origem) | +1 elixir/rodada | +2 elixir/rodada | efeito de economia de partida |
+| Gato Místico (origem) | escudo inicial 20% do HP | escudo 30% do HP | HP temporário no início (v0.5) |
+| Arranhador (classe) | spawnam na retaguarda inimiga | idem + 25% dano | teleporte no início da batalha |
+| Bola de Pelo (classe) | +20% HP máx | +28% HP máx | multiplicador de HP |
+| Caçador (classe) | +15% dano | +30% dano | multiplicador de dano causado |
+| Dorminhoco (classe) | dormem 3s e acordam +25% atk/vel. | +40% | **estado de sono no motor (v0.5)** |
 
 **Dorminhocos (v0.5):** os portadores começam a batalha dormindo por `battle` ticks (config, ~3s) — não atacam nem se movem e recebem só `sleepDamageTakenMult` do dano (config 0.35). Ao acordar, ATK e vel. de ataque são multiplicados por `wakeMult`. Cria decisão de posicionamento (proteger o Dorminhoco até acordar). Determinístico.
 
