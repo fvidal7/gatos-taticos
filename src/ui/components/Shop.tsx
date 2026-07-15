@@ -50,7 +50,11 @@ export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sel
                 </div>
                 <UnitChip unitId={unitId} stars={1} sizePx={44} />
                 <span className="shop-traits">
-                  {def.traits.map((t) => traitById(t).nome).join(' · ')}
+                  {def.traits.map((t) => (
+                    <span key={t} className="shop-trait">
+                      {traitById(t).nome}
+                    </span>
+                  ))}
                 </span>
               </div>
             );
