@@ -7,7 +7,7 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
 - **Fase 1 concluída**: motor de simulação headless em `/src/core` + dados em `/data`. Determinismo verificado (1000 batalhas → hash idêntico), ~0,3ms/batalha.
 - **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (4 perfis de bot — guloso/economista/rolador/colecionador — atribuídos por seed via `variedBot`; knobs em `config.bots`). 36 testes; partida de bots determinística no console.
 - **Fase 2b concluída**: UI React em `/src/ui` (Vite, mobile-first, PWA) — tela única com drag-and-drop por pointer events, batalha animada por playback de `BattleEvent[]`, home/pódio/replay. Dados entram no core por injeção (`initGameData`): CLIs usam `src/cli/node-data.ts`, a UI usa `src/ui/data-init.ts`. **Deployado**: https://gatos-taticos.vercel.app (publicar: `npx vercel deploy --prod --yes`).
-- **Fase 3 em andamento**: `npm run balance` (winrate por unidade/trait + colocação por perfil de bot) e `npx tsx src/cli/sweep-damage.ts` (duração). Dano ao jogador recalibrado (1/sobrevivente). Achados registrados no GDD §4: fusão domina o meta; juros fracos.
+- **Fase 3 em andamento (GDD v0.6 — métrica causal)**: `npm run balance` (winrate por unidade, ativação real dos breakpoints, colocação por perfil de bot) + `npm run ablation` (efeito causal por trait). **Winrate por trait do balance é OBSERVACIONAL — não conclua dali**: ele mede o custo dos membros (84% da variação do ✓4, r = 0,92), não o bônus; para efeito de trait use sempre a ablação. Critério da Fase 3 revisado no GDD §7: unidades ✅ (16/16 em 40–60%); traits ⚠ (só Dorminhoco desbalanceado, +20,3 pp); ativação ⚠ (7 dos 16 breakpoints ativam <1% — o ✓4 é inviável no formato atual, decisão de design em aberto no GDD §8). Achados anteriores confirmados: fusão domina o meta; juros fracos.
 - **Tema Gatos — levas 1 e 2 NO JOGO (GDD v0.5)**: 8 traits (Rua/Selvagem/Burguês/**Místico** × Arranhador/Bola de Pelo/Caçador/**Dorminhoco**) e 16 gatos (matriz 4×4) em `/data`; nomes de exibição dos traits no singular. Motor: economia de partida (`incomePerRound`, Burgueses) e **estado de sono** (`sleepTicks`/`wakeMult`/evento `wake`/`config.battle.sleepDamageTakenMult`, Dorminhocos). Sprites na UI (`public/sprites/`): Caramelo, Bengal (1★/3★), Persa, **Najia, Ragdoll**; fallback = círculo com iniciais. UI da batalha mostra sono (💤) e despertar. Resta da leva 2 original: Internet (evento seedado) + Curioso (GDD §3.7; sprite Gatinho Laranja pronto).
 
 ## Comandos
@@ -19,6 +19,7 @@ npm run typecheck     # tsc -p . (core+cli, sem DOM) && tsc -p tsconfig.ui.json 
 npm run battle        # batalha de demonstração no console
 npm run match         # partida completa de 4 bots no console (npm run match -- <seed>)
 npm run balance       # relatório de balanceamento (npm run balance -- <batalhas> <partidas> <seed>)
+npm run ablation      # efeito CAUSAL de cada trait: mesmo tabuleiro com e sem o bônus
 npm test              # suíte de testes do core (deve SEMPRE passar antes de commit)
 npm run determinism   # verificação de determinismo (rodar após mexer em battle.ts/grid.ts)
 ```

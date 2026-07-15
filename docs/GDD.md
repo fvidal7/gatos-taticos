@@ -1,6 +1,8 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.5 · **Data:** 14/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema Gatos Táticos leva 2 aplicada (8 traits, 16 gatos)
+**Versão:** 0.6 · **Data:** 15/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 com métrica causal
+
+**Mudanças da v0.6:** correção de **metodologia de balanceamento** — nenhuma regra de jogo mudou, mudou o instrumento que decide se ela está certa. O critério "winrate isolado 40–60%" media, para traits, o **custo dos membros** e não o bônus: 84% da variação do winrate ✓4 é explicada só pela soma de custo dos membros do trait (r = 0,92, n = 8). Novo instrumento: `npm run ablation` mede o efeito **causal** de cada trait (mesmo tabuleiro, mesmo oponente, com e sem o bônus), validado por controle negativo. Consequências registradas: critério da Fase 3 reescrito (§7); 3 dos 4 alarmes anteriores eram falsos e o Dorminhoco é o único trait desbalanceado (§3.4); 7 dos 16 breakpoints são **conteúdo morto** e o ✓4 é matematicamente inviável no formato atual (§3.4); a matriz de custos por trait tem amplitude 5–13 (§3.4). As decisões de redesign que esses achados exigem estão em aberto (§8).
 
 **Mudanças da v0.5:** leva 2 de conteúdo — origem **Gatos Místicos** (escudo inicial) e classe **Dorminhocos** (mecânica de sono no motor: dormem protegidos e acordam amplificados). Roster expandido para a **matriz 4×4 (16 gatos)**; 8 traits, mantendo thresholds 2/4. Motor ganhou o estado de sono (`sleepTicks`/`wakeMult`/evento `wake`, primeira alteração de `battle.ts` desde a Fase 1). Sprites do Mau Egípcio e Ragdoll na UI.
 
@@ -114,7 +116,28 @@ Estrutura do tema: cada unidade tem **1 Origem + 1 Classe** (`docs/GDD-tema-gato
 
 Os números desta tabela são referência da calibração em curso — a fonte de verdade é `data/traits.json` (validação contínua via `npm run balance`).
 
-**Achado de balanceamento (leva 1):** os thresholds ✓4 de Bolas de Pelo (62%) e Gatos Selvagens (60%) ficam no limite do critério de winrate isolado. A investigação mostrou que o excesso é **viés composicional**, não do bônus: um controle — Gatos Burgueses ✓4, cujo efeito (elixir) é nulo em batalha isolada — pontua só 42%, enquanto Bolas de Pelo/Selvagens obrigam Chibiu (custo 4, maior tanque) e outras unidades caras em campo. Reduzir os bônus de +35% para +28% derrubou o winrate em apenas ~2 pp, confirmando a origem estrutural; cortar mais igualaria ✓4 a ✓2 e mataria o breakpoint. Fica como está até o redesenho do elenco (o membro custo-4 compartilhado é a alavanca real).
+**Balanceamento dos traits (v0.6 — medição causal).** As v0.4/v0.5 registravam que os desvios de winrate por trait eram "viés composicional" e os deixavam como estavam. A v0.6 confirma o diagnóstico e o **quantifica**: `npm run ablation` simula o mesmo tabuleiro contra o mesmo oponente com e sem o bônus do trait, então custo, estrelas, posições e demais traits são idênticos nos dois braços e o delta é o efeito causal do bônus. O método se auto-valida por **controle negativo**: Gatos Burgueses, cujo único efeito (`incomePerRound`) a batalha ignora por construção, mede exatamente 0,0 pp — o script detecta esse caso a partir do `traits.json` e o rotula sozinho.
+
+Efeito causal do bônus, em pontos percentuais de winrate (2000 pares por linha, IC95 ≈ ±1,5):
+
+| Trait | ✓2 | ✓4 | Winrate ✓4 observado (viesado) |
+|---|---|---|---|
+| Dorminhoco | +6,3 | **+20,3** | 76,8% |
+| Caçador | +3,5 | +11,5 | 56,2% |
+| Gato Místico | +3,2 | +10,3 | 66,0% |
+| Gato Selvagem | +4,7 | +9,6 | 52,9% |
+| Bola de Pelo | +4,3 | +9,4 | 52,5% |
+| Arranhador | +1,9 | +6,9 | 26,3% |
+| Gato de Rua | +1,8 | +6,8 | 52,5% |
+| Gato Burguês | 0,0 | 0,0 | 39,5% (controle) |
+
+**Três dos quatro alarmes do critério antigo eram falsos.** Gato Místico ✓4 (66%) foi acusado por carregar membros caros — seu bônus (+10,3) é *menor* que o do Caçador (+11,5), que nunca foi flagado por ter membros mais baratos. Gato Burguês ✓4 (39,5% "fraca") tem efeito de economia que a batalha não mede. Arranhador ✓4 (26,3%, aparentemente o pior trait do jogo) tem bônus saudável: o que o afunda é o elenco, não o efeito. **Só o Dorminhoco é desbalanceado de verdade** — quase o dobro do segundo colocado, e o único nerf que os dados sustentam. Os outros seis ✓4 ficam agrupados entre +6,8 e +11,5.
+
+**Conteúdo morto (v0.6).** Em ~4000 tabuleiros de partida real, **7 dos 16 breakpoints ativam em menos de 1%** — todos os ✓4 exceto Arranhador (Dorminhoco ✓4 saiu 1 vez em 4000). Estão escritos aqui e no `traits.json`, mas não existem no jogo; calibrar o efeito deles não muda nada enquanto a ativação não subir. `npm run balance` agora reporta a ativação como coluna e marca esses casos com ☠.
+
+**Matriz de custos por trait (v0.6).** Como cada gato tem 1 origem + 1 classe, o elenco forma uma matriz 4×4 em que **cada custo pertence a dois traits ao mesmo tempo** — mexer no custo de uma unidade move duas somas, e nenhum trait pode ser ajustado isoladamente. A soma dos custos dos 4 membros varia de **5 (Arranhador: 1+1+1+2) a 13 (Dorminhoco: 3+3+3+4)** — 2,6×. Isso não afeta o poder do bônus (a ablação o controla), mas **é a causa direta do conteúdo morto**: medido sobre 1000 partidas, cada +1 de custo no trait corta a ativação do ✓4 em ~45% (ativação ≈ 89% × e^(−0,60 × custo)). Daí o Arranhador (custo 5) ser o único ✓4 vivo, com 5,6%.
+
+**O ✓4 é inviável no formato atual — e equalizar custos, sozinho, não resolve.** A soma dos custos de todos os traits é fixa em 2 × 39 = 78, logo a média por trait é **9,75** por construção do elenco. Na curva acima, custo ~10 prevê **~0,2% de ativação**: uma matriz perfeitamente equalizada mataria *todos* os ✓4, inclusive o único vivo hoje. Para o ✓4 respirar (~2,4%) cada trait precisaria custar ~6, o que exigiria um elenco somando 24 (média 1,5/gato) e destruiria a curva de custo do jogo. Ou seja: **equidade entre traits e viabilidade do ✓4 são dois problemas distintos** — o primeiro se resolve na matriz de custos, o segundo só no formato (threshold, limite de campo, ou o poder da fusão). São as decisões §8.1 e §8.2, nessa ordem.
 
 Todos os efeitos são multiplicadores de atributo, eventos de início de batalha **ou efeitos de economia de partida** (v0.4: aplicados na virada de rodada aos portadores em campo — ex.: Gatos Burgueses) — nada exige lógica de habilidade em tempo real, mantendo a simulação simples.
 
@@ -139,7 +162,19 @@ Todos os efeitos são multiplicadores de atributo, eventos de início de batalha
 | Jerred | 4 | Rua/Dorminhoco | 1750 | 100 | 0,8 | 1 |
 | Najia | 4 | Místico/Caçador | 800 | 100 | 0,9 | 3 |
 
-Matriz 4×4 — cada célula Origem×Classe é um gato único, fechando 4 membros por trait sem duplicatas. Os nomes são display-only (`data/units.json`); os `id` são a chave estável. Achado de calibração da leva 2: os traits novos ✓4 puxam winrate isolado alto (Dorminhoco ~77%) por **viés composicional** — seus membros são caros (3×c3 + 1×c4); o ✓2, caso comum, fica saudável (~57%). Mesma dinâmica documentada na leva 1.
+Matriz 4×4 — cada célula Origem×Classe é um gato único, fechando 4 membros por trait sem duplicatas. Os nomes são display-only (`data/units.json`); os `id` são a chave estável.
+
+A distribuição de custos do elenco é **4×c1, 4×c2, 5×c3, 3×c4** (soma 39), e ela cai de forma desigual sobre os traits — o Arranhador herdou três custo-1 e o Dorminhoco, três custo-3 e um custo-4:
+
+| | Arranhador | Bola de Pelo | Caçador | Dorminhoco | **soma** |
+|---|---|---|---|---|---|
+| **Rua** | Caramelo 1 | Frajolinha 1 | Telhudo 2 | Jerred 4 | **8** |
+| **Selvagem** | Zé Matin 1 | Chibiu 4 | Bengal 2 | Savannah 3 | **10** |
+| **Burguês** | Pinsher 1 | Persa 3 | Siamês 2 | Neko 3 | **9** |
+| **Místico** | Sombra 2 | Fantasma 3 | Najia 4 | Ragdoll 3 | **12** |
+| **soma** | **5** | **11** | **10** | **13** | 39 |
+
+**Winrate por unidade: critério ATENDIDO ✓** — as 16 ficam dentro de 40–60% em batalha isolada (Jerred/Chibiu 57,9% no topo, Pinsher 43,0% no piso). Ao contrário do winrate por trait, essa medida não sofre o viés de custo: é a própria unidade que está sendo medida.
 
 #### Roadmap de conteúdo (3.7)
 
@@ -230,9 +265,19 @@ Decisões de UX da v0.3 (conforme implementação):
 |---|---|---|---|
 | 1. Sim headless | `/core` + `/data` rodando batalhas no Node | 1000 batalhas com mesma seed produzem resultado idêntico; testes de trait passando | ✅ concluída |
 | 2. Protótipo jogável | UI React completa, partida vs 3 bots | Partida inteira jogável no celular, início ao fim, sem crash | ✅ concluída (13/07/2026) |
-| 3. Balanceamento | script de simulação em massa | nenhuma unidade/trait com winrate isolado > 60% nos cenários de teste | próxima — `sweep-damage.ts` já é o embrião |
+| 3. Balanceamento | simulação em massa + **ablação causal** | ver critério revisado abaixo | em andamento — unidades ✅, traits ⚠ |
 | 4. Multiplayer | Colyseus, salas de 4, servidor simula | 4 clientes reais completam uma partida sincronizada | — |
 | 5. Meta | contas, progressão, "Rulers", cosméticos | fora do escopo deste documento | — |
+
+**Critério da Fase 3 (revisado na v0.6).** O critério original — "nenhuma unidade/trait com winrate isolado > 60%" — vale para **unidades**, cujo winrate isolado é medido sem viés, e nelas já está **atendido**. Para **traits**, aquela medida estima o custo dos membros e não o bônus (§3.4), então foi substituída por três testes:
+
+| # | Teste | Instrumento | Estado |
+|---|---|---|---|
+| 1 | Winrate isolado de cada unidade em 40–60% | `npm run balance` | ✅ atendido (16/16) |
+| 2 | Nenhum trait com efeito causal > 2× a mediana do seu threshold | `npm run ablation` | ⚠ Dorminhoco (+20,3 pp vs mediana +9,5) |
+| 3 | Nenhum breakpoint com ativação < 1% em partida real | `npm run balance` (coluna ativação) | ⚠ 7 de 16 — exige decisão de design (§8) |
+
+O teste 3 é o que hoje bloqueia a fase, e não se resolve com números: nenhuma calibração de `traits.json` ou de custos torna o ✓4 alcançável (§3.4). É decisão de formato.
 
 **Fora do escopo do MVP:** habilidades ativas por unidade (v0.2), **trait econômico** estilo Goblin do Merge Tactics — ex. "Mercador: 2/4 em campo geram +1/+2 elixir por rodada" — candidato forte para a segunda leva de conteúdo (v0.2), itens/equipamentos, Modifiers por partida, Rulers, PvE/creeps, progressão entre partidas, monetização.
 
@@ -240,10 +285,30 @@ Decisões de UX da v0.3 (conforme implementação):
 
 ## 8. Questões em aberto
 
-1. **Tema e direção de arte** — o MVP roda com placeholders (formas + ícones), mas o tema define nomes e identidade. Fantasia genérica, sci-fi, ou algo autoral?
-2. **Nome do jogo** — "Merge Arena" é provisório.
-3. **Tempo da fase de preparação** — 30s é o chute inicial; ajustar em playtest (Merge Tactics é mais rápido que TFT justamente aqui).
-4. **Reroll** — manter a 1 elixir ou remover para simplificar ainda mais? Decidir em playtest.
+**Abertas pela v0.6 (bloqueiam a Fase 3).** As decisões 1 e 2 são ambas necessárias — nenhuma substitui a outra — e a **sequência é: elenco primeiro, formato depois**.
+
+1. **Equalizar a matriz de custos (primeiro).** A amplitude 5–13 (§3.4) é grande demais para ser intencional. Existe solução de custo-mínimo que a reduz a 9–10 preservando **todas as artes prontas**, mantendo Chibiu/Jerred em custo 4, sem saltos ≥3 e sem alterar a distribuição do elenco (4×c1, 4×c2, 5×c3, 3×c4 — as odds da loja seguem válidas): 8 unidades mexidas (Frajolinha 1→2, Telhudo 2→3, Zé Matin 1→3, Savannah 3→1, Pinsher 1→3, Siamês 2→1, Neko 3→2, Fantasma 3→1).
+
+   **Por que primeiro:** a matriz resultante é quase-latina — dá a cada trait a mesma *distribuição* {1,2,3,4}, não apenas a mesma soma. Logo os oito traits passam a ter **✓2 = 3, ✓3 = 6, ✓4 = 9–10 simultaneamente**: ela é **invariante ao threshold** que for escolhido depois, e nenhum trabalho é refeito. O ganho maior é que ela torna a decisão 2 mais simples — com custos iguais não há o que compensar, e o threshold pode ser **uniforme** para os oito. (Descartada por isso: a alternativa de *thresholds heterogêneos* — alguns traits em ✓3, outros em ✓4, com buff nos que ficassem — só existia para compensar a matriz torta. Ela também inverte a premissa: os traits que sobrariam em ✓4 seriam os mais **baratos** (Arranhador ✓4 = 5 elixir, o breakpoint mais ativado do jogo), então "recompensar a dificuldade" acabaria premiando o caminho mais fácil. Fora que breakpoint com <1% de ativação não tem amostra para ser calibrado.)
+
+   **Custo real:** é a mudança mais cara na mesa. Custo e stats andam juntos (Fantasma a custo 1 com HP 1350 quebra a curva de poder), então os stats das 8 precisam ser reescritos junto; e há tema a fechar com `GDD-tema-gatos.md` (Savannah é raça cara indo a custo 1) e com a regra de arte 5 (complexidade visual sinaliza raridade).
+
+2. **O ✓4 continua existindo (depois).** Hoje 7 dos 8 ✓4 ativam em <1% e nenhum ajuste numérico muda isso (§3.4); equalizar a matriz sozinha também não (✓4 a custo ~10 → ~0,2%). Alavancas, da menos para a mais invasiva:
+   - **thresholds 2/3 uniformes** — sobre a matriz equalizada, ✓3 custaria 6 para todos; barato de testar (só `traits.json`) e reversível. Estimativa de ativação: 3–8%, **extrapolada** dos ✓2 reais — a curva ajustada é de ✓4 e três unidades distintas são mais fáceis que quatro por um fator não medido. Risco: ✓2 e ✓3 ficam a uma unidade de distância e o ✓2 pode degenerar em passagem;
+   - **limite de campo** acima de 6 nas rodadas finais — mexe no `config.json` e no equilíbrio da economia;
+   - **reduzir o poder da fusão** (×1,8/estrela) — ataca a raiz: o ✓4 perde para a fusão porque exige 4 unidades *distintas* enquanto a fusão quer cópias, e num campo de 6 as duas são excludentes (✓3 as tornaria compatíveis: 3 slots de trait + 3 para fundir). É a decisão mais cara e afeta o jogo inteiro;
+   - **aceitar o ✓4 como raro**, assumindo-o como conquista de fim de partida e calibrando-o como tal.
+
+   Vale medir o ✓3 uniforme sobre a matriz **atual** antes de investir no redesign do elenco — não para reordenar as decisões, mas para confirmar que a ativação responde como a curva prevê. Se não responder, o alvo da matriz muda, e é melhor descobrir com 5 minutos de teste do que depois de reescrever oito gatos.
+
+3. **Nerf do Dorminhoco** (+20,3 pp, ~2× a mediana) — a única correção numérica que os dados sustentam. Independente de 1 e 2: a ablação já controla o custo, então o excesso é do bônus (que acumula defesa *e* ofensa). Candidatos: `wakeMult` ✓4 de 1,4, `sleepDamageTakenMult` 0,35, ou `sleepTicks` 30.
+
+**Anteriores:**
+
+4. **Nome do jogo** — "Merge Arena" é provisório; "Gatos Táticos" é o codinome em uso.
+5. **Tempo da fase de preparação** — 30s é o chute inicial; ajustar em playtest (Merge Tactics é mais rápido que TFT justamente aqui).
+6. **Reroll** — manter a 1 elixir ou remover para simplificar ainda mais? Decidir em playtest.
+7. ~~**Tema e direção de arte**~~ — resolvido: tema felino autoral (`docs/GDD-tema-gatos.md`, regras de arte no `CLAUDE.md`).
 
 ---
 
@@ -251,4 +316,6 @@ Decisões de UX da v0.3 (conforme implementação):
 
 O protótipo terá sucesso se, jogando contra bots: (a) a partida terminar em menos de 10 minutos; (b) existir mais de uma composição viável para vencer; (c) reposicionar unidades entre rodadas mudar visivelmente o resultado; (d) o jogador sentir vontade de jogar "só mais uma".
 
-**Playtest inicial (13/07/2026, celular via rede local):** roda liso, sem crash — critério de aceite da Fase 2 atendido. Duração observada com o dano da v0.2 era curta (5–8 rodadas), o que motivou a recalibração da seção 3.6. Perguntas (b), (c) e (d) seguem abertas para playtests mais longos e para a Fase 3.
+**Playtest inicial (13/07/2026, celular via rede local):** roda liso, sem crash — critério de aceite da Fase 2 atendido. Duração observada com o dano da v0.2 era curta (5–8 rodadas), o que motivou a recalibração da seção 3.6.
+
+**Pergunta (b) — respondida pela simulação (v0.6), e a resposta é "não".** Em 1000 partidas, a única linha vencedora é poder bruto por elixir: Chibiu leva **59,1% das partidas em que aparece** (baseline 25%), custo 4 fica em 44–59% de 1º lugar contra 24–28% de custo 1–2, e o bot **colecionador** — o único perfil que persegue thresholds de trait — é o **pior** colocado (12,6%), enquanto o **rolador**, que ignora traits e só caça pares para fundir, é o **melhor** (43%). Perseguir traits é hoje uma estratégia punida, o que confirma e agrava o achado de §4 ("fusão domina o meta") e é coerente com o conteúdo morto de §3.4. O jogo promete três eixos (economia, traits, posicionamento) e entrega um. Resolver isso é a decisão em aberto §8.1. As perguntas (c) e (d) seguem abertas e dependem de playtest humano.
