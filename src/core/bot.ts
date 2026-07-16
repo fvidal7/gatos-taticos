@@ -318,6 +318,53 @@ function flexBot(match: Match, playerId: number): void {
 }
 
 /**
+ * Seletor paramétrico entre o flex e o colecionador: pontua cada titular por
+ * `valor + λ·ganhoDeTrait`. λ é a taxa de câmbio "quanto valor bruto topo abrir
+ * mão para avançar um breakpoint". λ→0 = teamByCost (rolador); λ pequeno (<1/6,
+ * abaixo do menor passo de valor) ≈ flex (trait só desempata); λ grande banca
+ * unidades piores por trait, rumo ao colecionador. Usado só pelo experimento de
+ * tolerância a trait (não é um perfil do roster).
+ */
+const teamByValuePlusTraits =
+  (lambda: number): TeamSelector =>
+  (units, limit) => {
+    const ths = thresholdsByTrait();
+    const chosen: UnitInstance[] = [];
+    const remaining = [...units].sort((a, b) => a.uid - b.uid); // ordem estável
+    const counts = new Map<string, Set<string>>();
+    while (chosen.length < limit && remaining.length > 0) {
+      let best: UnitInstance | null = null;
+      let bestScore = -Infinity;
+      for (const u of remaining) {
+        const score = unitValue(u) + lambda * marginalTraitGain(u, counts, ths);
+        if (score > bestScore) {
+          best = u;
+          bestScore = score;
+        }
+      }
+      if (!best) break;
+      chosen.push(best);
+      remaining.splice(remaining.indexOf(best), 1);
+      addToTraitCounts(best, counts);
+    }
+    return chosen;
+  };
+
+/**
+ * Bot de tolerância a trait: compra e funde como o rolador/flex e escala com o
+ * seletor paramétrico acima. Existe para medir se há valor de trait deixado na
+ * mesa pelo uso magro do flex (só desempate). Fora do PROFILES de propósito.
+ */
+export function traitTolerantBot(lambda: number): BotFn {
+  const selectTeam = teamByValuePlusTraits(lambda);
+  return (match, playerId) => {
+    buyPhase(match, playerId, roladorBuyPolicy(match, playerId));
+    mergeAllPairs(match, playerId);
+    positionPhase(match, playerId, selectTeam);
+  };
+}
+
+/**
  * Colecionador: maximiza traits ativos — pontua ofertas e escala o time pela
  * cobertura de unidades DISTINTAS rumo aos thresholds (lidos de traits.json).
  */

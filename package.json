@@ -15,6 +15,7 @@
     "match": "tsx src/cli/run-match.ts",
     "balance": "tsx src/cli/balance.ts",
     "ablation": "tsx src/cli/ablation.ts",
+    "trait-tolerance": "tsx src/cli/trait-tolerance.ts",
     "test": "tsx src/cli/tests.ts",
     "determinism": "tsx src/cli/determinism.ts"
   },
