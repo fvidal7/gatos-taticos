@@ -3,8 +3,11 @@
 // Todos os perfis usam exclusivamente as ações validadas do Match — o bot não
 // toca no estado diretamente, exatamente como a UI faz.
 //
-// Perfis (Frente 2): guloso (baseline), economista, rolador, colecionador —
+// Perfis: guloso (baseline), economista, rolador, colecionador, flex —
 // ver a definição de cada um em PROFILES; knobs numéricos em config.bots.
+// flex e rolador compartilham a compra e diferem só no TeamSelector, de
+// propósito: a diferença entre os dois isola o valor de usar trait como
+// desempate ao escalar (GDD §9).
 
 import { loadConfig, loadTraits, unitById } from './data.js';
 import { boardLimit, copiesInvested, type BotFn, type Match } from './match.js';
@@ -111,10 +114,74 @@ function greedyChoose(options: Offer[]): Offer | null {
 
 type TeamSelector = (units: UnitInstance[], limit: number) => UnitInstance[];
 
+/** Valor bruto de uma unidade: custo × cópias investidas (1★=1, 2★=2, 3★=4). */
+const unitValue = (u: UnitInstance): number => unitById(u.unitId).custo * copiesInvested(u.stars);
+
 /** Titulares por valor bruto: custo × cópias investidas, desempate por uid. */
 const teamByCost: TeamSelector = (units, limit) => {
-  const score = (u: UnitInstance) => unitById(u.unitId).custo * copiesInvested(u.stars);
-  return [...units].sort((a, b) => score(b) - score(a) || a.uid - b.uid).slice(0, limit);
+  return [...units].sort((a, b) => unitValue(b) - unitValue(a) || a.uid - b.uid).slice(0, limit);
+};
+
+/** Thresholds de cada trait, lidos de traits.json (data-driven). */
+const thresholdsByTrait = (): Map<string, number[]> =>
+  new Map(loadTraits().map((t) => [t.id, t.thresholds.map((th) => th.count)]));
+
+/** Ganho de trait ao somar uma unidade a um time: 3 se atinge um threshold, 1 se só aproxima. */
+function marginalTraitGain(
+  u: UnitInstance,
+  counts: Map<string, Set<string>>,
+  ths: Map<string, number[]>,
+): number {
+  let marginal = 0;
+  for (const traitId of unitById(u.unitId).traits) {
+    const set = counts.get(traitId);
+    if (!set || !set.has(u.unitId)) {
+      marginal += (ths.get(traitId) ?? []).includes((set?.size ?? 0) + 1) ? 3 : 1;
+    }
+  }
+  return marginal;
+}
+
+/** Registra as unidades DISTINTAS que o time já tem de cada trait. */
+function addToTraitCounts(u: UnitInstance, counts: Map<string, Set<string>>): void {
+  for (const traitId of unitById(u.unitId).traits) {
+    if (!counts.has(traitId)) counts.set(traitId, new Set());
+    counts.get(traitId)!.add(u.unitId);
+  }
+}
+
+/**
+ * Titulares do flex: o VALOR BRUTO manda (mesma régua do teamByCost) e o trait
+ * só DESEMPATA entre unidades de valor igual — nunca se banca uma unidade
+ * melhor para encaixar trait. É o oposto exato do colecionador, que pesa
+ * cobertura ×16 sobre valor e por isso bancaria um 3★ por um 1★.
+ */
+const teamByValueThenTraits: TeamSelector = (units, limit) => {
+  const ths = thresholdsByTrait();
+  const chosen: UnitInstance[] = [];
+  const remaining = [...units].sort((a, b) => a.uid - b.uid); // ordem estável (determinismo)
+  const counts = new Map<string, Set<string>>();
+
+  while (chosen.length < limit && remaining.length > 0) {
+    let best: UnitInstance | null = null;
+    let bestValue = -1;
+    let bestMarginal = -1;
+    for (const u of remaining) {
+      const v = unitValue(u);
+      const m = marginalTraitGain(u, counts, ths);
+      // valor domina; trait só decide quando o valor empata
+      if (v > bestValue || (v === bestValue && m > bestMarginal)) {
+        best = u;
+        bestValue = v;
+        bestMarginal = m;
+      }
+    }
+    if (!best) break;
+    chosen.push(best);
+    remaining.splice(remaining.indexOf(best), 1);
+    addToTraitCounts(best, counts);
+  }
+  return chosen;
 };
 
 /** Posiciona os titulares: melee rows 0–1, ranged rows 3–2, centro primeiro. */
@@ -170,8 +237,14 @@ export function greedyBot(match: Match, playerId: number): void {
 
 // ── Perfis da Frente 2 ───────────────────────────────────────────────────────
 
-export type BotProfile = 'guloso' | 'economista' | 'rolador' | 'colecionador';
-export const PROFILES: readonly BotProfile[] = ['guloso', 'economista', 'rolador', 'colecionador'];
+export type BotProfile = 'guloso' | 'economista' | 'rolador' | 'colecionador' | 'flex';
+export const PROFILES: readonly BotProfile[] = [
+  'guloso',
+  'economista',
+  'rolador',
+  'colecionador',
+  'flex',
+];
 
 /**
  * Economista: preserva juros — guarda múltiplos de 5 (até o teto do config) e
@@ -199,13 +272,14 @@ function economistaBot(match: Match, playerId: number): void {
 }
 
 /**
- * Rolador: caça pares para fundir cedo — compra qualquer completador de par;
- * sem completador na loja, prefere reroll enquanto tiver fôlego; esgotado o
- * fôlego, compra como o guloso para não desperdiçar o turno.
+ * Compra do rolador: caça pares para fundir cedo — compra qualquer completador
+ * de par; sem completador na loja, prefere reroll enquanto tiver fôlego;
+ * esgotado o fôlego, compra como o guloso para não desperdiçar o turno.
+ * Compartilhada com o flex: os dois só diferem em como escalam (TeamSelector).
  */
-function roladorBot(match: Match, playerId: number): void {
+function roladorBuyPolicy(match: Match, playerId: number): BuyPolicy {
   const bots = loadConfig().bots;
-  buyPhase(match, playerId, {
+  return {
     reserve: () => 0,
     maxRerolls: bots.roladorMaxRerolls,
     rerollFloor: bots.roladorReservaMin,
@@ -216,9 +290,30 @@ function roladorBot(match: Match, playerId: number): void {
       if (allUnits(match.player(playerId)).length < 3) return greedyChoose(options);
       return rerollsLeft > 0 ? null : greedyChoose(options);
     },
-  });
+  };
+}
+
+/** Rolador: compra caçando pares e escala pelas unidades de maior valor bruto. */
+function roladorBot(match: Match, playerId: number): void {
+  buyPhase(match, playerId, roladorBuyPolicy(match, playerId));
   mergeAllPairs(match, playerId);
   positionPhase(match, playerId, teamByCost);
+}
+
+/**
+ * Flex: compra e funde EXATAMENTE como o rolador (o melhor perfil do MVP) e
+ * difere dele numa única coisa — usa trait como desempate ao escalar. É o
+ * arquétipo humano que faltava no roster: guloso/economista/rolador ignoram
+ * traits e o colecionador os idolatra; ninguém joga como se joga de verdade,
+ * "as traits saem das unidades fortes que você conseguiu comprar".
+ *
+ * Como só o TeamSelector muda, a diferença flex − rolador isola o valor de
+ * usar trait como critério de desempate.
+ */
+function flexBot(match: Match, playerId: number): void {
+  buyPhase(match, playerId, roladorBuyPolicy(match, playerId));
+  mergeAllPairs(match, playerId);
+  positionPhase(match, playerId, teamByValueThenTraits);
 }
 
 /**
@@ -307,6 +402,7 @@ export const botByProfile: Record<BotProfile, BotFn> = {
   economista: economistaBot,
   rolador: roladorBot,
   colecionador: colecionadorBot,
+  flex: flexBot,
 };
 
 /** Perfil determinístico por seed+jogador (mesma seed → mesma partida). */

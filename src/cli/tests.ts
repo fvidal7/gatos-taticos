@@ -8,7 +8,7 @@ import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage } from '../core/battle.js';
 import { initGameData, loadConfig, loadUnits, resetDataCache, traitById, unitById } from '../core/data.js';
-import { createMatch, boardLimit, type Match } from '../core/match.js';
+import { createMatch, boardLimit, copiesInvested, type Match } from '../core/match.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
 import { randomBoard } from './gen.js';
@@ -707,13 +707,21 @@ test('partida completa de bots: termina, coloca 1º–4º e pool nunca negativo'
 
 // ── Perfis de bot (Frente 2) ────────────────────────────────────────────────
 
-test('perfis: atribuição por seed é determinística e cobre os 4 perfis', () => {
+test('perfis: atribuição determinística, distintos na partida, todos usados entre seeds', () => {
   for (let pid = 0; pid < 4; pid++) {
     assert.equal(profileFor(42, pid), profileFor(42, pid));
   }
+  // Numa partida os 4 jogadores sempre recebem perfis DISTINTOS (GDD §4).
+  // Com 5 perfis e 4 jogadores, um fica de fora — qual, depende da seed.
   const numa = new Set([0, 1, 2, 3].map((pid) => profileFor(42, pid)));
-  assert.equal(numa.size, 4); // seeds consecutivos por jogador → 4 perfis distintos
-  assert.deepEqual([...PROFILES].sort(), [...numa].sort());
+  assert.equal(numa.size, 4);
+  // Variando a seed, todo perfil entra em jogo — nenhum é inalcançável.
+  const entreSeeds = new Set(
+    Array.from({ length: PROFILES.length }, (_, seed) =>
+      [0, 1, 2, 3].map((pid) => profileFor(seed, pid)),
+    ).flat(),
+  );
+  assert.deepEqual([...entreSeeds].sort(), [...PROFILES].sort());
 });
 
 test('economista: preserva múltiplos de 5 cedo; gasta na rodada de gatilho', () => {
@@ -763,6 +771,47 @@ test('colecionador: prefere a oferta que ativa threshold de trait', () => {
   const owned = [...p.bench, ...p.board.map((b) => b.unit)].map((u) => u.unitId);
   assert.ok(owned.includes('telhado'), 'colecionador deveria escolher telhado (ativa Gatos de Rua ✓2)');
   assert.ok(!owned.includes('gato_do_mato'));
+});
+
+test('flex: mesmo valor total que o rolador, mas trait desempata a escalação', () => {
+  // Os dois compram igual (roladorBuyPolicy) e só diferem no TeamSelector, então
+  // este cenário isola o desempate: 4 unidades, boardLimit 3, e as duas de custo 1
+  // empatam em valor — só uma delas fecha Gatos Selvagens ✓2 com o Chibiu.
+  const build = () => {
+    const m = humanMatch();
+    const p = m.state.players[0];
+    p.elixir = 0; // sem compras nem reroll: sobra só a fase de escalação
+    giveUnit(m, p, 'maine_coon'); // c4 selvagem+bola   → valor 4
+    giveUnit(m, p, 'persa'); // c3 burgues+bola    → valor 3
+    giveUnit(m, p, 'vira_lata'); // c1 rua+arranhador  → valor 1, uid menor
+    giveUnit(m, p, 'gato_do_mato'); // c1 selvagem+arranhador → valor 1, fecha Selvagem ✓2
+    return { m, p };
+  };
+  const teamOf = (profile: 'rolador' | 'flex') => {
+    const { m, p } = build();
+    botByProfile[profile](m, 0);
+    return p.board.map((b) => b.unit);
+  };
+  const totalValue = (us: { unitId: string; stars: number }[]): number =>
+    us.reduce((s, u) => s + unitById(u.unitId).custo * copiesInvested(u.stars), 0);
+
+  const rolador = teamOf('rolador');
+  const flex = teamOf('flex');
+
+  assert.equal(flex.length, 3);
+  assert.equal(
+    totalValue(flex),
+    totalValue(rolador),
+    'flex nunca sacrifica valor bruto — trait só decide empate',
+  );
+  assert.ok(
+    flex.some((u) => u.unitId === 'gato_do_mato'),
+    'flex desempata pela unidade que fecha Selvagem ✓2',
+  );
+  assert.ok(
+    rolador.some((u) => u.unitId === 'vira_lata'),
+    'rolador desempata por uid e ignora o trait',
+  );
 });
 
 test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓4, banco não conta', () => {
