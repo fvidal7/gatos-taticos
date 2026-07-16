@@ -50,10 +50,10 @@ function traitsMixed(base: TraitDef[], keepAtFour: string[]): TraitDef[] {
   return t;
 }
 
-// Buff ×2,5 do BÔNUS (parte acima da base): mesma regra do experimento revertido
-// da v0.9. Multiplicadores escalam o excesso sobre 1; frações aditivas, o valor.
-function buffTraits(base: TraitDef[]): TraitDef[] {
-  const F = 2.5;
+// Buff do BÔNUS (parte acima da base) por fator F: mesma regra do experimento
+// revertido da v0.9. Multiplicadores escalam o excesso sobre 1; frações
+// aditivas, o valor. F=1 não muda nada.
+function buffTraits(base: TraitDef[], F = 2.5): TraitDef[] {
   const t = structuredClone(base);
   for (const tr of t) {
     for (const th of tr.thresholds) {
@@ -213,7 +213,28 @@ const SWEEP_SET: { nome: string; data: GameData }[] = [
   { nome: '✓3 + buff + matriz', data: { units: MTX, traits: buffTraits(traitsV3(BASE.traits)), config: BASE.config } },
 ];
 
-const CONDITIONS = process.argv.includes('--thresholds') ? THRESHOLD_SET : SWEEP_SET;
+// Varredura de MAGNITUDE do buff sobre ✓3 uniforme, matriz atual (--magnitude).
+// F=1 é o ✓3 puro. Acha o menor F em que comprometer passa a pagar.
+const MAGNITUDE_SET: { nome: string; data: GameData }[] = [1.0, 1.5, 2.0, 2.5].map((F) => ({
+  nome: `✓3 + buff ×${F.toFixed(1)}`,
+  data: { ...BASE, traits: buffTraits(traitsV3(BASE.traits), F) },
+}));
+
+const CONDITIONS = process.argv.includes('--thresholds')
+  ? THRESHOLD_SET
+  : process.argv.includes('--magnitude')
+    ? MAGNITUDE_SET
+    : SWEEP_SET;
+
+// Termômetro de "swingy": magnitude de dois efeitos fortes no breakpoint alto.
+function feelGauge(): string {
+  const dmg = loadTraits().find((t) => t.id === 'cacador')?.thresholds[1]?.effects
+    .find((e) => (e as { type: string }).type === 'damageDealtMult') as { value: number } | undefined;
+  const hp = loadTraits().find((t) => t.id === 'bola_de_pelo')?.thresholds[1]?.effects
+    .find((e) => (e as { type: string }).type === 'hpMult') as { value: number } | undefined;
+  const pctOf = (v?: number) => (v ? `+${Math.round((v - 1) * 100)}%` : '—');
+  return `dano ${pctOf(dmg?.value)} · HP ${pctOf(hp?.value)}`;
+}
 
 console.log(`Sonda de redesign — ${N} partidas/medida, seed base ${SEED}\n`);
 const pct = (f: number, tot: number) => ((f / tot) * 100).toFixed(1);
@@ -226,9 +247,10 @@ for (const { nome, data } of CONDITIONS) {
   const flex = `${pct(pa.first.get('flex') ?? 0, pa.n.get('flex') ?? 1)}%`;
   const rol = `${pct(pa.first.get('rolador') ?? 0, pa.n.get('rolador') ?? 1)}%`;
   const tolStr = tol.map((t) => `λ${t.lambda}:${t.botPct.toFixed(1)}%`).join(' → ');
-  console.log(`■ ${nome}`);
+  const paga = tol[tol.length - 1].botPct > tol[0].botPct ? 'PAGA' : 'não paga';
+  console.log(`■ ${nome}   [efeito no ✓ alto: ${feelGauge()}]`);
   console.log(`    colecionador ${colec}   (flex ${flex} · rolador ${rol})`);
-  console.log(`    comprometer (1º% do bot-λ; flex≈${tol[0].flexPct.toFixed(0)}%):  ${tolStr}`);
+  console.log(`    comprometer (1º% do bot-λ; flex≈${tol[0].flexPct.toFixed(0)}%):  ${tolStr}   → ${paga}`);
   console.log(`    breakpoints mortos (<1%):  ${pa.deadBreakpoints} de 16\n`);
 }
 
