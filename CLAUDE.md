@@ -5,10 +5,10 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
 ## Estado atual
 
 - **Fase 1 concluída**: motor de simulação headless em `/src/core` + dados em `/data`. Determinismo verificado (1000 batalhas → hash idêntico), ~0,3ms/batalha.
-- **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (4 perfis de bot — guloso/economista/rolador/colecionador — atribuídos por seed via `variedBot`; knobs em `config.bots`). 36 testes; partida de bots determinística no console.
+- **Fase 2a concluída**: loop de partida no `/core` — `match.ts` (rodadas, economia, ações validadas, pareamento round-robin com fantasma, eliminação), `shop.ts` (pool compartilhado + odds), `bot.ts` (5 perfis de bot — guloso/economista/rolador/colecionador/flex — atribuídos por seed via `variedBot`; knobs em `config.bots`). 36 testes; partida de bots determinística no console.
 - **Fase 2b concluída**: UI React em `/src/ui` (Vite, mobile-first, PWA) — tela única com drag-and-drop por pointer events, batalha animada por playback de `BattleEvent[]`, home/pódio/replay. Dados entram no core por injeção (`initGameData`): CLIs usam `src/cli/node-data.ts`, a UI usa `src/ui/data-init.ts`. **Deployado**: https://gatos-taticos.vercel.app (publicar: `npx vercel deploy --prod --yes`).
 - **Fase 3 — diagnóstico fechado, redesign em aberto (GDD v0.7)**: `npm run balance` (winrate por unidade, ativação dos breakpoints, colocação por perfil de bot) + `npm run ablation` (efeito causal de traits **e da fusão**, lado a lado). Duas armadilhas de método já pagas, não repita: (1) **winrate por trait do balance é OBSERVACIONAL** — mede o custo dos membros (84% da variação do ✓4, r = 0,92), não o bônus; use a ablação. (2) **O benchmark de um trait é a FUSÃO, não os outros traits** — comparar traits entre si mandou nerfar o Dorminhoco, que é justamente o único competitivo (nerf cancelado). **Achado central**: fusão 1★→2★ = +11,7 pp afetando 1 unidade; trait ✓4 mediano = +9,6 pp afetando 4 — duas unidades em fusão rendem mais que quatro num trait inteiro, então o eixo "traits" não existe hoje (bot que só funde: 43% de 1º; bot que persegue traits: 12,6%). Thresholds 2/3 foram testados: ressuscitam a ativação (7 breakpoints mortos → 1) e **não** movem o meta — ativação ≠ relevância estratégica. Decisões em aberto no GDD §8, na ordem: fazer traits competirem com fundir (raiz) → matriz de custos → formato do ✓4.
-- **Tema Gatos — levas 1 e 2 NO JOGO (GDD v0.5)**: 8 traits (Rua/Selvagem/Burguês/**Místico** × Arranhador/Bola de Pelo/Caçador/**Dorminhoco**) e 16 gatos (matriz 4×4) em `/data`; nomes de exibição dos traits no singular. Motor: economia de partida (`incomePerRound`, Burgueses) e **estado de sono** (`sleepTicks`/`wakeMult`/evento `wake`/`config.battle.sleepDamageTakenMult`, Dorminhocos). Sprites na UI (`public/sprites/`): Caramelo, Bengal (1★/3★), Persa, **Najia, Ragdoll**; fallback = círculo com iniciais. UI da batalha mostra sono (💤) e despertar. Resta da leva 2 original: Internet (evento seedado) + Curioso (GDD §3.7; sprite Gatinho Laranja pronto).
+- **Tema Gatos — levas 1 e 2 NO JOGO (GDD v0.5)**: 8 traits (Rua/Selvagem/Burguês/**Místico** × Arranhador/Bola de Pelo/Caçador/**Dorminhoco**) e 16 gatos (matriz 4×4) em `/data`; nomes de exibição dos traits no singular. Motor: economia de partida (`incomePerRound`, Burgueses) e **estado de sono** (`sleepTicks`/`wakeMult`/evento `wake`/`config.battle.sleepDamageTakenMult`, Dorminhocos). **Todas as 16 têm sprite** (`public/sprites/<id da unidade>.png`, leva pixel art) — o fallback de iniciais só aparece se um arquivo faltar. UI da batalha mostra sono (💤) e despertar. Resta da leva 2 original: Internet (evento seedado) + Curioso (GDD §3.7; sprite Gatinho Laranja pronto, estilo antigo).
 
 ## Comandos
 
@@ -49,24 +49,22 @@ Regra 1 na prática: o `tsconfig.json` raiz não tem lib DOM — se alguém impo
 
 1. **Geração:** Gemini (Imagen) com master prompt fixo — ver `docs/art-prompts.md`. Sempre em sessão limpa por unidade, com imagem de referência aprovada (Persa ou Mau) anexada: "same art style and same quadruped posture as this reference".
 2. **Trait Internet = bípedes.** Unidades da origem Internet são bípedes/antropomórficas de propósito (linguagem visual da trait). Todas as demais são quadrúpedes.
-3. **Star-up por intensidade de acessórios.** Não gerar arte nova por estrela: mesma unidade com o slot [INTENSITY] do prompt aumentando acessórios. Precedente: `bengal_cacador_1star.png` / `bengal_cacador_3star.png`.
-4. **Fundo branco sempre** na geração; recorte com `tools/cut_sprites.py` (flood-fill de componentes conectados à borda). Se brilhos brancos internos vazarem, subir WHITE_THRESHOLD de 235 → 245.
+3. **Star-up por intensidade de acessórios.** Não gerar arte nova por estrela: mesma unidade com o slot [INTENSITY] do prompt aumentando acessórios. O precedente (`bengal_cacador_1star/3star.png`, leva antiga) saiu do `units.json` na troca de leva — hoje **nenhuma unidade tem arte de star-up**; a chave `spriteStars3` volta quando a leva pixel art tiver uma.
+4. **Fundo branco sempre** na geração; recorte com `tools/cut_sprites_pixel.py` na leva pixel art (o `cut_sprites.py` antigo não remove a sombra elíptica que o gerador desenha sob as patas). Ele também redimensiona (256px) e quantiza a paleta — ver "Peso dos sprites" abaixo.
 5. **Complexidade visual sinaliza custo/raridade:** custo 1 = 1-2 acessórios; custos altos mais elaborados.
-6. Silhuetas distintas entre si em 80px (testar legibilidade em escala reduzida antes de aprovar arte nova).
+6. Silhuetas distintas entre si em escala reduzida (testar antes de aprovar arte nova). Medido na UI: o chip vai de **44px** (loja) a ~**75px** (maior hex possível, app limitado a 480px de largura) — 80px é o teto otimista, não o caso comum.
 
-## Assets prontos (assets/sprites/, PNG transparente, recortados)
+## Assets (assets/sprites/ = fonte, public/sprites/ = servido)
 
-| Arquivo | Unidade | Origem/Classe | Status |
-|---|---|---|---|
-| persa_burgues.png | Persa | Burguês / Bola de Pelo | ✅ referência de estilo |
-| mau_egipcio.png | Najia (raça: Mau Egípcio) | Místico / Caçador | ✅ referência de estilo |
-| vira_lata_caramelo.png | Caramelo (raça: vira-lata) | Rua / Arranhador | ✅ |
-| ragdoll_dorminhoco.png | Ragdoll | Apartamento / Dorminhoco | ✅ |
-| bengal_cacador_1star.png | Bengal 1★ | Selvagem / Caçador | ✅ |
-| bengal_cacador_3star.png | Bengal 3★ | Selvagem / Caçador | ✅ |
-| gatinho_laranja.png | Gatinho Laranja | Internet / Curioso | ✅ (bípede por design) |
+**Leva pixel art (atual)**: as 16 unidades, uma a uma, nomeadas pelo **id da unidade** (`persa.png`, `mau.png`, …) — regerar arte é sobrescrever o arquivo, sem tocar no `units.json`. Os originais 1024px do Gemini ficam em `assets/sprites-novos/` (fora do git).
 
-Ferramenta: `python tools/cut_sprites.py <pasta_com_pngs> -o assets/sprites` (Pillow, NumPy, SciPy).
+Pipeline: `python tools/cut_sprites_pixel.py <pasta_com_pngs> -o <saida>` (Pillow + NumPy; **não** precisa de SciPy) → recorta, remove a sombra, redimensiona e quantiza. Depois copiar para `assets/sprites/` e `public/sprites/`.
+
+**Peso dos sprites**: PNG de 256px em paleta, ~15 KB cada (242 KB as 16). O gerador entrega 1024px RGBA a ~650 KB — se alguém pular o pipeline e copiar o original, o build vai de 570 KB para ~8,7 MB e quase tudo vira arte, num PWA mobile.
+
+**Arte antiga** (estilo pré-pixel-art, ainda em `assets/sprites/`, fora do jogo): `persa_burgues`, `mau_egipcio`, `vira_lata_caramelo`, `ragdoll_dorminhoco`, `bengal_cacador_1star/3star`, `gatinho_laranja`. Só o Gatinho Laranja segue pendente de uso (Internet/Curioso) — e em estilo que não conversa mais com o resto.
+
+**Pendências da leva atual** (arte entrou assim para não travar o playtest): Savannah é close-up de cabeça e tem "Z" desenhado; Najia e Jerred vieram de JPEG (Najia sem outline e em escala menor); Ragdoll também tem "Z" desenhado — o sono já é estado do core (`sleepTicks`) e a UI já renderiza 💤, então desenhá-lo no sprite o deixa dormindo para sempre (fere a regra nº 1 do projeto). Duas decisões de design em aberto: **4 unidades são bípedes sem ser Internet** (Siamês, Telhudo, Neko, Jerred + Ragdoll) contra a regra de arte nº 2, e a **complexidade não acompanha o custo** (Siamês, custo 2, é o mais elaborado; Chibiu/Jerred/Najia, custo 4, são simples) contra a nº 5.
 
 ## Roadmap
 

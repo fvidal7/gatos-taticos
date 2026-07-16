@@ -18,6 +18,10 @@ O envelope só é aplicado se ele preservar a maior parte do que o corte de bran
 já tinha achado; senão o script cai no critério de ilha. ENVELOPE_MIN_KEEP separa
 os dois casos com folga: os contornos fechados ficam em ~90% e o Fantasma em 14%.
 
+O sprite sai redimensionado (--max-size): a UI é limitada a 480px de largura, o
+que dá um chip de no máximo ~75px, e o gerador entrega 1024px. Guardar o tamanho
+cheio significa mandar ~16x mais pixel do que a tela usa.
+
 Uso: python tools/cut_sprites_pixel.py <pasta_entrada> -o <pasta_saida>
 """
 
@@ -49,6 +53,15 @@ ISLAND_OUTLINE_FRAC = 0.02
 ISLAND_MIN_LUM = 185
 
 MARGIN = 8  # respiro em px ao redor do bbox final
+
+# Lado máximo do sprite salvo. O maior chip da UI é ~75px CSS; 256 cobre isso
+# até DPR 3 com folga.
+MAX_SIZE = 256
+
+# A arte usa poucas cores de fato — as ~15 mil que sobram vêm do anti-aliasing do
+# gerador e do resize. Reduzir a 256 corta o arquivo em ~5x com diferença média
+# de ~1,5/255, invisível no tamanho em que o sprite é exibido.
+PALETTE_COLORS = 256
 
 
 def _luminance(rgb: np.ndarray) -> np.ndarray:
@@ -137,7 +150,7 @@ def sprite_mask(rgb: np.ndarray) -> np.ndarray:
     return _drop_shadow_islands(keep, lum)
 
 
-def cut(path: str) -> Image.Image | None:
+def cut(path: str, max_size: int = MAX_SIZE, colors: int = PALETTE_COLORS) -> Image.Image | None:
     im = Image.open(path).convert("RGBA")
     rgb = np.array(im.convert("RGB"))
 
@@ -153,13 +166,22 @@ def cut(path: str) -> Image.Image | None:
     y1 = min(ys.max() + 1 + MARGIN, keep.shape[0])
     x0 = max(xs.min() - MARGIN, 0)
     x1 = min(xs.max() + 1 + MARGIN, keep.shape[1])
-    return Image.fromarray(out).crop((x0, y0, x1, y1))
+    sprite = Image.fromarray(out).crop((x0, y0, x1, y1))
+
+    if max_size:
+        sprite.thumbnail((max_size, max_size), Image.LANCZOS)
+    if colors:
+        # FASTOCTREE: único método do Pillow que quantiza RGBA preservando alpha.
+        sprite = sprite.quantize(colors=colors, method=Image.FASTOCTREE, dither=Image.NONE)
+    return sprite
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("entrada")
     ap.add_argument("-o", "--saida", required=True)
+    ap.add_argument("--max-size", type=int, default=MAX_SIZE, help="0 = não redimensionar")
+    ap.add_argument("--colors", type=int, default=PALETTE_COLORS, help="0 = manter RGBA")
     args = ap.parse_args()
 
     os.makedirs(args.saida, exist_ok=True)
@@ -173,14 +195,18 @@ def main() -> int:
 
     for name in names:
         src = os.path.join(args.entrada, name)
-        sprite = cut(src)
+        sprite = cut(src, args.max_size, args.colors)
         if sprite is None:
             print(f"  {name:24s} FALHOU (nada sobrou)")
             continue
         dst = os.path.join(args.saida, os.path.splitext(name)[0] + ".png")
-        sprite.save(dst)
+        sprite.save(dst, optimize=True)
         before = Image.open(src).size
-        print(f"  {name:24s} {before[0]}x{before[1]} -> {sprite.size[0]}x{sprite.size[1]}")
+        kb = os.path.getsize(dst) / 1024
+        print(
+            f"  {name:24s} {before[0]}x{before[1]} -> "
+            f"{sprite.size[0]}x{sprite.size[1]}  {kb:6.1f} KB"
+        )
     return 0
 
 

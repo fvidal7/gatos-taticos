@@ -1,5 +1,9 @@
 node_modules/
 dist/
 
+# originais 1024px do gerador + folhas de teste; o que entra no jogo é o
+# resultado de tools/cut_sprites_pixel.py, versionado em assets/sprites/
+assets/sprites-novos/
+
 .vercel
 .env*
