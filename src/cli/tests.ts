@@ -705,6 +705,61 @@ test('partida completa de bots: termina, coloca 1º–4º e pool nunca negativo'
   assert.ok(m.state.history.length >= 3, 'partida curta demais');
 });
 
+// ── resolveRound + beginPrep (loja comprável durante a batalha) ─────────────
+
+test('split: resolveRound + beginPrep == playRound (mesmo estado)', () => {
+  const junto = createMatch(31);
+  const separado = createMatch(31);
+  for (let i = 0; i < 4; i++) {
+    if (junto.state.phase !== 'prep') break;
+    junto.playRound(greedyBot);
+    separado.resolveRound(greedyBot);
+    if (separado.state.phase !== 'over') separado.beginPrep();
+  }
+  assert.equal(JSON.stringify(junto.state), JSON.stringify(separado.state));
+});
+
+test('resolveRound deixa em battle; a loja só troca em beginPrep', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const lojaAntes = [...p.shop];
+  m.resolveRound();
+  assert.equal(m.state.phase, 'battle');
+  assert.deepEqual(p.shop, lojaAntes, 'a loja não pode trocar antes da prep');
+  const rodadaAntes = m.state.round;
+  m.beginPrep();
+  assert.equal(m.state.phase, 'prep');
+  assert.equal(m.state.round, rodadaAntes + 1);
+});
+
+test('fase battle: comprar/vender/rerolar valem; posicionar/fundir não', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  p.elixir = 10;
+  p.shop = ['vira_lata', 'vira_lata', 'frajola'];
+  m.resolveRound();
+  assert.equal(m.state.phase, 'battle');
+
+  // comprar durante a batalha: debita e vai para o banco
+  const comprada = m.buy(0, 0);
+  assert.ok(p.bench.some((b) => b.uid === comprada.uid));
+  // vender durante a batalha: devolve elixir
+  const elixirPreVenda = p.elixir;
+  const refund = m.sell(0, comprada.uid);
+  assert.equal(p.elixir, elixirPreVenda + refund);
+  // rerolar durante a batalha: não lança
+  assert.doesNotThrow(() => m.reroll(0));
+
+  // posicionar mexe no tabuleiro em combate → recusado
+  const banco = giveUnit(m, p, 'persa', 1);
+  assert.throws(() => m.place(0, banco.uid, { col: 2, row: 0 }), /fase/i);
+});
+
+test('beginPrep fora de battle lança', () => {
+  const m = humanMatch();
+  assert.throws(() => m.beginPrep(), /battle/); // ainda em prep
+});
+
 // ── Perfis de bot (Frente 2) ────────────────────────────────────────────────
 
 test('perfis: atribuição determinística, distintos na partida, todos usados entre seeds', () => {

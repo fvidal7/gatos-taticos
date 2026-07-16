@@ -78,12 +78,13 @@ export function MatchScreen({ seed, onExit }: Props) {
     const roundBefore = match.state.round;
     let round: RoundResult | null = null;
     const ok = act(() => {
-      round = match.playRound(variedBot);
+      round = match.resolveRound(variedBot); // resolve; a loja da rodada segue comprável no playback
       // humano eliminado: resolve o resto da partida instantaneamente
       // (sem playback) para fechar o pódio dos bots
       let guard = 0;
-      while (!match.player(HUMAN).alive && match.state.phase === 'prep' && guard++ < 50) {
-        match.playRound(variedBot);
+      while (!match.player(HUMAN).alive && match.state.phase === 'battle' && guard++ < 50) {
+        match.beginPrep();
+        match.resolveRound(variedBot);
       }
     });
     if (!ok || round === null) return;
@@ -114,6 +115,7 @@ export function MatchScreen({ seed, onExit }: Props) {
     if (match.state.phase === 'over') {
       setUi({ kind: 'over' });
     } else {
+      match.beginPrep(); // battle → prep: é aqui que a renda entra e a loja troca
       setSecondsLeft(cfg.prep.seconds);
       setUi({ kind: 'prep' });
     }
@@ -150,6 +152,14 @@ export function MatchScreen({ seed, onExit }: Props) {
       return;
     }
     // unidade do banco/campo
+    if (t.kind === 'sell') {
+      act(() => void match.sell(HUMAN, p.uid)); // vender vale também durante a batalha
+      return;
+    }
+    // posicionar/fundir/rebancar mexem no tabuleiro — só na preparação, porque
+    // durante o playback ele está em combate. (O core também recusa, mas aqui
+    // evitamos o toast de erro.)
+    if (match.state.phase !== 'prep') return;
     if (t.kind === 'cell') {
       const cur = me.board.find((b) => b.unit.uid === p.uid);
       if (cur && cur.cell.col === t.cell.col && cur.cell.row === t.cell.row) return; // soltou onde já estava
@@ -159,8 +169,6 @@ export function MatchScreen({ seed, onExit }: Props) {
     } else if (t.kind === 'unit') {
       // sobre outra unidade: funde se der, senão troca de lugar
       actWithMergeJuice(() => match.mergeOrSwap(HUMAN, p.uid, t.uid));
-    } else if (t.kind === 'sell') {
-      act(() => void match.sell(HUMAN, p.uid));
     }
   };
 
@@ -221,9 +229,10 @@ export function MatchScreen({ seed, onExit }: Props) {
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
         pulseUid={pulse?.uid ?? null}
       />
-      {ui.kind === 'prep' && (
+      {(ui.kind === 'prep' || ui.kind === 'battle') && (
         <Shop
           player={me}
+          mode={ui.kind === 'prep' ? 'prep' : 'battle'}
           onReroll={() => act(() => match.reroll(HUMAN))}
           onBattle={battle}
           secondsLeft={secondsLeft}

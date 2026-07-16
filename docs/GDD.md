@@ -280,13 +280,13 @@ UnitInstance { unitId, estrelas, posicao? }
 
 ## 6. UX — tela única de partida
 
-Layout vertical (mobile-first): barra superior com HP e avatar dos 4 jogadores → tabuleiro ao centro → banco (4 slots) → loja (3 ofertas + botão de reroll + elixir atual). Gestos: arrastar da loja para o banco/campo compra; arrastar cópia sobre cópia funde; arrastar para a loja vende. Durante a batalha, loja e banco continuam acessíveis (compras vão para o banco).
+Layout vertical (mobile-first): barra superior com HP e avatar dos 4 jogadores → tabuleiro ao centro → banco (4 slots) → loja (3 ofertas + botão de reroll + elixir atual). Gestos: arrastar da loja para o banco/campo compra; arrastar cópia sobre cópia funde; arrastar para a loja vende. **Durante a batalha, a loja continua comprável** (comprar, rerolar e vender); posicionar/fundir no tabuleiro ficam só na preparação, porque o campo está em combate na tela.
 
 Decisões de UX da v0.3 (conforme implementação):
 
 - **Comprar soltando sobre uma cópia idêntica funde direto** (compra + fusão num gesto); se a fusão for inválida, a unidade fica no banco e o motivo aparece num toast.
 - **Timer de preparação** de 30s (`config.prep.seconds`) com o botão "Batalhar" pulando a espera; o timer zera a cada rodada.
-- A batalha é resolvida instantaneamente pelo motor e a UI reproduz os eventos; durante o playback, a loja exibida já é a da rodada seguinte (compras vão para o banco, como especificado).
+- A batalha é resolvida instantaneamente pelo motor e a UI reproduz os eventos. Durante o playback, a loja mostra as **ofertas da rodada que acabou de jogar** e segue comprável; as ofertas só trocam (e a renda só entra) quando a próxima preparação começa. No motor isso é `playRound` dividido em `resolveRound` (prep→battle: bots, batalha, dano) e `beginPrep` (battle→prep: renda + loja nova) — `playRound` = os dois em sequência, para CLIs e testes.
 - Erros de validação nunca são pré-checados pela UI: a ação vai ao motor e a recusa vira toast — garante que a regra mora num lugar só.
 - Jogador eliminado antes do fim: as rodadas restantes dos bots são resolvidas instantaneamente para fechar o pódio.
 

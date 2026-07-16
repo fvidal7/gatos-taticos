@@ -142,7 +142,12 @@ export interface PlacedUnit {
   cell: Cell;
 }
 
-export type MatchPhase = 'prep' | 'over';
+// 'battle' fica entre a resolução da rodada e o início da próxima prep: a
+// batalha já foi computada (HP/eliminações valem), mas a renda e a loja nova
+// ainda não entraram. É a janela em que a UI toca o playback com a loja antiga
+// ainda comprável. playRound() atravessa prep→battle→prep de uma vez, então
+// quem usa só playRound (CLIs, testes) nunca observa 'battle'.
+export type MatchPhase = 'prep' | 'battle' | 'over';
 
 export interface PlayerState {
   id: number;

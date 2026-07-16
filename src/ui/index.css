@@ -555,6 +555,17 @@ button {
   flex: 1;
 }
 
+/* ocupa o lugar do botão Batalhar durante o playback (loja comprável, mas a
+   batalha já está rolando) */
+.shop-battle-hint {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
 /* ── Drag-and-drop ── */
 
 .drag-ghost {

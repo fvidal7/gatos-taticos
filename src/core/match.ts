@@ -17,6 +17,7 @@ import { createRng, type Rng } from './rng.js';
 import { createPool, rollShop, type Pool } from './shop.js';
 import type {
   Cell,
+  MatchPhase,
   MatchState,
   Pairing,
   PairingBattle,
@@ -26,6 +27,9 @@ import type {
   UnitInstance,
   UnitPlacement,
 } from './types.js';
+
+// Fases em que a loja é comprável: prep e o playback da batalha.
+const SHOP_PHASES: readonly MatchPhase[] = ['prep', 'battle'];
 
 export type BotFn = (match: Match, playerId: number) => void;
 
@@ -108,8 +112,13 @@ export class Match {
     throw new Error(`${p.nome}: unidade uid=${uid} não encontrada`);
   }
 
-  private actingPlayer(playerId: number): PlayerState {
-    if (this.state.phase !== 'prep') throw new Error('Ações só na fase de preparação');
+  // A loja fica comprável durante o playback (fase 'battle'): comprar, vender e
+  // rerolar aceitam ['prep', 'battle']; posicionar/fundir/mover ficam só em
+  // 'prep', porque o tabuleiro está em combate na tela.
+  private actingPlayer(playerId: number, phases: readonly MatchPhase[] = ['prep']): PlayerState {
+    if (!phases.includes(this.state.phase)) {
+      throw new Error('Ação indisponível nesta fase');
+    }
     const p = this.player(playerId);
     if (!p.alive) throw new Error(`${p.nome} está eliminado`);
     return p;
@@ -125,7 +134,7 @@ export class Match {
    */
   buy(playerId: number, slotIdx: number): UnitInstance {
     const cfg = loadConfig();
-    const p = this.actingPlayer(playerId);
+    const p = this.actingPlayer(playerId, SHOP_PHASES);
     const unitId = p.shop[slotIdx];
     if (unitId === undefined) throw new Error(`Slot de loja inválido: ${slotIdx}`);
     if (unitId === null) throw new Error(`Slot ${slotIdx} está vazio`);
@@ -198,7 +207,7 @@ export class Match {
 
   /** Venda devolve o investido − 1 (GDD 3.3) e devolve as cópias ao pool. */
   sell(playerId: number, uid: number): number {
-    const p = this.actingPlayer(playerId);
+    const p = this.actingPlayer(playerId, SHOP_PHASES);
     const { unit, placed } = this.findUnit(p, uid);
     const copies = copiesInvested(unit.stars);
     const refund = sellRefund(unit.unitId, unit.stars);
@@ -211,7 +220,7 @@ export class Match {
 
   reroll(playerId: number): void {
     const cfg = loadConfig();
-    const p = this.actingPlayer(playerId);
+    const p = this.actingPlayer(playerId, SHOP_PHASES);
     if (p.elixir < cfg.economy.rerollCost) throw new Error(`${p.nome}: elixir insuficiente para reroll`);
     p.elixir -= cfg.economy.rerollCost;
     p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
@@ -418,13 +427,13 @@ export class Match {
   }
 
   /**
-   * Fecha a preparação e resolve a rodada: bots agem, o campo é completado com
-   * o banco, batalhas rodam, dano é aplicado, eliminações e colocações são
-   * processadas e — se a partida não acabou — a rodada seguinte começa (renda +
-   * juros, loja nova, limite novo).
+   * Resolve a rodada (prep → battle): bots agem, o campo é completado com o
+   * banco, batalhas rodam, dano é aplicado, eliminações e colocações são
+   * processadas. NÃO abre a próxima prep — a renda e a loja nova ficam para
+   * beginPrep(), de modo que durante o playback a loja da rodada ainda vale.
+   * Deixa a partida em 'battle' (ou 'over'); o par natural é beginPrep().
    */
-  playRound(botFn?: BotFn): RoundResult {
-    const cfg = loadConfig();
+  resolveRound(botFn?: BotFn): RoundResult {
     if (this.state.phase !== 'prep') throw new Error('A partida já terminou');
 
     if (botFn) {
@@ -491,14 +500,38 @@ export class Match {
       return roundResult;
     }
 
-    // ── Próxima rodada: renda + juros + traits de economia, loja nova, limite novo.
+    this.state.phase = 'battle';
+    return roundResult;
+  }
+
+  /**
+   * Abre a próxima preparação (battle → prep): incrementa a rodada e entrega
+   * renda + juros + traits de economia e a loja nova. É aqui que as ofertas
+   * trocam — durante 'battle' a loja da rodada anterior continua comprável.
+   */
+  beginPrep(): void {
+    if (this.state.phase !== 'battle') {
+      throw new Error('beginPrep só após resolveRound (fase battle)');
+    }
+    const cfg = loadConfig();
     this.state.round += 1;
-    for (const p of alive) {
+    for (const p of this.alivePlayers()) {
       const interest = Math.min(Math.floor(p.elixir / cfg.economy.interestPer), cfg.economy.interestCap);
       p.elixir += cfg.economy.baseIncome + interest + this.traitIncome(p);
       p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
     }
-    return roundResult;
+    this.state.phase = 'prep';
+  }
+
+  /**
+   * Resolve a rodada e já abre a próxima prep, numa chamada. É o fluxo dos CLIs
+   * e testes, que não têm playback entre as duas metades; a UI usa resolveRound
+   * e beginPrep separadamente para manter a loja comprável durante a batalha.
+   */
+  playRound(botFn?: BotFn): RoundResult {
+    const result = this.resolveRound(botFn);
+    if (this.state.phase !== 'over') this.beginPrep();
+    return result;
   }
 }
 
