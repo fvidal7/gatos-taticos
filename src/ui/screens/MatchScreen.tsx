@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { loadConfig } from '../../core/data.js';
 import { variedBot } from '../../core/bot.js';
 import { resolveTraits } from '../../core/traits.js';
-import type { PairingBattle, RoundResult, Side } from '../../core/types.js';
+import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
-import { PlayersBar } from '../components/PlayersBar.js';
+import { PlayersBar, type PlayerHud } from '../components/PlayersBar.js';
 import { TraitsPanel } from '../components/TraitsPanel.js';
 import { PrepBoard } from '../components/PrepBoard.js';
 import { Bench } from '../components/Bench.js';
@@ -18,9 +18,25 @@ import { TraitDetails } from '../components/TraitDetails.js';
 
 type UiPhase =
   | { kind: 'prep' }
-  | { kind: 'battle'; round: RoundResult; battle: PairingBattle }
+  // hud/roundBefore: a barra superior enquanto a batalha corre. playRound() já
+  // resolveu tudo antes do primeiro quadro tocar, então ler o estado mostraria
+  // o HP final desde o início e entregaria o resultado da batalha que o jogador
+  // ainda está assistindo. `ended` devolve a barra ao estado real no tick final,
+  // junto com o "Vitória/Derrota" — o dano cai com o desfecho, não no clique.
+  | {
+      kind: 'battle';
+      round: RoundResult;
+      battle: PairingBattle;
+      hud: PlayerHud[];
+      roundBefore: number;
+      ended: boolean;
+    }
   | { kind: 'summary'; round: RoundResult }
   | { kind: 'over' };
+
+/** Instantâneo da barra superior — ver UiPhase.battle. */
+const hudOf = (players: PlayerState[]): PlayerHud[] =>
+  players.map(({ id, nome, hp, alive, placement }) => ({ id, nome, hp, alive, placement }));
 
 interface Props {
   seed: number;
@@ -55,6 +71,11 @@ export function MatchScreen({ seed, onExit }: Props) {
   }, [pulse]);
 
   const battle = () => {
+    // Antes de resolver: quando o humano é eliminado, o laço abaixo joga o resto
+    // da partida de uma vez, então depois do act() nem o HP dos bots nem a
+    // rodada dizem mais respeito à batalha que vai tocar.
+    const hud = hudOf(match.state.players);
+    const roundBefore = match.state.round;
     let round: RoundResult | null = null;
     const ok = act(() => {
       round = match.playRound(variedBot);
@@ -70,7 +91,11 @@ export function MatchScreen({ seed, onExit }: Props) {
     const mine = r.battles.find(
       (b) => b.pairing.a === HUMAN || (b.pairing.b === HUMAN && !b.pairing.ghost),
     );
-    setUi(mine ? { kind: 'battle', round: r, battle: mine } : { kind: 'summary', round: r });
+    setUi(
+      mine
+        ? { kind: 'battle', round: r, battle: mine, hud, roundBefore, ended: false }
+        : { kind: 'summary', round: r },
+    );
   };
 
   // Timer da preparação (config.prep.seconds); zera → batalha automática.
@@ -159,7 +184,11 @@ export function MatchScreen({ seed, onExit }: Props) {
 
   return (
     <div className="match-screen">
-      <PlayersBar players={match.state.players} round={match.state.round} />
+      {ui.kind === 'battle' && !ui.ended ? (
+        <PlayersBar players={ui.hud} round={ui.roundBefore} />
+      ) : (
+        <PlayersBar players={match.state.players} round={match.state.round} />
+      )}
       {ui.kind === 'battle' ? (
         <BattleView
           result={ui.battle.result}
@@ -167,6 +196,7 @@ export function MatchScreen({ seed, onExit }: Props) {
           title={`Você vs ${match.player(humanSide === 'A' ? ui.battle.pairing.b : ui.battle.pairing.a).nome}${
             ui.battle.pairing.ghost ? ' 👻' : ''
           }`}
+          onEnded={() => setUi((u) => (u.kind === 'battle' ? { ...u, ended: true } : u))}
           onDone={() => setUi({ kind: 'summary', round: ui.round })}
         />
       ) : (

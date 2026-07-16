@@ -2,8 +2,15 @@ import { loadConfig } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
 import { HUMAN } from '../state/useMatch.js';
 
+/**
+ * O que a barra precisa de cada jogador. Um subconjunto, e não PlayerState
+ * inteiro, porque durante o playback a barra mostra um instantâneo de antes da
+ * rodada — copiar cinco campos é barato, copiar banco/campo/loja não seria.
+ */
+export type PlayerHud = Pick<PlayerState, 'id' | 'nome' | 'hp' | 'alive' | 'placement'>;
+
 interface Props {
-  players: PlayerState[];
+  players: PlayerHud[];
   round: number;
 }
 

@@ -127,10 +127,12 @@ interface Props {
   result: BattleResult;
   humanSide: Side;
   title: string;
+  /** Último tick tocado: o placar da rodada passa a valer aqui, junto com o resultado na tela. */
+  onEnded?(): void;
   onDone(): void;
 }
 
-export function BattleView({ result, humanSide, title, onDone }: Props) {
+export function BattleView({ result, humanSide, title, onEnded, onDone }: Props) {
   const cfg = loadConfig();
   const { cols, rows } = cfg.grid;
   const tps = cfg.battle.ticksPerSecond;
@@ -142,6 +144,13 @@ export function BattleView({ result, humanSide, title, onDone }: Props) {
   speedRef.current = speed;
 
   const ended = tick >= result.ticks;
+
+  useEffect(() => {
+    if (ended) onEnded?.();
+    // onEnded fora das deps: só interessa a virada de ended, e o callback é
+    // recriado a cada render do MatchScreen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ended]);
 
   useEffect(() => {
     let raf = 0;
