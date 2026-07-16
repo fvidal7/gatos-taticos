@@ -43,6 +43,13 @@ function traitsV3(base: TraitDef[]): TraitDef[] {
   return t;
 }
 
+// Misto: segundo threshold em 3, EXCETO os ids em keepAtFour (ficam em 4).
+function traitsMixed(base: TraitDef[], keepAtFour: string[]): TraitDef[] {
+  const t = structuredClone(base);
+  for (const tr of t) if (tr.thresholds[1]) tr.thresholds[1].count = keepAtFour.includes(tr.id) ? 4 : 3;
+  return t;
+}
+
 // Buff ×2,5 do BÔNUS (parte acima da base): mesma regra do experimento revertido
 // da v0.9. Multiplicadores escalam o excesso sobre 1; frações aditivas, o valor.
 function buffTraits(base: TraitDef[]): TraitDef[] {
@@ -178,18 +185,35 @@ function tolerancia(): { lambda: number; botPct: number; flexPct: number }[] {
   return out;
 }
 
-// ── Roda as 4 condições ──────────────────────────────────────────────────────
+// ── Condições ────────────────────────────────────────────────────────────────
 
 const MTX = matrixUnits(BASE.units);
-const CONDITIONS: { nome: string; data: GameData }[] = [
+
+// carries ofensivas ficam no ✓4 (payoff grande exige comprometer); resto no ✓3.
+const CARRIES = ['selvagem', 'cacador', 'dorminhoco'];
+// inverso (utilitárias/defensivas no ✓4), só para checar sensibilidade à escolha.
+const UTILS = ['rua', 'burgues', 'bola_de_pelo'];
+
+// Comparação de ESTRUTURA de threshold, tudo sobre matriz equalizada + buff
+// (--thresholds). O misto na matriz equalizada é escolha de design, não de custo.
+const THRESHOLD_SET: { nome: string; data: GameData }[] = [
+  { nome: '✓3 uniforme + buff + matriz', data: { units: MTX, traits: buffTraits(traitsV3(BASE.traits)), config: BASE.config } },
+  { nome: 'misto (carries no ✓4) + buff + matriz', data: { units: MTX, traits: buffTraits(traitsMixed(BASE.traits, CARRIES)), config: BASE.config } },
+  { nome: 'misto (utils no ✓4) + buff + matriz', data: { units: MTX, traits: buffTraits(traitsMixed(BASE.traits, UTILS)), config: BASE.config } },
+  { nome: '✓4 uniforme + buff + matriz', data: { units: MTX, traits: buffTraits(BASE.traits), config: BASE.config } },
+];
+
+// Sweep amplo da v0.10 (default): isola cada alavanca e a conjunção.
+const SWEEP_SET: { nome: string; data: GameData }[] = [
   { nome: 'baseline (2/4)', data: BASE },
   { nome: '✓3 (2/3)', data: { ...BASE, traits: traitsV3(BASE.traits) } },
   { nome: 'matriz eq.', data: { ...BASE, units: MTX } },
   { nome: '✓3 + matriz', data: { units: MTX, traits: traitsV3(BASE.traits), config: BASE.config } },
-  // célula decisiva do pincer: atingível (✓3) E valendo a pena (buff ×2,5)
   { nome: '✓3 + buff', data: { ...BASE, traits: buffTraits(traitsV3(BASE.traits)) } },
   { nome: '✓3 + buff + matriz', data: { units: MTX, traits: buffTraits(traitsV3(BASE.traits)), config: BASE.config } },
 ];
+
+const CONDITIONS = process.argv.includes('--thresholds') ? THRESHOLD_SET : SWEEP_SET;
 
 console.log(`Sonda de redesign — ${N} partidas/medida, seed base ${SEED}\n`);
 const pct = (f: number, tot: number) => ((f / tot) * 100).toFixed(1);
