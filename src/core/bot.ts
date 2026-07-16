@@ -11,6 +11,7 @@
 
 import { loadConfig, loadTraits, unitById } from './data.js';
 import { boardLimit, copiesInvested, type BotFn, type Match } from './match.js';
+import { createRng } from './rng.js';
 import type { PlayerState, UnitInstance } from './types.js';
 
 const COL_ORDER = [2, 1, 3, 0, 4]; // colunas centrais primeiro
@@ -405,9 +406,22 @@ export const botByProfile: Record<BotProfile, BotFn> = {
   flex: flexBot,
 };
 
-/** Perfil determinístico por seed+jogador (mesma seed → mesma partida). */
+// Isola o sorteio de perfis do RNG da loja: as duas sequências saem da mesma
+// seed do match e, sem separar, andariam juntas.
+const PROFILE_RNG_SALT = 0x50524f46; // "PROF"
+
+/**
+ * Perfil determinístico por seed+jogador (mesma seed → mesma partida).
+ *
+ * Uma permutação sorteada, e não uma janela do array: `PROFILES[(seed + id) %
+ * n]` dava sempre perfis VIZINHOS no array, então dos 10 trios de bots possíveis
+ * só 5 aconteciam (nunca guloso+rolador+flex, por exemplo) e a ordem entre eles
+ * era fixa. O balance usa o mesmo variedBot, então os confrontos que nunca
+ * saíam também nunca eram medidos.
+ */
 export function profileFor(seed: number, playerId: number): BotProfile {
-  return PROFILES[Math.abs(seed + playerId) % PROFILES.length];
+  const order = createRng(seed ^ PROFILE_RNG_SALT).shuffle(PROFILES);
+  return order[playerId % order.length];
 }
 
 /** Bot com perfil variado por partida — os 3 bots de uma partida recebem perfis distintos. */

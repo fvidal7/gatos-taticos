@@ -717,11 +717,30 @@ test('perfis: atribuição determinística, distintos na partida, todos usados e
   assert.equal(numa.size, 4);
   // Variando a seed, todo perfil entra em jogo — nenhum é inalcançável.
   const entreSeeds = new Set(
-    Array.from({ length: PROFILES.length }, (_, seed) =>
-      [0, 1, 2, 3].map((pid) => profileFor(seed, pid)),
-    ).flat(),
+    Array.from({ length: 50 }, (_, seed) => [0, 1, 2, 3].map((pid) => profileFor(seed, pid))).flat(),
   );
   assert.deepEqual([...entreSeeds].sort(), [...PROFILES].sort());
+});
+
+test('perfis: todo trio de bots é possível — sem viés de vizinhança no array', () => {
+  // Regressão: com PROFILES[(seed + id) % n] os bots saíam sempre VIZINHOS no
+  // array, então só 5 dos C(5,3)=10 trios aconteciam e o balance (mesmo
+  // variedBot) nunca media os outros.
+  const combos = new Set<string>();
+  for (let i = 0; i < PROFILES.length; i++) {
+    for (let j = i + 1; j < PROFILES.length; j++) {
+      for (let k = j + 1; k < PROFILES.length; k++) {
+        combos.add([PROFILES[i], PROFILES[j], PROFILES[k]].sort().join('+'));
+      }
+    }
+  }
+  const vistos = new Set<string>();
+  for (let seed = 0; seed < 300; seed++) {
+    const bots = [1, 2, 3].map((pid) => profileFor(seed, pid));
+    assert.equal(new Set(bots).size, 3, `perfis repetidos na seed ${seed}: ${bots.join(',')}`);
+    vistos.add([...bots].sort().join('+'));
+  }
+  assert.deepEqual([...vistos].sort(), [...combos].sort());
 });
 
 test('economista: preserva múltiplos de 5 cedo; gasta na rodada de gatilho', () => {
