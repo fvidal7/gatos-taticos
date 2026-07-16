@@ -4,9 +4,30 @@
 // erros de validação do core em toast — a UI nunca reimplementa regra.
 
 import { useCallback, useReducer, useRef, useState } from 'react';
+import { profileFor, type BotProfile } from '../../core/bot.js';
 import { createMatch, type Match } from '../../core/match.js';
 
 export const HUMAN = 0;
+
+/**
+ * Um nome por PERFIL, não por assento: o adversário na tela é a estratégia que
+ * ele joga, então dá para saber contra quem se está jogando. Como profileFor é
+ * a mesma fonte que variedBot usa para escolher o bot, nome e comportamento não
+ * têm como divergir.
+ */
+const NOME_POR_PERFIL: Record<BotProfile, string> = {
+  guloso: 'Golps',
+  economista: 'Jogador4i20',
+  rolador: 'Balonelson',
+  colecionador: 'Coito',
+  flex: 'toasted',
+};
+
+/** Os 3 bots recebem perfis distintos, então os nomes nunca colidem. */
+const nomesDaPartida = (seed: number): string[] => [
+  'Você',
+  ...[1, 2, 3].map((id) => NOME_POR_PERFIL[profileFor(seed, id)]),
+];
 
 export interface MatchController {
   match: Match;
@@ -24,7 +45,7 @@ export function useMatch(seed: number): MatchController {
     ref.current = {
       seed,
       match: createMatch(seed, {
-        nomes: ['Você', 'Bruma', 'Corvo', 'Duna'],
+        nomes: nomesDaPartida(seed),
         isBot: [false, true, true, true],
       }),
     };
