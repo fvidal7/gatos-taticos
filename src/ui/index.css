@@ -84,6 +84,7 @@ button {
 }
 
 .player-card {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -93,6 +94,57 @@ button {
   border-radius: 10px;
   padding: 4px 6px;
   min-width: 0;
+}
+
+/* "−N" de dano voando sobre o card no fim da batalha. Overflow visível pelo
+   padrão do flex item; z-index acima dos vizinhos. */
+.player-dmg {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 6;
+  transform: translateX(-50%);
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--danger);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
+  pointer-events: none;
+  animation: player-dmg-rise 1.5s ease-out forwards;
+}
+
+.player-dmg-me {
+  font-size: 20px;
+  color: #ff7a86;
+}
+
+@keyframes player-dmg-rise {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.6); }
+  22% { opacity: 1; transform: translate(-50%, -10px) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
+}
+
+/* card treme e pisca vermelho quando o jogador apanha */
+.player-hurt {
+  animation: player-shake 0.5s ease-in-out;
+}
+
+@keyframes player-shake {
+  0%, 100% { transform: translateX(0); border-color: var(--line); }
+  15% { transform: translateX(-3px); border-color: var(--danger); }
+  30% { transform: translateX(3px); }
+  45% { transform: translateX(-2px); border-color: var(--danger); }
+  60% { transform: translateX(2px); }
+  75% { transform: translateX(-1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-dmg { animation: player-dmg-fade 1.5s ease-out forwards; }
+  .player-hurt { animation: none; }
+}
+
+@keyframes player-dmg-fade {
+  0%, 70% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .player-me {

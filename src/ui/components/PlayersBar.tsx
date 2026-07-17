@@ -16,20 +16,25 @@ interface Props {
   onSelectPlayer?(id: number): void;
   muted?: boolean;
   onToggleMute?(): void;
+  /** dano sofrido por jogador nesta rodada → "−N" voando sobre o card */
+  damage?: Record<number, number> | null;
 }
 
 /** Barra superior: HP/avatar dos 4 jogadores + rodada (GDD §6). */
-export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute }: Props) {
+export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute, damage }: Props) {
   const maxHp = loadConfig().player.startingHp;
   return (
     <header className="players-bar">
-      {players.map((p) => (
+      {players.map((p) => {
+        const dmg = damage?.[p.id];
+        return (
         <button
           key={p.id}
           type="button"
-          className={`player-card${p.id === HUMAN ? ' player-me' : ''}${p.alive ? '' : ' player-dead'}`}
+          className={`player-card${p.id === HUMAN ? ' player-me' : ''}${p.alive ? '' : ' player-dead'}${dmg ? ' player-hurt' : ''}`}
           onClick={() => onSelectPlayer?.(p.id)}
         >
+          {dmg ? <span className={`player-dmg${p.id === HUMAN ? ' player-dmg-me' : ''}`}>−{dmg}</span> : null}
           <div className="player-avatar">{p.nome[0]}</div>
           <div className="player-info">
             <span className="player-name">{p.nome}</span>
@@ -43,7 +48,8 @@ export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute
             )}
           </div>
         </button>
-      ))}
+        );
+      })}
       {onToggleMute && (
         <button
           type="button"

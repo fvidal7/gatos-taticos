@@ -67,6 +67,9 @@ export function MatchScreen({ seed, onExit }: Props) {
     sfx.setMuted(m);
     setMuted(m);
   };
+  // dano sofrido por jogador na rodada, para o "−N" voar sobre o card no fim
+  // da batalha (o momento emocional que só caía na barra de HP).
+  const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -79,6 +82,26 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(() => setPulse(null), 600);
     return () => clearTimeout(t);
   }, [pulse]);
+
+  useEffect(() => {
+    if (!damageFlash) return;
+    const t = setTimeout(() => setDamageFlash(null), 1600);
+    return () => clearTimeout(t);
+  }, [damageFlash]);
+
+  // Fim do playback: o HP real volta à barra; aqui computamos o dano da rodada
+  // (por jogador) para animá-lo sobre os cards e dar o haptic de quem apanhou.
+  const onBattleEnded = () => {
+    if (ui.kind !== 'battle') return;
+    const dmg: Record<number, number> = {};
+    for (const b of ui.round.battles) {
+      if (b.damage.a > 0) dmg[b.pairing.a] = (dmg[b.pairing.a] ?? 0) + b.damage.a;
+      if (b.damage.b > 0 && !b.pairing.ghost) dmg[b.pairing.b] = (dmg[b.pairing.b] ?? 0) + b.damage.b;
+    }
+    if (Object.keys(dmg).length > 0) setDamageFlash(dmg);
+    if (dmg[HUMAN]) sfx.damage();
+    setUi({ ...ui, ended: true });
+  };
 
   // Stinger de fim de partida: fanfarra em 1º, tom de derrota caso contrário.
   useEffect(() => {
@@ -216,7 +239,14 @@ export function MatchScreen({ seed, onExit }: Props) {
       {ui.kind === 'battle' && !ui.ended ? (
         <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} />
       ) : (
-        <PlayersBar players={match.state.players} round={match.state.round} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} />
+        <PlayersBar
+          players={match.state.players}
+          round={match.state.round}
+          onSelectPlayer={scout}
+          muted={muted}
+          onToggleMute={toggleMute}
+          damage={damageFlash}
+        />
       )}
       {ui.kind === 'battle' ? (
         <BattleView
@@ -225,7 +255,7 @@ export function MatchScreen({ seed, onExit }: Props) {
           title={`Você vs ${match.player(humanSide === 'A' ? ui.battle.pairing.b : ui.battle.pairing.a).nome}${
             ui.battle.pairing.ghost ? ' 👻' : ''
           }`}
-          onEnded={() => setUi((u) => (u.kind === 'battle' ? { ...u, ended: true } : u))}
+          onEnded={onBattleEnded}
           onDone={() => setUi({ kind: 'summary', round: ui.round })}
         />
       ) : (
