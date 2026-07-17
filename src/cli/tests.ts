@@ -8,7 +8,7 @@ import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage } from '../core/battle.js';
 import { initGameData, loadConfig, loadUnits, resetDataCache, traitById, unitById } from '../core/data.js';
-import { createMatch, boardLimit, copiesInvested, type Match } from '../core/match.js';
+import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, type Match } from '../core/match.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
 import { randomBoard } from './gen.js';
@@ -351,6 +351,37 @@ test('economia: renda = base + juros (1 por 5 guardados, teto 2)', () => {
   assert.equal(p0.elixir, 4 + cfg.economy.baseIncome);
   assert.equal(p1.elixir, 12 + cfg.economy.baseIncome + 2);
   assert.equal(p2.elixir, 30 + cfg.economy.baseIncome + cfg.economy.interestCap);
+});
+
+test('streak: estende/reinicia/preserva e a renda ganha o bônus por sequência', () => {
+  const cfg = loadConfig();
+  // helpers puros
+  assert.equal(bumpStreak(0, 'win'), 1);
+  assert.equal(bumpStreak(1, 'win'), 2);
+  assert.equal(bumpStreak(3, 'loss'), -1); // troca de direção reinicia em 1
+  assert.equal(bumpStreak(-2, 'loss'), -3);
+  assert.equal(bumpStreak(-2, 'win'), 1);
+  assert.equal(bumpStreak(2, 'draw'), 2); // empate preserva
+  const first = cfg.economy.streakThresholds[0];
+  const last = cfg.economy.streakThresholds[cfg.economy.streakThresholds.length - 1];
+  assert.equal(streakBonus(first.at - 1), 0); // abaixo do 1º threshold: sem bônus
+  assert.equal(streakBonus(first.at), first.bonus);
+  assert.equal(streakBonus(last.at + 10), last.bonus); // acima do maior: usa o maior
+
+  // integração: p0 carrega e vence sempre (r1 pareia 0 vs 3, r2 pareia 0 vs 1)
+  const m = humanMatch();
+  const p0 = m.state.players[0];
+  const strong = giveUnit(m, p0, 'maine_coon', 3);
+  m.place(0, strong.uid, { col: 2, row: 0 });
+  p0.elixir = 0;
+  m.playRound(); // streak 0→1; bônus de |1| = 0
+  assert.equal(p0.streak, 1);
+  assert.equal(m.state.players[3].streak, -1); // perdeu para p0
+  assert.equal(p0.elixir, cfg.economy.baseIncome);
+  p0.elixir = 0;
+  m.playRound(); // streak 1→2; bônus entra
+  assert.equal(p0.streak, 2);
+  assert.equal(p0.elixir, cfg.economy.baseIncome + streakBonus(2));
 });
 
 test('compra: debita custo, remove do pool compartilhado e vai para o banco', () => {
@@ -771,7 +802,7 @@ test('perfis: atribuição determinística, distintos na partida, todos usados e
     assert.equal(profileFor(42, pid), profileFor(42, pid));
   }
   // Numa partida os 4 jogadores sempre recebem perfis DISTINTOS (GDD §4).
-  // Com 5 perfis e 4 jogadores, um fica de fora — qual, depende da seed.
+  // Com 6 perfis e 4 jogadores, dois ficam de fora — quais, depende da seed.
   const numa = new Set([0, 1, 2, 3].map((pid) => profileFor(42, pid)));
   assert.equal(numa.size, 4);
   // Variando a seed, todo perfil entra em jogo — nenhum é inalcançável.
@@ -904,6 +935,7 @@ test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓3, banco não 
   m.place(0, u1.uid, { col: 0, row: 0 });
   m.place(0, u2.uid, { col: 1, row: 0 });
   p.elixir = 0;
+  p.streak = 0; // isola a renda de trait do bônus de streak (GDD v0.13)
   m.playRound();
   assert.equal(p.elixir, cfg.economy.baseIncome + 1);
 
@@ -913,6 +945,7 @@ test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓3, banco não 
   m.place(0, u3.uid, { col: 2, row: 0 });
   m.place(0, u4.uid, { col: 3, row: 0 });
   p.elixir = 0;
+  p.streak = 0;
   m.playRound();
   assert.equal(p.elixir, cfg.economy.baseIncome + 2);
 
@@ -926,6 +959,7 @@ test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓3, banco não 
   giveUnit(m, q, 'madame'); // burguês fica no banco (campo cheio)
   giveUnit(m, q, 'siames');
   q.elixir = 0;
+  q.streak = 0;
   m.playRound();
   assert.equal(q.elixir, cfg.economy.baseIncome);
 });

@@ -160,6 +160,9 @@ export interface PlayerState {
   board: PlacedUnit[]; // máx. boardLimit(round)
   shop: (string | null)[]; // unitIds ofertados; null = slot já comprado / pool vazio
   placement: number | null; // 1º–4º quando definido
+  // Sequência atual de resultados (GDD v0.13): >0 vitórias seguidas, <0 derrotas
+  // seguidas, |streak| = tamanho; empate preserva. Alimenta o bônus de renda.
+  streak: number;
 }
 
 // Pareamento de uma rodada. Quando ghost=true, o jogador `a` enfrenta uma

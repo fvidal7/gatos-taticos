@@ -30,6 +30,9 @@ export interface GameConfig {
     sellMinRefund: number;
     rerollCost: number;
     shopSlots: number;
+    /** bônus de renda por sequência de vitórias/derrotas (|streak|), do menor
+     *  ao maior `at`; o maior `at` alcançado vale (GDD v0.13). */
+    streakThresholds: { at: number; bonus: number }[];
   };
   player: {
     startingHp: number;
@@ -49,6 +52,12 @@ export interface GameConfig {
     economistaTetoPoupanca: number;
     economistaRodadaGastar: number;
     economistaHpDesespero: number;
+    /** streaker (lose-streak-econ): HP em que larga a poupança e faz o spike */
+    streakerHpSpike: number;
+    /** rodada-limite para o spike, mesmo com HP alto */
+    streakerRoundSpike: number;
+    /** rerolls no turno de spike (dump agressivo, estilo rolador) */
+    streakerSpikeRerolls: number;
   };
 }
 

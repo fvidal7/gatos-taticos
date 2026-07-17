@@ -50,6 +50,30 @@ export function sellRefund(unitId: string, stars: number): number {
   return Math.max(cfg.economy.sellMinRefund, bruto);
 }
 
+/**
+ * Atualiza a sequência de resultados de um jogador (GDD v0.13). Vitória e
+ * derrota estendem a sequência na sua direção; trocar de direção reinicia em 1;
+ * empate preserva. O sinal indica a direção (+ vitórias, − derrotas).
+ */
+export function bumpStreak(current: number, outcome: 'win' | 'loss' | 'draw'): number {
+  if (outcome === 'draw') return current;
+  if (outcome === 'win') return current > 0 ? current + 1 : 1;
+  return current < 0 ? current - 1 : -1;
+}
+
+/**
+ * Bônus de renda pela magnitude da sequência (GDD v0.13): o maior `at` alcançado
+ * vale. Vitórias e derrotas pagam igual — o lado da derrota é a válvula de
+ * comeback (junta elixir para virar), não snowball.
+ */
+export function streakBonus(magnitude: number): number {
+  let bonus = 0;
+  for (const th of loadConfig().economy.streakThresholds) {
+    if (magnitude >= th.at) bonus = th.bonus;
+  }
+  return bonus;
+}
+
 /** Limite de unidades em campo na rodada (GDD 3.1): base +1 em cada rodada de upgrade. */
 export function boardLimit(round: number): number {
   const cfg = loadConfig();
@@ -83,6 +107,7 @@ export class Match {
       board: [],
       shop: rollShop(this.rng, pool, 1, cfg.economy.shopSlots),
       placement: null,
+      streak: 0,
     }));
     this.state = { seed, round: 1, phase: 'prep', players, pool, nextUid: 1, history: [] };
   }
@@ -460,6 +485,12 @@ export class Match {
       const damage = { a: dmg.A, b: pairing.ghost ? 0 : dmg.B }; // fantasma não recebe dano
       pa.hp -= damage.a;
       if (!pairing.ghost) pb.hp -= damage.b;
+      // Streak segue a mesma regra do dano: o solo conta pelo fantasma; o dono do
+      // fantasma só atualiza pela batalha real dele (por isso o `!ghost`).
+      pa.streak = bumpStreak(pa.streak, result.winner === 'A' ? 'win' : result.winner === 'draw' ? 'draw' : 'loss');
+      if (!pairing.ghost) {
+        pb.streak = bumpStreak(pb.streak, result.winner === 'B' ? 'win' : result.winner === 'draw' ? 'draw' : 'loss');
+      }
       battles.push({ pairing, result, damage });
     }
 
@@ -517,7 +548,7 @@ export class Match {
     this.state.round += 1;
     for (const p of this.alivePlayers()) {
       const interest = Math.min(Math.floor(p.elixir / cfg.economy.interestPer), cfg.economy.interestCap);
-      p.elixir += cfg.economy.baseIncome + interest + this.traitIncome(p);
+      p.elixir += cfg.economy.baseIncome + interest + this.traitIncome(p) + streakBonus(Math.abs(p.streak));
       p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
     }
     this.state.phase = 'prep';

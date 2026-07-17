@@ -122,14 +122,19 @@ Recurso único: **Elixir**.
 
 | Regra | Valor |
 |---|---|
-| Renda por rodada | 4 (fixa, sem bônus de vitória/streak) |
-| Juros leves | +1 elixir por cada 5 guardados ao fim da rodada, teto de +2 (renda máx. 6) |
+| Renda por rodada | base 4 + juros + **bônus de streak** + trait de economia |
+| Juros leves | +1 elixir por cada 5 guardados ao fim da rodada, teto de +2 (renda máx. sem streak = 6) |
+| **Bônus de streak (v0.13)** | por `\|streak\|`: 2 → +1, 3 → +2, 4+ → +3 (`config.economy.streakThresholds`) |
 | Elixir inicial (rodada 1) | 5 |
 | Venda de unidade | devolve o custo total investido − 1, com piso de 1 (`sellMinRefund`) — custo 1 · 1★ renderia 0, o piso a mantém em 1 |
 | Reroll da loja | 1 elixir |
 | Loja | 3 ofertas, atualiza automaticamente a cada rodada |
 
-Sem streaks (aceleram snowball em partidas de 10 HP). Os juros leves criam a decisão "gasto agora ou poupo?" sem a matriz econômica completa do TFT; o teto de +2 impede que poupar domine como estratégia. Se as partidas esticarem no playtest por causa da renda extra, o ajuste compensatório é no dano ao jogador (seção 3.6), não na economia.
+**Streaks (v0.13 — decisão revertida, com dado).** As versões anteriores tiravam streaks temendo *snowball* em partidas de 10 HP. A v0.13 as reintroduz porque **as duas pontas pagam igual**: `streak` é um inteiro com sinal (vitórias seguidas positivo, derrotas seguidas negativo, empate preserva) e o bônus vale sobre `|streak|`. Isso torna a ponta da **derrota** uma válvula de *comeback* (o perdedor junta elixir para virar), não só o *snowball* do vencedor. Atualização junto do dano (`resolveRound`): o solo conta pelo fantasma; o dono do fantasma só pela batalha real dele. O bônus entra na renda no `beginPrep`.
+
+Os juros leves seguem criando a decisão "gasto agora ou poupo?"; o teto de +2 impede que só poupar domine. Se as partidas esticarem no playtest por causa da renda extra, o ajuste compensatório é no dano ao jogador (seção 3.6).
+
+**O que o dado diz (medido — `npm run balance`, 3 seeds-base disjuntas × 1500 partidas).** Streak **cria um arquétipo econômico viável**, que antes não existia. O perfil de bot **`streaker`** (lose-streak-econ: perde cedo de propósito para acumular juros + bônus de derrota e dar o *spike* tardio) fica em **~24% de 1º lugar — meio do pelotão, ~a média de 25%**, empatado com o guloso e quase o **dobro** do teto econômico anterior (economista ~14%). É o **arquétipo não-fusão mais saudável do roster** (colecionador/trait ~12%). Ressalva honesta: **não é co-igual à fusão** (flex/rolador ~38%) e **não fecha o teste 2 do §8.0** — aquele critério é limitado pelo *pior* perfil (o colecionador, eixo de trait), que o streak não toca. Streak conserta o eixo *econômico*; o eixo de *trait* continua sendo o gargalo do §8.0.
 
 **Pool compartilhado:** todos os 4 jogadores compram do mesmo pool finito. Cópias no pool por unidade: custo 1 → 10, custo 2 → 8, custo 3 → 6, custo 4 → 4.
 
@@ -280,12 +285,14 @@ HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **1 por unidad
 
 - **4 jogadores por partida.** No MVP: 1 humano + 3 bots.
 - **Pareamento (v0.3, conforme implementação):** round-robin pelo **método do círculo** sobre os vivos ordenados por índice, rotacionado pelo número da rodada — com 4 vivos, ninguém repete oponente antes de enfrentar os outros dois. Com 3 vivos, quem cai no "bye" enfrenta o **fantasma** (cópia do tabuleiro) de um dos outros dois, alternado por rodada; o fantasma nunca recebe dano de jogador. Com 2 vivos, enfrentam-se sempre.
-- **Bots (v0.3 — perfis):** 4 perfis determinísticos, atribuídos por seed+jogador (os 3 bots de uma partida recebem perfis distintos); knobs em `config.bots`:
+- **Bots (v0.13 — 6 perfis):** determinísticos, atribuídos por seed+jogador (os 3 bots de uma partida recebem perfis distintos); knobs em `config.bots`:
   - **guloso** — compra a mais cara que pode, prioriza pares, melee na frente / ranged atrás (o baseline do MVP);
   - **economista** — garante corpo em campo e depois poupa múltiplos de 5 pelos juros; libera tudo na rodada 5 ou com HP ≤ 5;
   - **rolador** — caça completadores de par com reroll (1/turno, piso de 5 elixir) para fundir cedo;
-  - **colecionador** — pontua ofertas e escala o time pela cobertura de thresholds de trait.
-  - Calibração por simulação (1000 partidas): 1º lugar 41,6% / 28% / 14% / 16% — rolador é o mais forte sem dominar (teto 45%). **Achados de design**: fusão (×1,8) domina o meta e os juros são fracos demais para sustentar o arquétipo econômico — considerar no redesign de conteúdo (candidatos: buff do teto de juros ou trait econômico da v0.2 de conteúdo).
+  - **colecionador** — pontua ofertas e escala o time pela cobertura de thresholds de trait;
+  - **flex** — compra/funde como o rolador e usa trait só como desempate ao escalar ("as traits saem das unidades fortes que deu para comprar");
+  - **streaker (v0.13)** — lose-streak-econ: guarda elixir e mantém o board fraco de propósito para acumular juros + bônus de derrota, e faz o *spike* (larga tudo como o rolador) quando o HP fica arriscado (≤ 5) ou na rodada 6. É o análogo do economista para o **eixo de streak** — existe para medir o arquétipo (§8.0).
+  - **Achados de design** (fusão domina o meta; juros fracos para o arquétipo econômico) foram aprofundados na Fase 3 — ver §3.4, §8. Winrates por perfil atuais: flex/rolador ~38% · guloso/**streaker ~24%** · economista ~14% · colecionador ~12% (`npm run balance`, 3 seeds-base × 1500). O streaker validou que **streak sustenta um arquétipo econômico viável** (§3.3, §8.0).
 
 ---
 
@@ -366,6 +373,8 @@ O teste 2 é o que de fato bloqueia a fase: é a forma mensurável da pergunta (
 ## 8. Questões em aberto
 
 **Abertas (bloqueiam a Fase 3).** A v0.7 reordenou esta lista: a raiz é **a irrelevância estratégica dos traits diante da fusão** (decisão 0). As decisões 1 e 2, que a v0.6 tratava como o caminho, resolvem equidade e ativação — problemas reais, mas nenhum dos dois move o meta (§3.4, teste do ✓3). Elas continuam válidas; deixaram de ser prioritárias.
+
+**Nota lateral — streaks abriram o eixo ECONÔMICO (v0.13), não o de trait.** O bônus de renda por streak (§3.3) criou um arquétipo econômico viável: o bot `streaker` (lose-streak-econ) fica em ~24% de 1º lugar, ~a média, quase o dobro do teto econômico anterior e o **melhor arquétipo não-fusão do roster**. Mas isso é **ortogonal** à decisão 0: o teste 2 (abaixo) é limitado pelo *pior* perfil, e o pior segue sendo o **colecionador (~12%, eixo de trait)**, que o streak não toca. Ou seja, streak conserta um dos três eixos prometidos (§9b) — o econômico — e **reduz o problema a um só**: o de trait. A decisão 0 continua sendo a raiz.
 
 0. **Fazer traits competirem com fundir (a raiz).** Uma fusão vale +11,7 pp com 2 unidades; um ✓4 vale +9,6 pp com 4 (§3.4). Enquanto isso valer, trait **como meta** não existe — quem persegue thresholds (colecionador) ganha 12,3%, o pior do roster. Trait **de graça** já vale +4 pp (flex 38,3% vs rolador 34,1%, mesma compra, trait só desempatando), então o alvo não é "fazer o trait valer alguma coisa" — é **fazer valer o preço que ele cobra**.
 

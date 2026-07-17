@@ -238,13 +238,14 @@ export function greedyBot(match: Match, playerId: number): void {
 
 // ── Perfis da Frente 2 ───────────────────────────────────────────────────────
 
-export type BotProfile = 'guloso' | 'economista' | 'rolador' | 'colecionador' | 'flex';
+export type BotProfile = 'guloso' | 'economista' | 'rolador' | 'colecionador' | 'flex' | 'streaker';
 export const PROFILES: readonly BotProfile[] = [
   'guloso',
   'economista',
   'rolador',
   'colecionador',
   'flex',
+  'streaker',
 ];
 
 /**
@@ -445,12 +446,51 @@ function colecionadorBot(match: Match, playerId: number): void {
   positionPhase(match, playerId, teamByTraits);
 }
 
+/**
+ * Streaker (lose-streak-econ): o arquétipo que testa se o bônus de streak
+ * (GDD v0.13) sustenta um 2º eixo. Enquanto o HP aguenta e antes da rodada de
+ * spike, guarda quase tudo e mantém o board fraco DE PROPÓSITO — só pega pares
+ * baratos (fusão de graça), nunca rola, nunca compra unidade solta. Perde as
+ * rodadas, e cada derrota rende juros + bônus de derrota crescente. No spike
+ * (HP arriscado ou rodada-limite) larga a poupança acumulada de uma vez, como o
+ * rolador, e escala pelo maior valor bruto.
+ *
+ * É o análogo do economista para o eixo de streak — existe para MEDIR o
+ * arquétipo, não porque o balance dependa dele.
+ */
+function streakerBot(match: Match, playerId: number): void {
+  const bots = loadConfig().bots;
+  const p = match.player(playerId);
+  const spiking = p.hp <= bots.streakerHpSpike || match.state.round >= bots.streakerRoundSpike;
+
+  if (spiking) {
+    // dump: caça par + reroll agressivo (mesma política do rolador, com o teto
+    // de rerolls do spike) e escala por valor bruto
+    const policy = roladorBuyPolicy(match, playerId);
+    buyPhase(match, playerId, { ...policy, maxRerolls: bots.streakerSpikeRerolls });
+  } else {
+    // loss-streak: guarda; só pega par (não gasta com unidade solta nem rola)
+    buyPhase(match, playerId, {
+      reserve: () => 0,
+      maxRerolls: 0,
+      rerollFloor: 0,
+      choose: (options) => {
+        const pares = options.filter((o) => o.par);
+        return pares.length > 0 ? greedyChoose(pares) : null;
+      },
+    });
+  }
+  mergeAllPairs(match, playerId);
+  positionPhase(match, playerId, teamByCost);
+}
+
 export const botByProfile: Record<BotProfile, BotFn> = {
   guloso: greedyBot,
   economista: economistaBot,
   rolador: roladorBot,
   colecionador: colecionadorBot,
   flex: flexBot,
+  streaker: streakerBot,
 };
 
 // Isola o sorteio de perfis do RNG da loja: as duas sequências saem da mesma

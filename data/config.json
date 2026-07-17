@@ -17,7 +17,12 @@
     "sellRefundPenalty": 1,
     "sellMinRefund": 1,
     "rerollCost": 1,
-    "shopSlots": 3
+    "shopSlots": 3,
+    "streakThresholds": [
+      { "at": 2, "bonus": 1 },
+      { "at": 3, "bonus": 2 },
+      { "at": 4, "bonus": 3 }
+    ]
   },
   "player": {
     "startingHp": 10,
@@ -41,6 +46,9 @@
     "roladorReservaMin": 5,
     "economistaTetoPoupanca": 5,
     "economistaRodadaGastar": 5,
-    "economistaHpDesespero": 5
+    "economistaHpDesespero": 5,
+    "streakerHpSpike": 5,
+    "streakerRoundSpike": 6,
+    "streakerSpikeRerolls": 3
   }
 }
