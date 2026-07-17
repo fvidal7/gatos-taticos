@@ -14,10 +14,12 @@ interface Props {
   round: number;
   /** toca num card → abre o scout do jogador (board + traits) */
   onSelectPlayer?(id: number): void;
+  muted?: boolean;
+  onToggleMute?(): void;
 }
 
 /** Barra superior: HP/avatar dos 4 jogadores + rodada (GDD §6). */
-export function PlayersBar({ players, round, onSelectPlayer }: Props) {
+export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute }: Props) {
   const maxHp = loadConfig().player.startingHp;
   return (
     <header className="players-bar">
@@ -42,6 +44,17 @@ export function PlayersBar({ players, round, onSelectPlayer }: Props) {
           </div>
         </button>
       ))}
+      {onToggleMute && (
+        <button
+          type="button"
+          className="mute-toggle"
+          onClick={onToggleMute}
+          aria-label={muted ? 'Ativar som' : 'Silenciar'}
+          title={muted ? 'Ativar som' : 'Silenciar'}
+        >
+          {muted ? '🔇' : '🔊'}
+        </button>
+      )}
       <div className="round-badge">R{round}</div>
     </header>
   );

@@ -4,6 +4,7 @@ import { variedBot } from '../../core/bot.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
+import { sfx } from '../sfx.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
 import { PlayersBar, type PlayerHud } from '../components/PlayersBar.js';
 import { TraitsPanel } from '../components/TraitsPanel.js';
@@ -60,6 +61,12 @@ export function MatchScreen({ seed, onExit }: Props) {
     | null
   >(null);
   const scout = (playerId: number) => setDetail({ kind: 'player', playerId });
+  const [muted, setMuted] = useState(sfx.muted);
+  const toggleMute = () => {
+    const m = !muted;
+    sfx.setMuted(m);
+    setMuted(m);
+  };
 
   useEffect(() => {
     if (!toast) return;
@@ -72,6 +79,13 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(() => setPulse(null), 600);
     return () => clearTimeout(t);
   }, [pulse]);
+
+  // Stinger de fim de partida: fanfarra em 1º, tom de derrota caso contrário.
+  useEffect(() => {
+    if (ui.kind !== 'over') return;
+    me.placement === 1 ? sfx.victory() : sfx.loss();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.kind]);
 
   const battle = () => {
     // Antes de resolver: quando o humano é eliminado, o laço abaixo joga o resto
@@ -136,6 +150,7 @@ export function MatchScreen({ seed, onExit }: Props) {
       const prev = before.get(u.uid);
       if (prev !== undefined && u.stars > prev) {
         setPulse({ uid: u.uid, nonce: Date.now() });
+        u.stars >= 3 ? sfx.merge3() : sfx.merge();
         break;
       }
     }
@@ -146,17 +161,20 @@ export function MatchScreen({ seed, onExit }: Props) {
     if (p.kind === 'shop') {
       // buy já auto-funde (estilo TFT). Só posiciona se a unidade resultante
       // ficou no banco — se fundiu com uma unidade em campo, já está no lugar.
-      actWithMergeJuice(() => {
+      // (o som de fusão, quando há, sai de actWithMergeJuice; aqui só o de compra)
+      if (actWithMergeJuice(() => {
         const u = match.buy(HUMAN, p.slot);
         if (t.kind === 'cell' && match.player(HUMAN).bench.some((b) => b.uid === u.uid)) {
           match.place(HUMAN, u.uid, t.cell);
         }
-      });
+      })) {
+        sfx.buy();
+      }
       return;
     }
     // unidade do banco/campo
     if (t.kind === 'sell') {
-      act(() => void match.sell(HUMAN, p.uid)); // vender vale também durante a batalha
+      if (act(() => void match.sell(HUMAN, p.uid))) sfx.sell(); // vender vale também durante a batalha
       return;
     }
     // posicionar/fundir/rebancar mexem no tabuleiro — só na preparação, porque
@@ -166,7 +184,7 @@ export function MatchScreen({ seed, onExit }: Props) {
     if (t.kind === 'cell') {
       const cur = me.board.find((b) => b.unit.uid === p.uid);
       if (cur && cur.cell.col === t.cell.col && cur.cell.row === t.cell.row) return; // soltou onde já estava
-      act(() => match.place(HUMAN, p.uid, t.cell));
+      if (act(() => match.place(HUMAN, p.uid, t.cell))) sfx.place();
     } else if (t.kind === 'bench') {
       if (p.from === 'board') act(() => match.bench(HUMAN, p.uid));
     } else if (t.kind === 'unit') {
@@ -196,9 +214,9 @@ export function MatchScreen({ seed, onExit }: Props) {
   return (
     <div className="match-screen">
       {ui.kind === 'battle' && !ui.ended ? (
-        <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} />
+        <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} />
       ) : (
-        <PlayersBar players={match.state.players} round={match.state.round} onSelectPlayer={scout} />
+        <PlayersBar players={match.state.players} round={match.state.round} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} />
       )}
       {ui.kind === 'battle' ? (
         <BattleView
@@ -236,7 +254,7 @@ export function MatchScreen({ seed, onExit }: Props) {
         <Shop
           player={me}
           mode={ui.kind === 'prep' ? 'prep' : 'battle'}
-          onReroll={() => act(() => match.reroll(HUMAN))}
+          onReroll={() => { if (act(() => match.reroll(HUMAN))) sfx.reroll(); }}
           onBattle={battle}
           secondsLeft={secondsLeft}
           onDragStart={start}

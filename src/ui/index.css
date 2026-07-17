@@ -171,6 +171,24 @@ button {
   flex-shrink: 0;
 }
 
+.mute-toggle {
+  flex-shrink: 0;
+  font-size: 15px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  opacity: 0.85;
+}
+
+.mute-toggle:active {
+  transform: scale(0.92);
+}
+
 /* ── Traits ── */
 
 .traits-panel {

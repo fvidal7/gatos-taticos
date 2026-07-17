@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadConfig, unitById } from '../../core/data.js';
 import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
 import type { BattleResult, Cell, Side } from '../../core/types.js';
+import { sfx } from '../sfx.js';
 import { UnitChip } from './UnitChip.js';
 
 function useElementSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
@@ -146,11 +147,28 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
   const ended = tick >= result.ticks;
 
   useEffect(() => {
-    if (ended) onEnded?.();
+    if (!ended) return;
+    onEnded?.();
+    result.winner === humanSide ? sfx.win() : result.winner !== 'draw' && sfx.loss();
     // onEnded fora das deps: só interessa a virada de ended, e o callback é
     // recriado a cada render do MatchScreen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ended]);
+
+  // "Pop" de morte conforme o playback cruza cada evento de morte. Um ref
+  // guarda o último tick sonorizado para não repetir mortes já tocadas.
+  const lastSfxTick = useRef(-1);
+  useEffect(() => {
+    lastSfxTick.current = -1; // nova batalha reinicia o rastreio
+  }, [result]);
+  useEffect(() => {
+    const from = lastSfxTick.current;
+    if (tick > from) {
+      const died = result.events.some((e) => e.type === 'death' && e.t > from && e.t <= tick);
+      if (died) sfx.death();
+      lastSfxTick.current = tick;
+    }
+  }, [tick, result]);
 
   useEffect(() => {
     let raf = 0;
