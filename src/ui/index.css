@@ -1524,6 +1524,116 @@ button {
   font-weight: 700;
 }
 
+/* ── Próximo oponente (preview na prep, ocupa o espaço morto) ── */
+
+.next-opp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line));
+  border-radius: 12px;
+  padding: 7px 10px;
+}
+
+.next-opp .player-avatar {
+  width: 30px;
+  height: 30px;
+}
+
+.next-opp-label {
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--danger);
+  flex-shrink: 0;
+}
+
+.next-opp-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.next-opp-name {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.next-opp-sub {
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.next-opp-trait {
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.next-opp-cta {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  flex-shrink: 0;
+}
+
+/* ── Onboarding: coach de dica (some ao tocar) ── */
+
+.tip-coach {
+  position: fixed;
+  left: 50%;
+  bottom: 150px;
+  transform: translateX(-50%);
+  z-index: 48;
+  width: min(92vw, 380px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 50%);
+  cursor: pointer;
+  animation: tip-in 0.2s ease-out;
+}
+
+@keyframes tip-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.tip-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.tip-text {
+  flex: 1;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.tip-dismiss {
+  flex-shrink: 0;
+  align-self: flex-end;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
 /* ── Scout de oponente (bottom sheet) ── */
 
 .scout {

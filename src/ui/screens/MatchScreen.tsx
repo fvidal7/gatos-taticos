@@ -13,6 +13,7 @@ import { PrepBoard } from '../components/PrepBoard.js';
 import { Bench } from '../components/Bench.js';
 import { Shop } from '../components/Shop.js';
 import { BattleView } from '../components/BattleView.js';
+import { NextOpponent } from '../components/NextOpponent.js';
 import { RoundSummary } from '../components/RoundSummary.js';
 import { UnitChip } from '../components/UnitChip.js';
 import { UnitDetails } from '../components/UnitDetails.js';
@@ -64,6 +65,36 @@ const hudOf = (players: PlayerState[]): PlayerHud[] =>
     carryUnitId: carryOf(p),
   }));
 
+// ── Onboarding: dicas contextuais, uma por rodada, vistas só uma vez. ────────
+interface Tip {
+  id: string;
+  round: number; // rodada MÍNIMA em que pode aparecer
+  text: string;
+}
+const TIPS: Tip[] = [
+  { id: 'buy', round: 1, text: 'Arraste um gato da loja para o campo — comprar e posicionar num gesto.' },
+  { id: 'traits', round: 1, text: 'Traits ativam com gatos distintos. Toque num chip para ver o bônus.' },
+  { id: 'scout', round: 2, text: 'Toque num jogador no topo (ou no "Próximo") para espiar o tabuleiro dele.' },
+  { id: 'merge', round: 3, text: 'A 2ª cópia de um gato funde sozinha (★★). O selo ★↑ na loja te avisa.' },
+];
+const TIPS_KEY = 'gatos:tips';
+function seenTips(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function markTipSeen(id: string): void {
+  try {
+    const s = seenTips();
+    s.add(id);
+    localStorage.setItem(TIPS_KEY, JSON.stringify([...s]));
+  } catch {
+    // sem persistência (modo privado etc.); a dica só não repete nesta sessão
+  }
+}
+
 interface Props {
   seed: number;
   onExit(): void;
@@ -96,6 +127,8 @@ export function MatchScreen({ seed, onExit }: Props) {
   const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
   // novo limite de campo quando ele sobe (rodadas 3/5/7), para o banner
   const [boardUp, setBoardUp] = useState<number | null>(null);
+  // dica de onboarding atual (uma por rodada, some ao tocar)
+  const [tip, setTip] = useState<Tip | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -120,6 +153,20 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(() => setBoardUp(null), 2600);
     return () => clearTimeout(t);
   }, [boardUp]);
+
+  // Ao abrir uma prep: mostra a 1ª dica ainda não vista cuja rodada mínima já
+  // passou (uma por rodada — na dispensa some, e a próxima espera a virada).
+  useEffect(() => {
+    if (ui.kind !== 'prep') return;
+    const seen = seenTips();
+    setTip(TIPS.find((t) => t.round <= match.state.round && !seen.has(t.id)) ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.kind, match.state.round]);
+
+  const dismissTip = () => {
+    if (tip) markTipSeen(tip.id);
+    setTip(null);
+  };
 
   // Fim do playback: o HP real volta à barra; aqui computamos o dano da rodada
   // (por jogador) para animá-lo sobre os cards e dar o haptic de quem apanhou.
@@ -268,6 +315,15 @@ export function MatchScreen({ seed, onExit }: Props) {
   const mergeUid = drag?.target?.kind === 'unit' ? drag.target.uid : null;
   const humanSide: Side = ui.kind === 'battle' && ui.battle.pairing.b === HUMAN ? 'B' : 'A';
 
+  // Oponente da próxima batalha (pareamento determinístico). O humano é
+  // participante real quando é o `a` ou o `b` de uma luta não-fantasma.
+  const nextOpp = (() => {
+    if (ui.kind !== 'prep' || !me.alive) return null;
+    const pr = match.pairings().find((p) => p.a === HUMAN || (p.b === HUMAN && !p.ghost));
+    if (!pr) return null;
+    return { id: pr.a === HUMAN ? pr.b : pr.a, ghost: pr.ghost };
+  })();
+
   return (
     <div className="match-screen">
       {ui.kind === 'battle' && !ui.ended ? (
@@ -315,6 +371,14 @@ export function MatchScreen({ seed, onExit }: Props) {
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
         pulseUid={pulse?.uid ?? null}
       />
+      {ui.kind === 'prep' && nextOpp && (
+        <NextOpponent
+          match={match}
+          oppId={nextOpp.id}
+          ghost={nextOpp.ghost}
+          onScout={() => scout(nextOpp.id)}
+        />
+      )}
       {(ui.kind === 'prep' || ui.kind === 'battle') && (
         <Shop
           player={me}
@@ -381,6 +445,13 @@ export function MatchScreen({ seed, onExit }: Props) {
       )}
       {boardUp !== null && (
         <div className="board-up-banner">⬆ Campo aumentou para {boardUp}!</div>
+      )}
+      {ui.kind === 'prep' && tip && (
+        <div className="tip-coach" onClick={dismissTip}>
+          <span className="tip-icon">💡</span>
+          <span className="tip-text">{tip.text}</span>
+          <span className="tip-dismiss">Entendi</span>
+        </div>
       )}
       {toast && (
         <div className="toast" onClick={dismissToast}>
