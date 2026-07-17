@@ -1,6 +1,14 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.10 · **Data:** 16/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 — **diagnóstico fechado, caminho de conserto identificado (tuning)**
+**Versão:** 0.11 · **Data:** 16/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 — **primeiro balanceamento aplicado (✓3 + buff); matriz de custos = próximo tempo**
+
+**Mudanças da v0.11 — o conserto da decisão 0 foi APLICADO (`data/traits.json`).** Primeira mudança de balanceamento real da Fase 3, não mais experimento revertido:
+
+- **Thresholds 2/4 → 2/3** nos oito traits (comprometer com 3 distintas deixa 3 slots para fundir num campo de 6). **✓2 intacto** de propósito — é o splash grátis, não quero fortalecer o flex; o buff vai só no ✓3, a recompensa de comprometer.
+- **Buff do ✓3 tunado por efeito** (não em bloco): combate ~×2,0 (Caçador +60% dano, Bola de Pelo +55% HP), condicionais/defensivos contidos (Rua/Místico ~×1,5 → 45%), renda intocada (o threshold já facilita). **Selvagem e Dorminhoco cortados** depois que o `balance` os marcou >60% (Selvagem +40%, Dorminhoco +30% no despertar — abaixo do original, porque agora o pack está buffado).
+- **Resultado medido:** comprometer moderadamente **passa a pagar** (bot-λ +3 pp em λ0,5, 2 seeds; no baseline qualquer comprometimento *piorava*). Efeito causal do ✓3 mediano = **+9,4 pp**, tier-fusão (+10,9). Ativação: **7 → 1** breakpoint morto. Nenhuma unidade >60% isolado; pacing/economia/HP intactos (só mudaram números de trait). Testes que fixavam valor viraram calibração-livre (leem do `traits.json`).
+- **Efeito modesto, de propósito:** cria o *primeiro* eixo saudável (vale inclinar-se para trait), não o *segundo* arquétipo (comp dedicada co-igual à fusão) — colecionador ~12%, ainda abaixo dos bots de fusão. Ir além = matriz de custos (abaixo) + habilidades.
+- **Swing residual = custo dos membros, não o efeito, e a matriz é a prova.** Dois traits ficam >60% observacional (Dorminhoco 65%, Selvagem 62%), mas a ablação mostra causal saudável (Selvagem +8,7 pp, na mediana). O Dorminhoco fica em 65% mesmo com o wake **abaixo do original** porque seus 4 membros são todos c3–c4 (3 distintos = 3 unidades caras — a armadilha observacional §3.4). **Medido: a matriz equalizada derruba o Dorminhoco ✓3 de 65% → 57%** sem tocar no trait, espalhando Savannah→c1 e Neko→c2. Isso promove a **decisão 1 (matriz de custos) a próximo tempo confirmado**: não revive o eixo (o buff faz), mas é o único que desmancha o swing de traits com membros amontoados.
 
 **Mudanças da v0.10 — o conserto é uma CONJUNÇÃO, e corrige a v0.9.** A v0.9 concluiu "estrutural, não calibração" porque magnitude sozinha e esforço sozinho falharam. Faltava testar as duas alavancas *juntas*, e a matriz de custos com stats reescalados — feito agora em `npm run redesign-probe` (4+2 condições em memória, revertível). O quadro completo (2 seed-bases × 1500 partidas):
 

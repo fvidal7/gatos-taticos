@@ -78,13 +78,17 @@ test('traits: 2 gatos de rua distintos dão +15% de roubo de vida aos portadores
   assert.equal(ctx.effectsFor('gato_do_mato').lifesteal, 0); // não é gato de rua
 });
 
-test('traits: threshold 4 substitui o 2 (não acumula)', () => {
+test('traits: o threshold alto substitui o baixo (não acumula)', () => {
   const ctx = resolveTraits([
     at('vira_lata', 0, 0), at('gato_do_mato', 1, 0), at('madame', 2, 0), at('gato_sombra', 3, 0),
   ]);
   const fx = ctx.effectsFor('vira_lata');
+  // valor esperado vem do próprio traits.json — cobre o MECANISMO (o threshold
+  // alto substitui o baixo, não soma), calibração livre para a Fase 3
+  const alto = traitById('arranhador').thresholds[1];
+  const dmg = alto.effects.find((e) => e.type === 'damageDealtMult')!.value!;
   assert.equal(fx.backlineSpawn, true);
-  assert.equal(fx.damageDealtMult, 1.25); // só o bônus do threshold 4
+  assert.equal(fx.damageDealtMult, dmg);
 });
 
 // ── Montagem de unidades ────────────────────────────────────────────────────
@@ -888,7 +892,7 @@ test('flex: mesmo valor total que o rolador, mas trait desempata a escalação',
   );
 });
 
-test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓4, banco não conta', () => {
+test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓3, banco não conta', () => {
   const cfg = loadConfig();
   const m = humanMatch();
   m.state.round = 7; // boardLimit 6 comporta os 4 burgueses
@@ -903,7 +907,7 @@ test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓4, banco não 
   m.playRound();
   assert.equal(p.elixir, cfg.economy.baseIncome + 1);
 
-  // 4 distintos em campo → +2
+  // ≥3 distintos em campo → +2 (✓3; aqui os 4 burgueses, todos ativam o tier)
   const u3 = giveUnit(m, p, 'persa');
   const u4 = giveUnit(m, p, 'maneki');
   m.place(0, u3.uid, { col: 2, row: 0 });

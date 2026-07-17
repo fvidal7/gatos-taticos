@@ -5,7 +5,7 @@
     "cor": "#9aa7b0",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "lifesteal", "value": 0.15 }], "desc": "Roubo de vida 15%" },
-      { "count": 4, "effects": [{ "type": "lifesteal", "value": 0.3 }], "desc": "Roubo de vida 30%" }
+      { "count": 3, "effects": [{ "type": "lifesteal", "value": 0.45 }], "desc": "Roubo de vida 45%" }
     ]
   },
   {
@@ -14,7 +14,7 @@
     "cor": "#e0a458",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "attackSpeedMult", "value": 1.25 }], "desc": "+25% velocidade de ataque" },
-      { "count": 4, "effects": [{ "type": "attackSpeedMult", "value": 1.28 }], "desc": "+28% velocidade de ataque" }
+      { "count": 3, "effects": [{ "type": "attackSpeedMult", "value": 1.4 }], "desc": "+40% velocidade de ataque" }
     ]
   },
   {
@@ -23,7 +23,7 @@
     "cor": "#c39bd4",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "incomePerRound", "value": 1 }], "desc": "+1 elixir por rodada" },
-      { "count": 4, "effects": [{ "type": "incomePerRound", "value": 2 }], "desc": "+2 elixir por rodada" }
+      { "count": 3, "effects": [{ "type": "incomePerRound", "value": 2 }], "desc": "+2 elixir por rodada" }
     ]
   },
   {
@@ -33,12 +33,12 @@
     "thresholds": [
       { "count": 2, "effects": [{ "type": "backlineSpawn" }], "desc": "Saltam para a retaguarda inimiga" },
       {
-        "count": 4,
+        "count": 3,
         "effects": [
           { "type": "backlineSpawn" },
-          { "type": "damageDealtMult", "value": 1.25 }
+          { "type": "damageDealtMult", "value": 1.5 }
         ],
-        "desc": "Saltam para a retaguarda e +25% de dano"
+        "desc": "Saltam para a retaguarda e +50% de dano"
       }
     ]
   },
@@ -48,7 +48,7 @@
     "cor": "#8fb0d8",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "hpMult", "value": 1.2 }], "desc": "+20% de HP máximo" },
-      { "count": 4, "effects": [{ "type": "hpMult", "value": 1.28 }], "desc": "+28% de HP máximo" }
+      { "count": 3, "effects": [{ "type": "hpMult", "value": 1.55 }], "desc": "+55% de HP máximo" }
     ]
   },
   {
@@ -57,7 +57,7 @@
     "cor": "#93c9a0",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "damageDealtMult", "value": 1.15 }], "desc": "+15% de dano" },
-      { "count": 4, "effects": [{ "type": "damageDealtMult", "value": 1.3 }], "desc": "+30% de dano" }
+      { "count": 3, "effects": [{ "type": "damageDealtMult", "value": 1.6 }], "desc": "+60% de dano" }
     ]
   },
   {
@@ -66,7 +66,7 @@
     "cor": "#5bc0be",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "shieldPct", "value": 0.2 }], "desc": "Escudo inicial de 20% do HP" },
-      { "count": 4, "effects": [{ "type": "shieldPct", "value": 0.3 }], "desc": "Escudo inicial de 30% do HP" }
+      { "count": 3, "effects": [{ "type": "shieldPct", "value": 0.45 }], "desc": "Escudo inicial de 45% do HP" }
     ]
   },
   {
@@ -75,7 +75,7 @@
     "cor": "#b0a8d9",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.25 }], "desc": "Dormem 3s protegidos e acordam com +25% de ataque e velocidade" },
-      { "count": 4, "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.4 }], "desc": "Dormem 3s protegidos e acordam com +40% de ataque e velocidade" }
+      { "count": 3, "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.3 }], "desc": "Dormem 3s protegidos e acordam com +30% de ataque e velocidade" }
     ]
   }
 ]
