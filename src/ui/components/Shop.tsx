@@ -1,5 +1,5 @@
 import { loadConfig, traitById, unitById } from '../../core/data.js';
-import { sellRefund } from '../../core/match.js';
+import { sellRefund, streakBonus } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PlayerState } from '../../core/types.js';
 import type { DragPayload } from '../dnd.js';
@@ -49,7 +49,9 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
   // Economia visível: juros (+1 por múltiplo de 5 guardado, teto interestCap),
   // bônus de trait e preview da renda da próxima rodada (base + juros + trait).
   const interest = Math.min(Math.floor(player.elixir / eco.interestPer), eco.interestCap);
-  const nextIncome = eco.baseIncome + interest + traitIncome(player);
+  const traitInc = traitIncome(player);
+  const streakB = streakBonus(Math.abs(player.streak));
+  const nextIncome = eco.baseIncome + interest + traitInc + streakB;
   // quanto falta guardar para o próximo degrau de juros (0 se já no teto)
   const toNextInterest = interest >= eco.interestCap ? 0 : eco.interestPer - (player.elixir % eco.interestPer);
   // Odds da loja na faixa da rodada atual (chance de cada custo por oferta).
@@ -115,7 +117,7 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
           </div>
           <span
             className="shop-income"
-            title={`Renda da próxima rodada: base ${eco.baseIncome} + juros ${interest}${nextIncome - eco.baseIncome - interest > 0 ? ` + trait ${nextIncome - eco.baseIncome - interest}` : ''}`}
+            title={`Renda da próxima rodada: base ${eco.baseIncome} + juros ${interest}${traitInc > 0 ? ` + trait ${traitInc}` : ''}${streakB > 0 ? ` + streak ${streakB}` : ''}`}
           >
             próx. +{nextIncome}⚗
           </span>

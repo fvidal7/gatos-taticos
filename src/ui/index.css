@@ -123,6 +123,33 @@ button {
   100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
 }
 
+/* badge de sequência (streak) no canto do card: 🔥 vitórias / 💧 derrotas */
+.player-streak {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  z-index: 5;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 1px 4px 1px 2px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.streak-win {
+  background: color-mix(in srgb, var(--accent) 30%, var(--bg-2));
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  color: #fff;
+}
+
+.streak-loss {
+  background: color-mix(in srgb, #5aa9e6 28%, var(--bg-2));
+  border: 1px solid color-mix(in srgb, #5aa9e6 55%, transparent);
+  color: #fff;
+}
+
 /* card treme e pisca vermelho quando o jogador apanha */
 .player-hurt {
   animation: player-shake 0.5s ease-in-out;

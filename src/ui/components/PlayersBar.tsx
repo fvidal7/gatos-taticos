@@ -7,7 +7,7 @@ import { HUMAN } from '../state/useMatch.js';
  * inteiro, porque durante o playback a barra mostra um instantâneo de antes da
  * rodada — copiar cinco campos é barato, copiar banco/campo/loja não seria.
  */
-export type PlayerHud = Pick<PlayerState, 'id' | 'nome' | 'hp' | 'alive' | 'placement'>;
+export type PlayerHud = Pick<PlayerState, 'id' | 'nome' | 'hp' | 'alive' | 'placement' | 'streak'>;
 
 interface Props {
   players: PlayerHud[];
@@ -35,6 +35,15 @@ export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute
           onClick={() => onSelectPlayer?.(p.id)}
         >
           {dmg ? <span className={`player-dmg${p.id === HUMAN ? ' player-dmg-me' : ''}`}>−{dmg}</span> : null}
+          {p.alive && Math.abs(p.streak) >= 2 && (
+            <span
+              className={`player-streak${p.streak > 0 ? ' streak-win' : ' streak-loss'}`}
+              title={p.streak > 0 ? `${p.streak} vitórias seguidas` : `${-p.streak} derrotas seguidas`}
+            >
+              {p.streak > 0 ? '🔥' : '💧'}
+              {Math.abs(p.streak)}
+            </span>
+          )}
           <div className="player-avatar">{p.nome[0]}</div>
           <div className="player-info">
             <span className="player-name">{p.nome}</span>

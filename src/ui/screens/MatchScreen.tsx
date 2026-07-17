@@ -38,7 +38,7 @@ type UiPhase =
 
 /** Instantâneo da barra superior — ver UiPhase.battle. */
 const hudOf = (players: PlayerState[]): PlayerHud[] =>
-  players.map(({ id, nome, hp, alive, placement }) => ({ id, nome, hp, alive, placement }));
+  players.map(({ id, nome, hp, alive, placement, streak }) => ({ id, nome, hp, alive, placement, streak }));
 
 interface Props {
   seed: number;

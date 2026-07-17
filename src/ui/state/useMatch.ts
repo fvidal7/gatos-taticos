@@ -21,6 +21,7 @@ const NOME_POR_PERFIL: Record<BotProfile, string> = {
   rolador: 'Balonelson',
   colecionador: 'Coito',
   flex: 'toasted',
+  streaker: 'MoReNoOsO',
 };
 
 /** Os 3 bots recebem perfis distintos, então os nomes nunca colidem. */
