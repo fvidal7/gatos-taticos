@@ -12,17 +12,21 @@ export type PlayerHud = Pick<PlayerState, 'id' | 'nome' | 'hp' | 'alive' | 'plac
 interface Props {
   players: PlayerHud[];
   round: number;
+  /** toca num card → abre o scout do jogador (board + traits) */
+  onSelectPlayer?(id: number): void;
 }
 
 /** Barra superior: HP/avatar dos 4 jogadores + rodada (GDD §6). */
-export function PlayersBar({ players, round }: Props) {
+export function PlayersBar({ players, round, onSelectPlayer }: Props) {
   const maxHp = loadConfig().player.startingHp;
   return (
     <header className="players-bar">
       {players.map((p) => (
-        <div
+        <button
           key={p.id}
+          type="button"
           className={`player-card${p.id === HUMAN ? ' player-me' : ''}${p.alive ? '' : ' player-dead'}`}
+          onClick={() => onSelectPlayer?.(p.id)}
         >
           <div className="player-avatar">{p.nome[0]}</div>
           <div className="player-info">
@@ -36,7 +40,7 @@ export function PlayersBar({ players, round }: Props) {
               <span className="player-placement">{p.placement}º</span>
             )}
           </div>
-        </div>
+        </button>
       ))}
       <div className="round-badge">R{round}</div>
     </header>

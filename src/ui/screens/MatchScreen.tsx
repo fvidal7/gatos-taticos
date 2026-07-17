@@ -15,6 +15,7 @@ import { RoundSummary } from '../components/RoundSummary.js';
 import { UnitChip } from '../components/UnitChip.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
+import { PlayerScout } from '../components/PlayerScout.js';
 
 type UiPhase =
   | { kind: 'prep' }
@@ -55,8 +56,10 @@ export function MatchScreen({ seed, onExit }: Props) {
   const [detail, setDetail] = useState<
     | { kind: 'unit'; unitId: string; stars: number }
     | { kind: 'trait'; traitId: string; count: number }
+    | { kind: 'player'; playerId: number }
     | null
   >(null);
+  const scout = (playerId: number) => setDetail({ kind: 'player', playerId });
 
   useEffect(() => {
     if (!toast) return;
@@ -193,9 +196,9 @@ export function MatchScreen({ seed, onExit }: Props) {
   return (
     <div className="match-screen">
       {ui.kind === 'battle' && !ui.ended ? (
-        <PlayersBar players={ui.hud} round={ui.roundBefore} />
+        <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} />
       ) : (
-        <PlayersBar players={match.state.players} round={match.state.round} />
+        <PlayersBar players={match.state.players} round={match.state.round} onSelectPlayer={scout} />
       )}
       {ui.kind === 'battle' ? (
         <BattleView
@@ -283,6 +286,9 @@ export function MatchScreen({ seed, onExit }: Props) {
       )}
       {detail?.kind === 'trait' && (
         <TraitDetails traitId={detail.traitId} count={detail.count} onClose={() => setDetail(null)} />
+      )}
+      {detail?.kind === 'player' && (
+        <PlayerScout playerId={detail.playerId} match={match} onClose={() => setDetail(null)} />
       )}
       {toast && (
         <div className="toast" onClick={dismissToast}>
