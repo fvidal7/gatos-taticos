@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { loadConfig } from '../../core/data.js';
+import { loadConfig, unitById } from '../../core/data.js';
 import { variedBot } from '../../core/bot.js';
+import { boardLimit } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
@@ -36,9 +37,32 @@ type UiPhase =
   | { kind: 'summary'; round: RoundResult }
   | { kind: 'over' };
 
+/** Unidade "carry" do jogador (a que ele constrói em volta): maior estrela,
+ *  custo desempata. Vira o avatar no card — scouting num relance. */
+const carryOf = (p: PlayerState): string | null => {
+  let best: string | null = null;
+  let bestScore = -1;
+  for (const b of p.board) {
+    const score = b.unit.stars * 1000 + unitById(b.unit.unitId).custo;
+    if (score > bestScore) {
+      bestScore = score;
+      best = b.unit.unitId;
+    }
+  }
+  return best;
+};
+
 /** Instantâneo da barra superior — ver UiPhase.battle. */
 const hudOf = (players: PlayerState[]): PlayerHud[] =>
-  players.map(({ id, nome, hp, alive, placement, streak }) => ({ id, nome, hp, alive, placement, streak }));
+  players.map((p) => ({
+    id: p.id,
+    nome: p.nome,
+    hp: p.hp,
+    alive: p.alive,
+    placement: p.placement,
+    streak: p.streak,
+    carryUnitId: carryOf(p),
+  }));
 
 interface Props {
   seed: number;
@@ -70,6 +94,8 @@ export function MatchScreen({ seed, onExit }: Props) {
   // dano sofrido por jogador na rodada, para o "−N" voar sobre o card no fim
   // da batalha (o momento emocional que só caía na barra de HP).
   const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
+  // novo limite de campo quando ele sobe (rodadas 3/5/7), para o banner
+  const [boardUp, setBoardUp] = useState<number | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -88,6 +114,12 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(() => setDamageFlash(null), 1600);
     return () => clearTimeout(t);
   }, [damageFlash]);
+
+  useEffect(() => {
+    if (boardUp === null) return;
+    const t = setTimeout(() => setBoardUp(null), 2600);
+    return () => clearTimeout(t);
+  }, [boardUp]);
 
   // Fim do playback: o HP real volta à barra; aqui computamos o dano da rodada
   // (por jogador) para animá-lo sobre os cards e dar o haptic de quem apanhou.
@@ -155,7 +187,9 @@ export function MatchScreen({ seed, onExit }: Props) {
     if (match.state.phase === 'over') {
       setUi({ kind: 'over' });
     } else {
+      const beforeLimit = match.boardLimit;
       match.beginPrep(); // battle → prep: é aqui que a renda entra e a loja troca
+      if (match.boardLimit > beforeLimit) setBoardUp(match.boardLimit); // rodadas 3/5/7
       setSecondsLeft(cfg.prep.seconds);
       setUi({ kind: 'prep' });
     }
@@ -240,7 +274,7 @@ export function MatchScreen({ seed, onExit }: Props) {
         <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} />
       ) : (
         <PlayersBar
-          players={match.state.players}
+          players={hudOf(match.state.players)}
           round={match.state.round}
           onSelectPlayer={scout}
           muted={muted}
@@ -264,6 +298,7 @@ export function MatchScreen({ seed, onExit }: Props) {
           <PrepBoard
             player={me}
             boardLimit={match.boardLimit}
+            round={match.state.round}
             onDragStart={start}
             dropCell={dropCell}
             mergeUid={mergeUid}
@@ -343,6 +378,9 @@ export function MatchScreen({ seed, onExit }: Props) {
       )}
       {detail?.kind === 'player' && (
         <PlayerScout playerId={detail.playerId} match={match} onClose={() => setDetail(null)} />
+      )}
+      {boardUp !== null && (
+        <div className="board-up-banner">⬆ Campo aumentou para {boardUp}!</div>
       )}
       {toast && (
         <div className="toast" onClick={dismissToast}>

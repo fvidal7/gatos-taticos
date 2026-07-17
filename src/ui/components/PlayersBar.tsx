@@ -1,13 +1,16 @@
-import { loadConfig } from '../../core/data.js';
+import { loadConfig, unitById } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
 import { HUMAN } from '../state/useMatch.js';
 
 /**
  * O que a barra precisa de cada jogador. Um subconjunto, e não PlayerState
  * inteiro, porque durante o playback a barra mostra um instantâneo de antes da
- * rodada — copiar cinco campos é barato, copiar banco/campo/loja não seria.
+ * rodada — copiar alguns campos é barato, copiar banco/campo/loja não seria.
+ * `carryUnitId` é o unitId da unidade mais forte (derivado, não o board todo).
  */
-export type PlayerHud = Pick<PlayerState, 'id' | 'nome' | 'hp' | 'alive' | 'placement' | 'streak'>;
+export type PlayerHud = Pick<PlayerState, 'id' | 'nome' | 'hp' | 'alive' | 'placement' | 'streak'> & {
+  carryUnitId: string | null;
+};
 
 interface Props {
   players: PlayerHud[];
@@ -44,7 +47,13 @@ export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute
               {Math.abs(p.streak)}
             </span>
           )}
-          <div className="player-avatar">{p.nome[0]}</div>
+          <div className="player-avatar">
+            {p.carryUnitId && unitById(p.carryUnitId).sprite ? (
+              <img className="player-avatar-img" src={`/sprites/${unitById(p.carryUnitId).sprite}`} alt="" draggable={false} />
+            ) : (
+              p.nome[0]
+            )}
+          </div>
           <div className="player-info">
             <span className="player-name">{p.nome}</span>
             {p.alive ? (

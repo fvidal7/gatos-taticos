@@ -193,6 +193,14 @@ button {
   font-size: 13px;
   font-weight: 700;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* avatar = sprite do carry do jogador (scouting num relance) */
+.player-avatar-img {
+  width: 118%;
+  height: 118%;
+  object-fit: contain;
 }
 
 .player-info {
@@ -343,6 +351,68 @@ button {
   font-size: 10px;
   color: var(--text-dim);
   z-index: 2;
+}
+
+/* mini-timeline: marcos de rodada (início + aumentos de campo). Passados
+   acesos, atual destacado. */
+.round-track {
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.rt-node {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-dim);
+  opacity: 0.5;
+  white-space: nowrap;
+}
+
+.rt-node.rt-on {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.rt-node.rt-now {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* banner de "campo aumentou" (rodadas 3/5/7) */
+.board-up-banner {
+  position: fixed;
+  left: 50%;
+  top: 84px;
+  transform: translateX(-50%);
+  z-index: 45;
+  background: color-mix(in srgb, var(--ok) 90%, #000);
+  color: #06240f;
+  font-weight: 800;
+  font-size: 13px;
+  border-radius: 12px;
+  padding: 8px 16px;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 45%);
+  animation: board-up 2.6s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes board-up {
+  0% { opacity: 0; transform: translate(-50%, 10px); }
+  12%, 80% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-up-banner { animation: board-up-fade 2.6s ease-out forwards; }
+}
+@keyframes board-up-fade {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .board {
