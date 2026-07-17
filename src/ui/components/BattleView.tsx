@@ -40,6 +40,7 @@ interface UnitVis {
   deadAt: number | null;
   hitAt: number | null; // último tick em que recebeu dano
   attackingAt: number | null; // último tick em que desferiu ataque
+  attackTargetIdx: number | null; // alvo do último ataque (dash direcional do melee)
   sleepUntilTick: number; // Dorminhoco: dorme até este tick (0 = não dorme)
   wokeAt: number | null; // tick em que acordou (para o flash de despertar)
 }
@@ -58,6 +59,7 @@ interface Shot {
   from: Cell;
   to: Cell;
   t: number;
+  cost: number; // custo do atacante → cor do tracer
 }
 
 // Janela (em ticks) em que uma unidade fica "reagindo" a um ataque dado/recebido.
@@ -89,6 +91,7 @@ function replayTo(
         deadAt: null,
         hitAt: null,
         attackingAt: null,
+        attackTargetIdx: null,
         sleepUntilTick: e.sleepUntilTick,
         wokeAt: null,
       });
@@ -103,12 +106,13 @@ function replayTo(
       u.hitAt = e.t;
       const attacker = units.get(e.idx)!;
       attacker.attackingAt = e.t;
+      attacker.attackTargetIdx = e.target;
       if (tick - e.t < FLOATY_TICKS) {
         floaties.push({ key: `a${e.t}-${e.idx}-${e.target}`, idx: e.target, t: e.t, text: `-${e.dmg}`, kind: 'dmg' });
       }
-      // atacante à distância desenha um tracer até o alvo
+      // atacante à distância desenha um tracer até o alvo, na cor do seu custo
       if (tick - e.t < SHOT_TICKS && unitById(attacker.unitId).alcance > 1) {
-        shots.push({ key: `s${e.t}-${e.idx}-${e.target}`, from: attacker.cell, to: u.cell, t: e.t });
+        shots.push({ key: `s${e.t}-${e.idx}-${e.target}`, from: attacker.cell, to: u.cell, t: e.t, cost: unitById(attacker.unitId).custo });
       }
     } else if (e.type === 'heal') {
       units.get(e.idx)!.hp = e.hp;
@@ -221,7 +225,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
       </div>
       <div ref={ref} className="battle-board-wrap">
         <div
-          className="board battle-board"
+          className={`board battle-board${frenzy ? ' board-frenzy' : ''}`}
           style={{ width: layout.width || undefined, height: layout.height || undefined }}
         >
         {width > 0 &&
@@ -253,15 +257,28 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
               const low = u.alive && u.hp / u.maxHp < 0.25;
               const sleeping = u.sleepUntilTick > tick;
               const waking = u.wokeAt !== null && tick - u.wokeAt < 4;
+              const dying = !u.alive && u.deadAt !== null && tick - u.deadAt < 6;
+              // melee que ataca dá um micro-dash na direção do alvo (vetor unitário
+              // em pixels de tela, já espelhados por toScreen)
+              let dash: { x: number; y: number } | null = null;
+              if (attacking && unitById(u.unitId).alcance <= 1 && u.attackTargetIdx !== null) {
+                const tgt = units.get(u.attackTargetIdx);
+                if (tgt) {
+                  const tp = toScreen(tgt.cell);
+                  const dl = Math.hypot(tp.x - x, tp.y - y) || 1;
+                  dash = { x: (tp.x - x) / dl, y: (tp.y - y) / dl };
+                }
+              }
               return (
                 <div
                   key={u.idx}
                   className={
                     `battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}` +
                     `${hit ? ' battle-unit-hit' : ''}${attacking ? ' battle-unit-attacking' : ''}` +
+                    `${dash ? ' battle-unit-dash' : ''}` +
                     `${low ? ' low-hp' : ''}${sleeping ? ' battle-unit-sleeping' : ''}${waking ? ' battle-unit-waking' : ''}`
                   }
-                  style={{ left: x - size / 2, top: y - size / 2 }}
+                  style={{ left: x - size / 2, top: y - size / 2, ['--dx']: dash?.x ?? 0, ['--dy']: dash?.y ?? 0 } as React.CSSProperties}
                 >
                   <UnitChip
                     unitId={u.unitId}
@@ -272,6 +289,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
                     dead={!u.alive}
                   />
                   {sleeping && <span className="sleep-zzz">💤</span>}
+                  {dying && <span className="death-poof" aria-hidden="true" />}
                 </div>
               );
             })}
@@ -285,7 +303,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
               <div
                 key={s.key}
                 className="tracer"
-                style={{ left: a.x, top: a.y, width: len, transform: `rotate(${ang}deg)` }}
+                style={{ left: a.x, top: a.y, width: len, transform: `rotate(${ang}deg)`, ['--tc']: `var(--cost-${s.cost})` } as React.CSSProperties}
               />
             );
           })}
