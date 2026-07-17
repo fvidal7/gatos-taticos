@@ -187,8 +187,11 @@ button {
 }
 
 .trait-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 10px;
-  padding: 3px 9px;
+  padding: 3px 4px 3px 9px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--tc, var(--line)) 12%, var(--panel));
   border: 1px solid color-mix(in srgb, var(--tc, var(--line)) 40%, var(--line));
@@ -196,11 +199,37 @@ button {
   cursor: pointer;
 }
 
+/* fração de progresso (N/M) num "pill" interno — destaca a distância ao próximo
+   breakpoint sem competir com o nome do trait */
+.trait-chip-prog {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 22%);
+  white-space: nowrap;
+}
+
 .trait-on {
   color: var(--text);
   border-color: var(--tc, var(--accent));
   background: color-mix(in srgb, var(--tc, var(--accent)) 26%, var(--panel));
   font-weight: 600;
+}
+
+.trait-on .trait-chip-prog {
+  background: color-mix(in srgb, var(--tc, var(--accent)) 45%, rgb(0 0 0 / 30%));
+  color: #fff;
+}
+
+/* maior breakpoint atingido: brilho dourado (linguagem do 3★) */
+.trait-max {
+  border-color: var(--accent);
+}
+
+.trait-max .trait-chip-prog {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: #3a2500;
 }
 
 /* ── Tabuleiro ── */
@@ -429,6 +458,41 @@ button {
 /* borda tingida pela cor do custo (--cc é setado inline por card) */
 .shop-card:not(.shop-card-empty) {
   border-color: color-mix(in srgb, var(--cc) 50%, var(--line));
+}
+
+/* sinal de par: comprar este card completa uma fusão. Borda âmbar pulsante +
+   selo "★↑" no canto — leitura instantânea de "vale a compra". Especificidade
+   dupla (.shop-card.shop-card-pair) para vencer a borda tingida pelo custo. */
+.shop-card.shop-card-pair {
+  border-color: var(--accent);
+  animation: pair-glow 1.5s ease-in-out infinite;
+}
+
+@keyframes pair-glow {
+  0%, 100% { box-shadow: 0 0 0 1px var(--accent), 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); }
+  50% { box-shadow: 0 0 0 1px var(--accent), 0 0 13px color-mix(in srgb, var(--accent) 60%, transparent); }
+}
+
+.shop-pair-flag {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  z-index: 4;
+  font-size: 10px;
+  font-weight: 800;
+  color: #3a2500;
+  background: var(--accent);
+  border-radius: 8px;
+  padding: 1px 5px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-card-pair {
+    animation: none;
+    box-shadow: 0 0 0 1px var(--accent), 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
 }
 
 .shop-card-empty {

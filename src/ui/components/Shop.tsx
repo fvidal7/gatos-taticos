@@ -23,6 +23,13 @@ interface Props {
  *  quando a próxima preparação começa. */
 export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode }: Props) {
   const cfg = loadConfig();
+  // Cópias 1★ que o jogador já possui de cada unidade: comprar outra funde e
+  // sobe a estrela (Match.buy). É o sinal de "par" das lojas de TFT/Merge
+  // Tactics — o card sinaliza que a compra completa uma fusão.
+  const owned1 = new Map<string, number>();
+  for (const u of [...player.bench, ...player.board.map((b) => b.unit)]) {
+    if (u.stars === 1) owned1.set(u.unitId, (owned1.get(u.unitId) ?? 0) + 1);
+  }
   return (
     <div className="shop" data-sell>
       {sellDrag ? (
@@ -37,13 +44,19 @@ export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sel
             }
             const def = unitById(unitId);
             const affordable = player.elixir >= def.custo;
+            const pair = (owned1.get(unitId) ?? 0) >= 1;
             return (
               <div
                 key={slot}
-                className={`shop-card${affordable ? '' : ' shop-card-poor'}`}
+                className={`shop-card${affordable ? '' : ' shop-card-poor'}${pair ? ' shop-card-pair' : ''}`}
                 style={{ ['--cc']: `var(--cost-${def.custo})` } as React.CSSProperties}
                 onPointerDown={(e) => onDragStart(e, { kind: 'shop', slot, unitId })}
               >
+                {pair && (
+                  <span className="shop-pair-flag" title="Você já tem esta unidade — comprar sobe de estrela">
+                    ★↑
+                  </span>
+                )}
                 <div className="shop-banner">
                   <span className="shop-cost">
                     {def.custo}
