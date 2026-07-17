@@ -1,11 +1,14 @@
 import { loadConfig, traitById, unitById } from '../../core/data.js';
 import { sellRefund } from '../../core/match.js';
+import { resolveTraits } from '../../core/traits.js';
 import type { PlayerState } from '../../core/types.js';
 import type { DragPayload } from '../dnd.js';
 import { UnitChip } from './UnitChip.js';
 
 interface Props {
   player: PlayerState;
+  /** rodada atual — seleciona a faixa de odds da loja */
+  round: number;
   onReroll(): void;
   onBattle(): void;
   /** segundos restantes da preparação (só relevante em mode='prep') */
@@ -18,11 +21,24 @@ interface Props {
   mode: 'prep' | 'battle';
 }
 
+/** Bônus de renda de traits de economia em campo (Burguês). Espelha
+ *  Match.traitIncome (privado): efeito idêntico nos portadores — max, não soma. */
+function traitIncome(player: PlayerState): number {
+  if (player.board.length === 0) return 0;
+  const ctx = resolveTraits(
+    player.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: b.cell })),
+  );
+  let bonus = 0;
+  for (const b of player.board) bonus = Math.max(bonus, ctx.effectsFor(b.unit.unitId).incomePerRound);
+  return bonus;
+}
+
 /** Loja: 3 ofertas + reroll + elixir + botão/timer de batalha (GDD §6). Fica
  *  comprável também durante a batalha (mode='battle'), mas as ofertas só trocam
  *  quando a próxima preparação começa. */
-export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode }: Props) {
+export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode }: Props) {
   const cfg = loadConfig();
+  const eco = cfg.economy;
   // Cópias 1★ que o jogador já possui de cada unidade: comprar outra funde e
   // sobe a estrela (Match.buy). É o sinal de "par" das lojas de TFT/Merge
   // Tactics — o card sinaliza que a compra completa uma fusão.
@@ -30,6 +46,14 @@ export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sel
   for (const u of [...player.bench, ...player.board.map((b) => b.unit)]) {
     if (u.stars === 1) owned1.set(u.unitId, (owned1.get(u.unitId) ?? 0) + 1);
   }
+  // Economia visível: juros (+1 por múltiplo de 5 guardado, teto interestCap),
+  // bônus de trait e preview da renda da próxima rodada (base + juros + trait).
+  const interest = Math.min(Math.floor(player.elixir / eco.interestPer), eco.interestCap);
+  const nextIncome = eco.baseIncome + interest + traitIncome(player);
+  // quanto falta guardar para o próximo degrau de juros (0 se já no teto)
+  const toNextInterest = interest >= eco.interestCap ? 0 : eco.interestPer - (player.elixir % eco.interestPer);
+  // Odds da loja na faixa da rodada atual (chance de cada custo por oferta).
+  const odds = (cfg.shopOdds.find((o) => round <= o.untilRound) ?? cfg.shopOdds[cfg.shopOdds.length - 1]).odds;
   return (
     <div className="shop" data-sell>
       {sellDrag ? (
@@ -77,9 +101,41 @@ export function Shop({ player, onReroll, onBattle, secondsLeft, onDragStart, sel
           })}
         </div>
       )}
+      {!sellDrag && (
+        <div className="shop-meta">
+          <div className="shop-odds" title="Chance de cada custo aparecer numa oferta (rodada atual)">
+            {odds.map((pct, i) =>
+              pct > 0 ? (
+                <span key={i} className="odds-pill" style={{ ['--cc']: `var(--cost-${i + 1})` } as React.CSSProperties}>
+                  <span className="odds-cost">{i + 1}</span>
+                  {pct}%
+                </span>
+              ) : null,
+            )}
+          </div>
+          <span
+            className="shop-income"
+            title={`Renda da próxima rodada: base ${eco.baseIncome} + juros ${interest}${nextIncome - eco.baseIncome - interest > 0 ? ` + trait ${nextIncome - eco.baseIncome - interest}` : ''}`}
+          >
+            próx. +{nextIncome}⚗
+          </span>
+        </div>
+      )}
       <div className="shop-footer">
-        <span className="elixir-badge" title="Elixir">
+        <span
+          className="elixir-badge"
+          title={
+            interest >= eco.interestCap
+              ? `Elixir · juros no teto (+${interest})`
+              : `Elixir · juros +${interest} (guarde +${toNextInterest} para +${interest + 1})`
+          }
+        >
           {player.elixir}⚗
+          <span className="interest-pips" aria-hidden="true">
+            {Array.from({ length: eco.interestCap }, (_, i) => (
+              <span key={i} className={`ipip${i < interest ? ' ipip-on' : ''}`} />
+            ))}
+          </span>
         </span>
         <button className="btn btn-reroll" onClick={onReroll} disabled={player.elixir < cfg.economy.rerollCost}>
           ↻ {cfg.economy.rerollCost}

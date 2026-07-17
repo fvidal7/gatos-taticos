@@ -2,7 +2,7 @@
 // (loja/banco/campo). Só apresenta — deriva tudo do core: stats escalados por
 // estrela (stats.ts) e descrições de trait (traits.json via loadTraits).
 
-import { loadTraits, unitById } from '../../core/data.js';
+import { loadConfig, loadTraits, unitById } from '../../core/data.js';
 import { scaledStats } from '../../core/stats.js';
 import { traitColor } from '../traitColor.js';
 import { UnitChip } from './UnitChip.js';
@@ -10,13 +10,17 @@ import { UnitChip } from './UnitChip.js';
 interface Props {
   unitId: string;
   stars: number;
+  /** cópias restantes desta unidade no pool compartilhado (contar cópias é
+   *  metade da skill do gênero); omitido = não mostra */
+  poolLeft?: number;
   onClose(): void;
 }
 
-export function UnitDetails({ unitId, stars, onClose }: Props) {
+export function UnitDetails({ unitId, stars, poolLeft, onClose }: Props) {
   const def = unitById(unitId);
   const stats = scaledStats(def, stars);
   const traits = loadTraits().filter((t) => def.traits.includes(t.id));
+  const poolMax = loadConfig().poolCopies[String(def.custo)];
 
   return (
     <div className="sheet-overlay" onPointerDown={onClose}>
@@ -32,6 +36,11 @@ export function UnitDetails({ unitId, stars, onClose }: Props) {
             <span className="details-sub">
               Custo {def.custo} ⚗{stars > 1 ? ` · ${'★'.repeat(stars)}` : ''}
             </span>
+            {poolLeft !== undefined && (
+              <span className="details-pool" title="Cópias ainda disponíveis no pool compartilhado">
+                {poolLeft}/{poolMax} no pool
+              </span>
+            )}
           </div>
         </div>
 

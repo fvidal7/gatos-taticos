@@ -584,6 +584,50 @@ button {
   text-overflow: ellipsis;
 }
 
+/* faixa de meta-informação: odds da loja (esq.) + preview de renda (dir.) */
+.shop-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -2px;
+}
+
+.shop-odds {
+  display: flex;
+  gap: 4px;
+}
+
+.odds-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.odds-cost {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  background: var(--cc);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.shop-income {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .shop-footer {
   display: flex;
   gap: 8px;
@@ -591,15 +635,37 @@ button {
 }
 
 .elixir-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   font-size: 15px;
   font-weight: 800;
   color: #fff;
   background: color-mix(in srgb, var(--elixir) 28%, var(--bg-2));
   border: 1px solid color-mix(in srgb, var(--elixir) 55%, var(--line));
   border-radius: 10px;
-  padding: 5px 10px;
+  padding: 4px 10px;
   min-width: 46px;
   text-align: center;
+}
+
+/* pips de juros: um por degrau até o teto (interestCap); aceso = já rendendo */
+.interest-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.ipip {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 20%);
+}
+
+.ipip-on {
+  background: var(--accent);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 .btn {
@@ -1113,6 +1179,12 @@ button {
   font-size: 12px;
   color: var(--elixir);
   font-weight: 700;
+}
+
+.details-pool {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-weight: 600;
 }
 
 .details-stats {

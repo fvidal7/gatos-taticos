@@ -253,6 +253,7 @@ export function MatchScreen({ seed, onExit }: Props) {
       {(ui.kind === 'prep' || ui.kind === 'battle') && (
         <Shop
           player={me}
+          round={match.state.round}
           mode={ui.kind === 'prep' ? 'prep' : 'battle'}
           onReroll={() => { if (act(() => match.reroll(HUMAN))) sfx.reroll(); }}
           onBattle={battle}
@@ -300,7 +301,12 @@ export function MatchScreen({ seed, onExit }: Props) {
         </div>
       )}
       {detail?.kind === 'unit' && (
-        <UnitDetails unitId={detail.unitId} stars={detail.stars} onClose={() => setDetail(null)} />
+        <UnitDetails
+          unitId={detail.unitId}
+          stars={detail.stars}
+          poolLeft={match.state.pool[detail.unitId]}
+          onClose={() => setDetail(null)}
+        />
       )}
       {detail?.kind === 'trait' && (
         <TraitDetails traitId={detail.traitId} count={detail.count} onClose={() => setDetail(null)} />
