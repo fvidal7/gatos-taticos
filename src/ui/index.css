@@ -843,6 +843,26 @@ button {
   border: 1px solid var(--line);
 }
 
+.btn-lock {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.btn-lock-on {
+  background: color-mix(in srgb, var(--accent) 26%, var(--bg-2));
+  border-color: var(--accent);
+}
+
+/* loja travada: moldura âmbar sinaliza que as ofertas persistem */
+.shop-locked {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
 .btn-battle {
   background: var(--accent);
   color: #3a2500;

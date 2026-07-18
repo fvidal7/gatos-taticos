@@ -19,6 +19,9 @@ interface Props {
   sellHover?: boolean;
   /** 'prep' mostra o botão Batalhar; 'battle' mantém a loja comprável no playback. */
   mode: 'prep' | 'battle';
+  /** loja travada: mantém as ofertas na próxima rodada (v0.15) */
+  locked: boolean;
+  onToggleLock(): void;
 }
 
 /** Bônus de renda de traits de economia em campo (Burguês). Espelha
@@ -36,7 +39,7 @@ function traitIncome(player: PlayerState): number {
 /** Loja: 3 ofertas + reroll + elixir + botão/timer de batalha (GDD §6). Fica
  *  comprável também durante a batalha (mode='battle'), mas as ofertas só trocam
  *  quando a próxima preparação começa. */
-export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode }: Props) {
+export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode, locked, onToggleLock }: Props) {
   const cfg = loadConfig();
   const eco = cfg.economy;
   // Cópias 1★ que o jogador já possui de cada unidade: comprar outra funde e
@@ -57,7 +60,7 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
   // Odds da loja na faixa da rodada atual (chance de cada custo por oferta).
   const odds = (cfg.shopOdds.find((o) => round <= o.untilRound) ?? cfg.shopOdds[cfg.shopOdds.length - 1]).odds;
   return (
-    <div className="shop" data-sell>
+    <div className={`shop${locked ? ' shop-locked' : ''}`} data-sell>
       {sellDrag ? (
         <div className={`sell-zone${sellHover ? ' sell-zone-hover' : ''}`}>
           Solte para vender · +{sellRefund(sellDrag.unitId, sellDrag.stars)}⚗
@@ -139,6 +142,14 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
             ))}
           </span>
         </span>
+        <button
+          className={`btn btn-lock${locked ? ' btn-lock-on' : ''}`}
+          onClick={onToggleLock}
+          title={locked ? 'Destravar loja' : 'Travar loja — mantém as ofertas na próxima rodada'}
+          aria-label={locked ? 'Destravar loja' : 'Travar loja'}
+        >
+          {locked ? '🔒' : '🔓'}
+        </button>
         <button className="btn btn-reroll" onClick={onReroll} disabled={player.elixir < cfg.economy.rerollCost}>
           ↻ {cfg.economy.rerollCost}
         </button>

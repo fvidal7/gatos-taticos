@@ -384,6 +384,8 @@ export function MatchScreen({ seed, onExit }: Props) {
           player={me}
           round={match.state.round}
           mode={ui.kind === 'prep' ? 'prep' : 'battle'}
+          locked={me.shopLocked}
+          onToggleLock={() => act(() => match.setShopLock(HUMAN, !me.shopLocked))}
           onReroll={() => { if (act(() => match.reroll(HUMAN))) sfx.reroll(); }}
           onBattle={battle}
           secondsLeft={secondsLeft}
