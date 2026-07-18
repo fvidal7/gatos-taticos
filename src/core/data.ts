@@ -41,7 +41,14 @@ export interface GameConfig {
     boardLimitUpRounds: number[];
     boardLimitMax: number;
   };
-  playerDamage: { base: number; perSurvivor: number; drawDamage: number };
+  playerDamage: {
+    perSurvivor: number;
+    drawDamage: number;
+    /** dano-base do perdedor/empate por rodada (GDD §3.6 v0.14): escala só na
+     *  cauda para fechar partidas longas sem encurtar a mediana. Do menor ao
+     *  maior `untilRound`; o 1º que cobre a rodada vale. */
+    baseByRound: { untilRound: number; base: number }[];
+  };
   shopOdds: { untilRound: number; odds: number[] }[];
   poolCopies: Record<string, number>;
   prep: { seconds: number };

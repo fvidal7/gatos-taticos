@@ -25,11 +25,39 @@ interface Candidate {
   playerDamage: GameConfig['playerDamage'];
 }
 
+// base(rodada) via schedule (GDD §3.6 v0.14). Flat = uma faixa; escala = cauda.
+const flat = (base: number): GameConfig['playerDamage'] => ({
+  perSurvivor: 1,
+  drawDamage: 1,
+  baseByRound: [{ untilRound: 999, base }],
+});
 const candidates: Candidate[] = [
-  { label: 'atual  base 2 + 1/sobrev.', playerDamage: { base: 2, perSurvivor: 1, drawDamage: 1 } },
-  { label: 'suave  base 1 + 1/sobrev.', playerDamage: { base: 1, perSurvivor: 1, drawDamage: 1 } },
-  { label: 'mínimo base 0 + 1/sobrev.', playerDamage: { base: 0, perSurvivor: 1, drawDamage: 1 } },
-  { label: 'fixo   base 3 + 0/sobrev.', playerDamage: { base: 3, perSurvivor: 0, drawDamage: 1 } },
+  { label: 'flat base 0 (pré-v0.14)', playerDamage: flat(0) },
+  { label: 'flat base 2 (rejeitado)', playerDamage: flat(2) },
+  {
+    label: 'escala 1-7:0 / 8-10:1 / 11+:2',
+    playerDamage: {
+      perSurvivor: 1,
+      drawDamage: 1,
+      baseByRound: [
+        { untilRound: 7, base: 0 },
+        { untilRound: 10, base: 1 },
+        { untilRound: 999, base: 2 },
+      ],
+    },
+  },
+  {
+    label: 'escala cedo 1-5:0 / 6-8:1 / 9+:2',
+    playerDamage: {
+      perSurvivor: 1,
+      drawDamage: 1,
+      baseByRound: [
+        { untilRound: 5, base: 0 },
+        { untilRound: 8, base: 1 },
+        { untilRound: 999, base: 2 },
+      ],
+    },
+  },
 ];
 
 function percentile(sorted: number[], p: number): number {
@@ -37,7 +65,7 @@ function percentile(sorted: number[], p: number): number {
 }
 
 console.log(`Sweep de playerDamage — ${SEEDS} partidas de bots por candidato (alvo: 8–12 rodadas)\n`);
-console.log('candidato                     p25  mediana  p75   média   % em 8–12');
+console.log('candidato                        mediana  p75  p90   % em 8–12   % > 12 (cauda)');
 
 for (const cand of candidates) {
   resetDataCache();
@@ -51,9 +79,9 @@ for (const cand of candidates) {
     rounds.push(m.state.history.length);
   }
   rounds.sort((a, b) => a - b);
-  const mean = rounds.reduce((s, r) => s + r, 0) / rounds.length;
   const inTarget = rounds.filter((r) => r >= 8 && r <= 12).length / rounds.length;
+  const tail = rounds.filter((r) => r > 12).length / rounds.length;
   console.log(
-    `${cand.label}   ${String(percentile(rounds, 25)).padStart(3)}  ${String(percentile(rounds, 50)).padStart(6)}  ${String(percentile(rounds, 75)).padStart(3)}   ${mean.toFixed(1).padStart(5)}   ${(inTarget * 100).toFixed(0).padStart(6)}%`,
+    `${cand.label.padEnd(30)}  ${String(percentile(rounds, 50)).padStart(6)}  ${String(percentile(rounds, 75)).padStart(3)}  ${String(percentile(rounds, 90)).padStart(3)}   ${(inTarget * 100).toFixed(0).padStart(7)}%   ${(tail * 100).toFixed(0).padStart(10)}%`,
   );
 }

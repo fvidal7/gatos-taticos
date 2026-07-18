@@ -114,7 +114,7 @@ if (result.winner !== 'draw') {
   for (const s of result.survivors[result.winner]) {
     console.log(`  ${s.nome}${s.stars > 1 ? ` ${s.stars}★` : ''} — ${s.hp} HP`);
   }
-  const dmg = playerDamage(result);
+  const dmg = playerDamage(result, 1); // demo de batalha única: rodada 1 (base 0)
   console.log(`Dano ao jogador perdedor: ${Math.max(dmg.A, dmg.B)} HP`);
 }
 

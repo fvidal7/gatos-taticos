@@ -481,7 +481,7 @@ export class Match {
         boardA: this.toPlacements(pa),
         boardB: this.toPlacements(pb),
       });
-      const dmg = playerDamage(result);
+      const dmg = playerDamage(result, this.state.round);
       const damage = { a: dmg.A, b: pairing.ghost ? 0 : dmg.B }; // fantasma não recebe dano
       pa.hp -= damage.a;
       if (!pairing.ghost) pb.hp -= damage.b;

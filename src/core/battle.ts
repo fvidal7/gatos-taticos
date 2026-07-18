@@ -294,15 +294,24 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
   };
 }
 
-// Dano ao jogador perdedor (GDD 3.6): base + 1 por sobrevivente inimigo.
-export function playerDamage(result: BattleResult): { A: number; B: number } {
+/** Dano-base do perdedor/empate na rodada (GDD §3.6): schedule por rodada,
+ *  o 1º `untilRound` que cobre a rodada vale. */
+export function baseDamageForRound(round: number): number {
+  const sched = loadConfig().playerDamage.baseByRound;
+  return (sched.find((s) => round <= s.untilRound) ?? sched[sched.length - 1]).base;
+}
+
+// Dano ao jogador (GDD §3.6): base(rodada) + 1 por sobrevivente inimigo; o
+// base escala na cauda (v0.14) para fechar partidas longas. Empate: ambos
+// levam base(rodada) + drawDamage.
+export function playerDamage(result: BattleResult, round: number): { A: number; B: number } {
   const cfg = loadConfig();
+  const base = baseDamageForRound(round);
   if (result.winner === 'draw') {
-    return { A: cfg.playerDamage.drawDamage, B: cfg.playerDamage.drawDamage };
+    const d = base + cfg.playerDamage.drawDamage;
+    return { A: d, B: d };
   }
   const losers: Side = result.winner === 'A' ? 'B' : 'A';
-  const dmg =
-    cfg.playerDamage.base +
-    cfg.playerDamage.perSurvivor * result.survivors[result.winner].length;
+  const dmg = base + cfg.playerDamage.perSurvivor * result.survivors[result.winner].length;
   return losers === 'A' ? { A: dmg, B: 0 } : { A: 0, B: dmg };
 }

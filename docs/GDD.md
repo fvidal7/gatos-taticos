@@ -275,7 +275,11 @@ Regras mínimas, determinísticas:
 
 ### 3.6 Dano ao jogador e eliminação
 
-HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **1 por unidade inimiga sobrevivente** (v0.3 — o dano base de 2 da v0.2 foi zerado após varredura de 300 partidas simuladas por candidato: com base 2 a mediana era 6 rodadas e só 2% das partidas atingiam o alvo de 8–12; com base 0 a mediana é 8 e 68% ficam no alvo, mantendo a proporcionalidade aos sobreviventes). Empate (timeout com unidades vivas dos dois lados após o Frenesi): ambos perdem 1 HP. HP ≤ 0 elimina o jogador; o último vivo vence. Colocação final: 1º a 4º.
+HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **base(rodada) + 1 por unidade inimiga sobrevivente**. Empate (timeout com unidades vivas dos dois lados após o Frenesi): ambos perdem **base(rodada) + 1**. HP ≤ 0 elimina o jogador; o último vivo vence. Colocação final: 1º a 4º.
+
+**Dano-base ESCALANTE (v0.14, `config.playerDamage.baseByRound`).** O base cresce só na cauda da partida: **rodadas 1–7 → 0, 8–10 → +1, 11+ → +2**. Por que escalar em vez de um base flat: a v0.2 usou base flat 2 e foi **rejeitada** por encurtar tudo (varredura de 300 partidas: mediana 6, só 2–3% no alvo 8–12); o base 0 flat dava mediana 8 e 69% no alvo, mas com uma **cauda de ~4% de partidas passando de 12 rodadas**. A escalação preserva o pacing bom (base 0 até a rodada 7, onde a maioria termina) e aperta só o rabo longo — resolve stalemates de late-game sem mexer na mediana.
+
+**Medido (v0.14, `sweep-damage` 300 partidas + `balance` 3 seeds × 1500):** o schedule 1–7:0 / 8–10:1 / 11+:2 mantém a **mediana em 8**, corta o **p90 de 11 para 10**, zera a **cauda >12 (4% → 0%)** e ainda sobe o alvo (69% → **72%**). Começar a escalar mais cedo (rodada 6) é agressivo demais (alvo cai a 55%). **Interação com o streaker checada:** o arquétipo lose-streak-econ fica **~24% de 1º lugar, inalterado** — ele dá o *spike* na rodada 6 / HP ≤ 5, antes de a cauda apertar, então a escalação não o pune. O ajuste compensatório para duração continua sendo aqui (não na economia).
 
 **Eliminações simultâneas (v0.3):** processadas em bloco ao fim da rodada; entre mortos na mesma rodada, fica com a pior colocação quem tiver menor HP final, depois menor HP antes do dano, depois maior índice de jogador.
 

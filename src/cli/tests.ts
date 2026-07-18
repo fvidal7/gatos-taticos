@@ -6,7 +6,7 @@ import { initFromDisk } from './node-data.js';
 import { createGrid } from '../core/grid.js';
 import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
-import { simulateBattle, playerDamage } from '../core/battle.js';
+import { simulateBattle, playerDamage, baseDamageForRound } from '../core/battle.js';
 import { initGameData, loadConfig, loadUnits, resetDataCache, traitById, unitById } from '../core/data.js';
 import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, type Match } from '../core/match.js';
 import { createPool, rollShop } from '../core/shop.js';
@@ -258,15 +258,22 @@ test('batalha: termina, tem vencedor e o perdedor não tem sobreviventes', () =>
   assert.ok(r.ticks <= loadConfig().battle.maxTicks);
 });
 
-test('batalha: dano ao jogador = base + 1 por sobrevivente', () => {
+test('batalha: dano ao jogador = base(rodada) + 1 por sobrevivente; base escala na cauda', () => {
   const cfg = loadConfig();
   const r = simulateBattle({
     boardA: [at('persa', 1, 0), at('maine_coon', 3, 0), at('telhado', 2, 2)],
     boardB: [at('frajola', 2, 0)],
   });
-  const dmg = playerDamage(r);
-  assert.equal(dmg.B, cfg.playerDamage.base + cfg.playerDamage.perSurvivor * r.survivors.A.length);
-  assert.equal(dmg.A, 0);
+  // rodada 1: base 0 (cauda ainda não escalou)
+  const early = playerDamage(r, 1);
+  assert.equal(early.B, baseDamageForRound(1) + cfg.playerDamage.perSurvivor * r.survivors.A.length);
+  assert.equal(early.A, 0);
+  // rodada tardia: o base do schedule entra, e a última faixa vale sempre
+  const late = playerDamage(r, 99);
+  const lastBase = cfg.playerDamage.baseByRound[cfg.playerDamage.baseByRound.length - 1].base;
+  assert.equal(baseDamageForRound(99), lastBase);
+  assert.equal(late.B, lastBase + cfg.playerDamage.perSurvivor * r.survivors.A.length);
+  assert.ok(late.B >= early.B, 'o dano tardio não pode ser menor que o inicial');
 });
 
 test('batalha: unidades nunca ocupam a mesma célula (reconstrução por eventos)', () => {
