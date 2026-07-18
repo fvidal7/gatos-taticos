@@ -391,47 +391,60 @@ test('streak: estende/reinicia/preserva e a renda ganha o bônus por sequência'
   assert.equal(p0.elixir, cfg.economy.baseIncome + streakBonus(2));
 });
 
-test('compra: debita custo, remove do pool compartilhado e vai para o banco', () => {
+test('compra: debita custo, consome a cópia já reservada e vai para o banco', () => {
   const m = humanMatch();
   const p = m.state.players[0];
+  // simula uma oferta reservada (o que rollShop faz): slot + pool decrementado
+  m.state.pool['vira_lata'] -= 1;
   p.shop[0] = 'vira_lata'; // custo 1
   p.elixir = 5;
-  const before = m.state.pool['vira_lata'];
+  const reserved = m.state.pool['vira_lata'];
   const u = m.buy(0, 0);
   assert.equal(p.elixir, 4);
-  assert.equal(m.state.pool['vira_lata'], before - 1);
+  assert.equal(m.state.pool['vira_lata'], reserved); // buy não mexe no pool (já reservado, v0.15)
   assert.equal(p.shop[0], null);
   assert.ok(p.bench.some((b) => b.uid === u.uid));
 });
 
-test('compra que esgota o pool: apaga a oferta congelada de todas as lojas', () => {
+test('reserva: reroll devolve as ofertas antigas e reserva as novas (pool conservado)', () => {
   const m = humanMatch();
-  const p0 = m.state.players[0];
-  const p1 = m.state.players[1];
-  m.state.pool['vira_lata'] = 1; // só resta 1 cópia no pool compartilhado
-  p0.shop[0] = 'vira_lata';
-  p0.shop[1] = 'vira_lata'; // slot duplicado do próprio comprador
-  p1.shop[2] = 'vira_lata'; // oferta congelada de outro jogador
-  p0.elixir = 5;
-  m.buy(0, 0);
-  assert.equal(m.state.pool['vira_lata'], 0);
-  assert.equal(p0.shop[0], null); // slot comprado
-  assert.equal(p0.shop[1], null); // duplicado do comprador some
-  assert.equal(p1.shop[2], null); // oferta congelada do outro jogador some
+  const p = m.state.players[0];
+  p.elixir = 10;
+  const visible = () => p.shop.filter((s) => s !== null).length;
+  const poolSum = () => Object.values(m.state.pool).reduce((s, n) => s + n, 0);
+  // para um jogador, (pool total + ofertas visíveis dele) é invariante ao reroll
+  const before = poolSum() + visible();
+  m.reroll(0);
+  assert.equal(poolSum() + visible(), before);
 });
 
-test('compra que NÃO esgota o pool: mantém as ofertas idênticas exibidas', () => {
+test('reserva: comprar não mexe na oferta reservada de outro jogador', () => {
   const m = humanMatch();
   const p0 = m.state.players[0];
   const p1 = m.state.players[1];
-  m.state.pool['vira_lata'] = 3; // sobra estoque após a compra
+  m.state.pool['vira_lata'] -= 2; // reserva 1 cópia para cada (simula rolls)
   p0.shop[0] = 'vira_lata';
   p1.shop[1] = 'vira_lata';
   p0.elixir = 5;
+  const poolBefore = m.state.pool['vira_lata'];
   m.buy(0, 0);
-  assert.equal(m.state.pool['vira_lata'], 2);
-  assert.equal(p0.shop[0], null); // só o slot comprado
-  assert.equal(p1.shop[1], 'vira_lata'); // oferta do outro jogador permanece
+  assert.equal(p0.shop[0], null); // comprou
+  assert.equal(p1.shop[1], 'vira_lata'); // oferta do outro permanece (cópia própria reservada)
+  assert.equal(m.state.pool['vira_lata'], poolBefore); // buy não mexe no pool
+});
+
+test('lock: loja travada persiste na virada de rodada; reroll destrava', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const before = [...p.shop];
+  m.setShopLock(0, true);
+  assert.equal(p.shopLocked, true);
+  m.playRound(); // resolveRound + beginPrep (rodada 1 → 2)
+  assert.deepEqual(p.shop, before, 'travada: ofertas persistem na virada');
+  assert.equal(p.shopLocked, true, 'segue travada até destravar/rerolar');
+  p.elixir = 5;
+  m.reroll(0);
+  assert.equal(p.shopLocked, false, 'reroll destrava');
 });
 
 test('compra inválida: sem elixir, slot vazio e banco cheio lançam erro', () => {
@@ -539,12 +552,16 @@ test('loja: custo esgotado não aparece (odds renormalizadas)', () => {
   const pool = createPool();
   for (const u of loadUnits()) if (u.custo === 1) pool[u.id] = 0;
   const rng = createRng(99);
-  // rodada 1 (odds 80/20/0/0): sem custo 1, só resta custo 2
+  // rodada 1 (odds 80/20/0/0): sem custo 1, só resta custo 2. As ofertas são
+  // devolvidas ao pool entre rolls (reserva é temporária, v0.15), senão os
+  // rolls esgotariam o custo 2.
   for (let i = 0; i < 30; i++) {
-    for (const offer of rollShop(rng, pool, 1, 3)) {
+    const shop = rollShop(rng, pool, 1, 3);
+    for (const offer of shop) {
       assert.ok(offer !== null);
       assert.equal(unitById(offer).custo, 2);
     }
+    for (const offer of shop) if (offer) pool[offer] += 1; // devolve a reserva
   }
   // pool inteiro vazio → slots null
   for (const u of loadUnits()) pool[u.id] = 0;

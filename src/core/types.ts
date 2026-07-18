@@ -159,6 +159,9 @@ export interface PlayerState {
   bench: UnitInstance[]; // máx. config.player.benchSlots
   board: PlacedUnit[]; // máx. boardLimit(round)
   shop: (string | null)[]; // unitIds ofertados; null = slot já comprado / pool vazio
+  // Cadeado da loja (GDD v0.15): travada, as ofertas persistem para a próxima
+  // rodada (seguem reservadas do pool) em vez de rerolar; reroll destrava.
+  shopLocked: boolean;
   placement: number | null; // 1º–4º quando definido
   // Sequência atual de resultados (GDD v0.13): >0 vitórias seguidas, <0 derrotas
   // seguidas, |streak| = tamanho; empate preserva. Alimenta o bônus de renda.

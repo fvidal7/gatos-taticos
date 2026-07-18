@@ -10,11 +10,12 @@
 // custos baratos esgotados), sorteia uniforme entre eles; pool inteiro vazio
 // produz slot null.
 //
-// O roll NÃO reserva cópias — só a compra remove do pool. Dois slots podem
-// oferecer a última cópia de uma unidade; a validação acontece na compra.
-// Quando uma compra ZERA o estoque de uma unidade, o Match apaga as ofertas
-// congeladas dela em todas as lojas (Match.pruneStaleShops), para que uma
-// unidade esgotada não continue exibida — evitando a compra que falharia.
+// RESERVA (GDD v0.15): o roll RESERVA a cópia — cada oferta remove uma cópia do
+// pool enquanto está visível. Uma unidade na loja de alguém não pode aparecer
+// na de outro ao mesmo tempo. O Match devolve as ofertas não compradas ao pool
+// quando a loja muda (reroll, virada de rodada com loja destravada, eliminação);
+// comprar apenas consome a cópia já reservada. Por isso não há mais corrida por
+// "última cópia" nem necessidade de podar ofertas congeladas.
 
 import { loadConfig, loadUnits } from './data.js';
 import type { Rng } from './rng.js';
@@ -75,7 +76,9 @@ function rollSlot(rng: Rng, pool: Pool, round: number): string | null {
   // Sorteio da unidade: uniforme entre as do custo com estoque
   // (ordem estável: ordem do units.json).
   const candidates = units.filter((u) => u.custo === cost && pool[u.id] > 0);
-  return candidates[rng.int(candidates.length)].id;
+  const id = candidates[rng.int(candidates.length)].id;
+  pool[id] -= 1; // reserva a cópia enquanto a oferta estiver visível (GDD v0.15)
+  return id;
 }
 
 export function rollShop(rng: Rng, pool: Pool, round: number, slots: number): (string | null)[] {

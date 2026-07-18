@@ -138,12 +138,15 @@ Os juros leves seguem criando a decisão "gasto agora ou poupo?"; o teto de +2 i
 
 **Pool compartilhado:** todos os 4 jogadores compram do mesmo pool finito. Cópias no pool por unidade: custo 1 → 10, custo 2 → 8, custo 3 → 6, custo 4 → 4.
 
-Regras do pool (v0.3, conforme implementação):
+Regras do pool (v0.15, conforme implementação):
 
-- O sorteio da loja **não reserva** cópias — só a compra remove do pool; duas ofertas simultâneas podem apontar para a última cópia (a validação acontece na compra).
+- **A loja RESERVA (v0.15 — reverte a v0.3).** Cada oferta visível **remove** sua cópia do pool enquanto está na tela; uma unidade na loja de alguém não pode aparecer na de outro ao mesmo tempo. As ofertas não compradas **voltam ao pool** quando a loja muda (reroll, virada de rodada com loja destravada, eliminação); **comprar** só consome a cópia já reservada. Isso elimina a corrida por "última cópia" e o antigo `pruneStaleShops` (removido). *Antes (v0.3): o sorteio não reservava e a validação era na compra — modelo trocado a pedido de design.*
+- **Lock da loja (v0.15):** o jogador pode **travar** a loja (`Match.setShopLock`); travada, as 3 ofertas **persistem** para a próxima rodada (seguem reservadas) em vez de rerolar. **Rerolar destrava**; comprar não destrava. Bots não usam o lock (ficam sempre destravados), então o meta dos bots é medido sem ele.
 - Se um custo sorteável não tem nenhuma unidade com estoque, suas odds são **renormalizadas** entre os custos disponíveis; pool inteiro vazio produz slot vazio.
 - **Venda** devolve as cópias investidas ao pool (1★ = 1, 2★ = 2, 3★ = 4) e rende `custo × cópias − 1` de elixir.
-- **Jogador eliminado** devolve todas as suas unidades (banco + campo) ao pool.
+- **Jogador eliminado** devolve ao pool todas as suas unidades (banco + campo) **e as ofertas reservadas da loja**.
+
+**Efeito da reserva no meta (medido, `balance` 1500 partidas).** A escassez passa a morder de verdade e reequilibra levemente: o **rolador cai** (39 → 35% de 1º lugar — o reroll-spam rende menos com o pool apertado) e o **flex fica claro no topo** (~40%), coerente com "construir das peças fortes é o flex, e vence" (§9b). Nenhuma unidade passa de 60% (a métrica de batalha isolada não usa a loja), spread ligeiramente menor, determinismo mantido.
 
 **Probabilidades da loja por rodada (custo 1/2/3/4):**
 
@@ -340,6 +343,7 @@ Layout vertical (mobile-first): barra superior com HP e avatar dos 4 jogadores �
 Decisões de UX da v0.3 (conforme implementação):
 
 - **Comprar soltando sobre uma cópia idêntica funde direto** (compra + fusão num gesto); se a fusão for inválida, a unidade fica no banco e o motivo aparece num toast.
+- **Lock da loja (v0.15):** botão de cadeado 🔒/🔓 ao lado do reroll; travar mantém as ofertas na próxima rodada (moldura âmbar sinaliza). Ver §3.3 para a regra (as ofertas seguem reservadas do pool).
 - **Timer de preparação** de 30s (`config.prep.seconds`) com o botão "Batalhar" pulando a espera; o timer zera a cada rodada.
 - A batalha é resolvida instantaneamente pelo motor e a UI reproduz os eventos. Durante o playback, a loja mostra as **ofertas da rodada que acabou de jogar** e segue comprável; as ofertas só trocam (e a renda só entra) quando a próxima preparação começa. No motor isso é `playRound` dividido em `resolveRound` (prep→battle: bots, batalha, dano) e `beginPrep` (battle→prep: renda + loja nova) — `playRound` = os dois em sequência, para CLIs e testes.
 - Erros de validação nunca são pré-checados pela UI: a ação vai ao motor e a recusa vira toast — garante que a regra mora num lugar só.

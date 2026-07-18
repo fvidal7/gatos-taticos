@@ -105,7 +105,8 @@ export class Match {
       alive: true,
       bench: [],
       board: [],
-      shop: rollShop(this.rng, pool, 1, cfg.economy.shopSlots),
+      shop: rollShop(this.rng, pool, 1, cfg.economy.shopSlots), // reserva do pool (v0.15)
+      shopLocked: false,
       placement: null,
       streak: 0,
     }));
@@ -165,7 +166,7 @@ export class Match {
     if (unitId === null) throw new Error(`Slot ${slotIdx} está vazio`);
     const def = unitById(unitId);
     if (p.elixir < def.custo) throw new Error(`${p.nome}: elixir insuficiente (${p.elixir} < ${def.custo})`);
-    if (this.state.pool[unitId] <= 0) throw new Error(`Pool esgotado para ${unitId}`);
+    // Sem checar estoque: a oferta já reservou a cópia do pool (v0.15).
 
     // cópia fundível: mesma unidade em 1★ (a comprada é 1★), menor uid
     const mergeTarget = this.instances(p)
@@ -177,9 +178,7 @@ export class Match {
     }
 
     p.elixir -= def.custo;
-    this.state.pool[unitId] -= 1;
-    p.shop[slotIdx] = null;
-    if (this.state.pool[unitId] <= 0) this.pruneStaleShops(unitId);
+    p.shop[slotIdx] = null; // consome a cópia já reservada (não devolve ao pool)
 
     if (mergeTarget) {
       mergeTarget.stars += 1; // fusão com a unidade comprada (1★+1★ → 2★)
@@ -191,19 +190,23 @@ export class Match {
     return unit;
   }
 
-  /**
-   * Remove das lojas de TODOS os jogadores as ofertas congeladas de `unitId`
-   * quando seu estoque no pool compartilhado zera (GDD 3.3). A loja não reserva
-   * cópias no sorteio, então uma compra que esvazia o pool deve apagar as
-   * ofertas idênticas já exibidas — inclusive slots duplicados de quem comprou.
-   */
-  private pruneStaleShops(unitId: string): void {
-    for (const p of this.state.players) {
-      if (!p.alive) continue;
-      for (let i = 0; i < p.shop.length; i++) {
-        if (p.shop[i] === unitId) p.shop[i] = null;
+  /** Devolve ao pool as ofertas ainda visíveis (não compradas) de um jogador —
+   *  usado antes de trocar a loja (reroll, virada de rodada) ou ao eliminar. */
+  private returnShopToPool(p: PlayerState): void {
+    for (let i = 0; i < p.shop.length; i++) {
+      const unitId = p.shop[i];
+      if (unitId !== null) {
+        this.state.pool[unitId] += 1;
+        p.shop[i] = null;
       }
     }
+  }
+
+  /** Devolve a loja atual ao pool e sorteia uma nova (que reserva). */
+  private rerollShop(p: PlayerState): void {
+    const cfg = loadConfig();
+    this.returnShopToPool(p);
+    p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
   }
 
   /** Todas as instâncias do jogador (banco + campo), para busca de fusão. */
@@ -248,7 +251,15 @@ export class Match {
     const p = this.actingPlayer(playerId, SHOP_PHASES);
     if (p.elixir < cfg.economy.rerollCost) throw new Error(`${p.nome}: elixir insuficiente para reroll`);
     p.elixir -= cfg.economy.rerollCost;
-    p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
+    p.shopLocked = false; // pedir ofertas novas destrava (v0.15)
+    this.rerollShop(p);
+  }
+
+  /** Trava/destrava a loja (GDD v0.15): travada, as ofertas persistem para a
+   *  próxima rodada em vez de rerolar (seguem reservadas do pool). */
+  setShopLock(playerId: number, locked: boolean): void {
+    const p = this.actingPlayer(playerId, SHOP_PHASES);
+    p.shopLocked = locked;
   }
 
   /** Posiciona (banco→campo) ou move (campo→campo) em célula LOCAL livre. */
@@ -516,9 +527,9 @@ export class Match {
       for (const u of [...p.bench, ...p.board.map((b) => b.unit)]) {
         this.state.pool[u.unitId] += copiesInvested(u.stars);
       }
+      this.returnShopToPool(p); // ofertas reservadas do eliminado voltam ao pool (v0.15)
       p.bench = [];
       p.board = [];
-      p.shop = p.shop.map(() => null);
     }
 
     const roundResult: RoundResult = { round: this.state.round, battles, eliminated };
@@ -549,7 +560,7 @@ export class Match {
     for (const p of this.alivePlayers()) {
       const interest = Math.min(Math.floor(p.elixir / cfg.economy.interestPer), cfg.economy.interestCap);
       p.elixir += cfg.economy.baseIncome + interest + this.traitIncome(p) + streakBonus(Math.abs(p.streak));
-      p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
+      if (!p.shopLocked) this.rerollShop(p); // loja travada persiste (segue reservada)
     }
     this.state.phase = 'prep';
   }
