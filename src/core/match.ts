@@ -17,6 +17,7 @@ import { createRng, type Rng } from './rng.js';
 import { createPool, rollShop, type Pool } from './shop.js';
 import type {
   Cell,
+  MatchModifier,
   MatchPhase,
   MatchState,
   Pairing,
@@ -86,6 +87,23 @@ export interface MatchOptions {
   nomes?: string[];
   /** Quais jogadores são bots (default: todos). Índice = id do jogador. */
   isBot?: boolean[];
+  /** Força um modificador por id (testes/demos); default = sorteado pela seed. */
+  modifierId?: string;
+}
+
+// Separa o sorteio do modificador do RNG da loja/bots — mesma seed, sequências
+// independentes.
+const MODIFIER_RNG_SALT = 0x4d4f4446; // "MODF"
+
+/** Modificador da partida: forçado por id (opts) ou sorteado pela seed. */
+function pickModifier(seed: number, forcedId?: string): MatchModifier {
+  const mods = loadConfig().matchModifiers;
+  if (forcedId !== undefined) {
+    const m = mods.find((x) => x.id === forcedId);
+    if (!m) throw new Error(`Modificador desconhecido: "${forcedId}"`);
+    return m;
+  }
+  return mods[createRng(seed ^ MODIFIER_RNG_SALT).int(mods.length)];
 }
 
 export class Match {
@@ -96,27 +114,41 @@ export class Match {
     const cfg = loadConfig();
     this.rng = createRng(seed);
     const pool: Pool = createPool();
+    const modifier = pickModifier(seed, opts.modifierId); // regra global (v0.16)
+    const slots = cfg.economy.shopSlots + (modifier.shopSlots ?? 0);
     const players: PlayerState[] = Array.from({ length: 4 }, (_, id) => ({
       id,
       nome: opts.nomes?.[id] ?? `Jogador ${id + 1}`,
       isBot: opts.isBot?.[id] ?? true,
-      hp: cfg.player.startingHp,
-      elixir: cfg.economy.startingElixir,
+      hp: cfg.player.startingHp + (modifier.playerHp ?? 0),
+      elixir: cfg.economy.startingElixir + (modifier.startElixir ?? 0),
       alive: true,
       bench: [],
       board: [],
-      shop: rollShop(this.rng, pool, 1, cfg.economy.shopSlots), // reserva do pool (v0.15)
+      shop: rollShop(this.rng, pool, 1, slots), // reserva do pool (v0.15)
       shopLocked: false,
+      freeRerollsLeft: modifier.freeRerolls ?? 0,
       placement: null,
       streak: 0,
     }));
-    this.state = { seed, round: 1, phase: 'prep', players, pool, nextUid: 1, history: [] };
+    this.state = { seed, round: 1, phase: 'prep', players, pool, nextUid: 1, history: [], modifier };
   }
 
   // ── Consultas ──────────────────────────────────────────────────────────────
 
+  /** Limite de campo na rodada, com o bônus do modificador (v0.16). */
   get boardLimit(): number {
-    return boardLimit(this.state.round);
+    return boardLimit(this.state.round) + (this.state.modifier.board ?? 0);
+  }
+
+  /** HP inicial efetivo (máximo), com o bônus do modificador (v0.16). */
+  get maxHp(): number {
+    return loadConfig().player.startingHp + (this.state.modifier.playerHp ?? 0);
+  }
+
+  /** Nº de ofertas da loja, com o bônus do modificador (v0.16). */
+  get shopSlots(): number {
+    return loadConfig().economy.shopSlots + (this.state.modifier.shopSlots ?? 0);
   }
 
   player(playerId: number): PlayerState {
@@ -204,9 +236,8 @@ export class Match {
 
   /** Devolve a loja atual ao pool e sorteia uma nova (que reserva). */
   private rerollShop(p: PlayerState): void {
-    const cfg = loadConfig();
     this.returnShopToPool(p);
-    p.shop = rollShop(this.rng, this.state.pool, this.state.round, cfg.economy.shopSlots);
+    p.shop = rollShop(this.rng, this.state.pool, this.state.round, this.shopSlots);
   }
 
   /** Todas as instâncias do jogador (banco + campo), para busca de fusão. */
@@ -249,8 +280,12 @@ export class Match {
   reroll(playerId: number): void {
     const cfg = loadConfig();
     const p = this.actingPlayer(playerId, SHOP_PHASES);
-    if (p.elixir < cfg.economy.rerollCost) throw new Error(`${p.nome}: elixir insuficiente para reroll`);
-    p.elixir -= cfg.economy.rerollCost;
+    const free = p.freeRerollsLeft > 0; // modificador Ronrom Livre (v0.16)
+    if (!free && p.elixir < cfg.economy.rerollCost) {
+      throw new Error(`${p.nome}: elixir insuficiente para reroll`);
+    }
+    if (free) p.freeRerollsLeft -= 1;
+    else p.elixir -= cfg.economy.rerollCost;
     p.shopLocked = false; // pedir ofertas novas destrava (v0.15)
     this.rerollShop(p);
   }
@@ -437,7 +472,7 @@ export class Match {
    */
   private autoFillBoard(p: PlayerState): void {
     const cfg = loadConfig();
-    const limit = boardLimit(this.state.round);
+    const limit = this.boardLimit; // inclui o bônus do modificador (v0.16)
     const occupied = (): Set<string> => new Set(p.board.map((b) => `${b.cell.col},${b.cell.row}`));
 
     while (p.board.length < limit && p.bench.length > 0) {
@@ -560,6 +595,7 @@ export class Match {
     for (const p of this.alivePlayers()) {
       const interest = Math.min(Math.floor(p.elixir / cfg.economy.interestPer), cfg.economy.interestCap);
       p.elixir += cfg.economy.baseIncome + interest + this.traitIncome(p) + streakBonus(Math.abs(p.streak));
+      p.freeRerollsLeft = this.state.modifier.freeRerolls ?? 0; // recarrega os grátis (v0.16)
       if (!p.shopLocked) this.rerollShop(p); // loja travada persiste (segue reservada)
     }
     this.state.phase = 'prep';

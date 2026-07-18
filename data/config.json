@@ -48,6 +48,14 @@
   ],
   "poolCopies": { "1": 10, "2": 8, "3": 6, "4": 4 },
   "prep": { "seconds": 30 },
+  "matchModifiers": [
+    { "id": "padrao", "nome": "Padrão", "desc": "Partida padrão, sem modificador." },
+    { "id": "territorio", "nome": "Território Amplo", "desc": "+1 no limite de campo o tempo todo.", "board": 1 },
+    { "id": "ronrom", "nome": "Ronrom Livre", "desc": "1 reroll grátis por rodada.", "freeRerolls": 1 },
+    { "id": "vitrine", "nome": "Vitrine Farta", "desc": "A loja oferece 4 gatos em vez de 3.", "shopSlots": 1 },
+    { "id": "nove_vidas", "nome": "Nove Vidas", "desc": "Cada jogador começa com 15 de HP.", "playerHp": 5 },
+    { "id": "cofre", "nome": "Cofre Cheio", "desc": "+6 de elixir inicial.", "startElixir": 6 }
+  ],
   "bots": {
     "gulosoMaxRerolls": 3,
     "roladorMaxRerolls": 1,

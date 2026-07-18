@@ -286,6 +286,24 @@ HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **base(rodada)
 
 **Eliminações simultâneas (v0.3):** processadas em bloco ao fim da rodada; entre mortos na mesma rodada, fica com a pior colocação quem tiver menor HP final, depois menor HP antes do dano, depois maior índice de jogador.
 
+### 3.8 Modificadores de partida (v0.16)
+
+**1 regra global por partida**, sorteada pela **seed** do match (determinística; `Match` expõe `state.modifier`) e **aplicada aos 4 jogadores** — justa por construção, todo mundo joga sob a mesma regra. Revelada num banner no início, com chip persistente no HUD (toca para reexibir). É o eixo de *replayability* barato (o "evento seedado" que o trait Internet previa).
+
+**Vocabulário de efeitos** (fixo — cada um com um hook no `Match`; adicionar um modificador que combine efeitos existentes é só dado, `config.matchModifiers`):
+
+| efeito | hook |
+|---|---|
+| `board` +N | `match.boardLimit` (getter) |
+| `freeRerolls` +N/rodada | `reroll` usa o grátis antes do elixir; recarrega no `beginPrep` |
+| `shopSlots` +N | nº de ofertas em todo `rollShop` |
+| `playerHp` +N | HP inicial (`match.maxHp` getter) |
+| `startElixir` +N | elixir inicial |
+
+**Lista inicial (v0.16):** Padrão (nada) · Território Amplo (`board` +1) · Ronrom Livre (`freeRerolls` 1) · Vitrine Farta (`shopSlots` +1) · Nove Vidas (`playerHp` +5) · Cofre Cheio (`startElixir` +6). Só 1 é de economia (Cofre) — o resto é tabuleiro, loja e combate. A UI lê os **valores efetivos via getters** do Match (regra num lugar só, regra nº 1).
+
+**Medido (`balance` 1500 partidas):** como os 4 recebem o mesmo modificador, o **spread de perfis fica estável** (~3,3×) e **nenhuma unidade passa de 60%** (a batalha isolada nem usa a loja). O `streaker` dilui um pouco (~24 → 20%: alguns modificadores — Cofre, Nove Vidas — reduzem a vantagem do econ tardio) mas segue viável. Determinismo mantido (o sorteio é seedado).
+
 ---
 
 ## 4. Estrutura da partida

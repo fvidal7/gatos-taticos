@@ -7,7 +7,7 @@
 //  - CLIs: src/cli/node-data.ts (readFileSync);
 //  - UI:   src/ui/data-init.ts (import estático resolvido pelo Vite).
 
-import type { TraitDef, UnitDef } from './types.js';
+import type { MatchModifier, TraitDef, UnitDef } from './types.js';
 
 export interface GameConfig {
   grid: { cols: number; rows: number; rowsPerSide: number };
@@ -52,6 +52,8 @@ export interface GameConfig {
   shopOdds: { untilRound: number; odds: number[] }[];
   poolCopies: Record<string, number>;
   prep: { seconds: number };
+  /** modificadores globais de partida (GDD v0.16); 1 sorteado pela seed */
+  matchModifiers: MatchModifier[];
   bots: {
     gulosoMaxRerolls: number;
     roladorMaxRerolls: number;

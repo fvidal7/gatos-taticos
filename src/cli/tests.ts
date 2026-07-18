@@ -326,7 +326,9 @@ test('validação: célula duplicada e unidade desconhecida lançam erro', () =>
 
 const NO_BOTS = { isBot: [false, false, false, false] };
 
-const humanMatch = (seed = 7): Match => createMatch(seed, NO_BOTS);
+// Força o modificador 'padrao' (sem efeito) para os testes que assumem os
+// valores-base de config; testes de modificador passam um id explícito.
+const humanMatch = (seed = 7): Match => createMatch(seed, { ...NO_BOTS, modifierId: 'padrao' });
 
 const giveUnit = (m: Match, p: PlayerState, unitId: string, stars = 1) => {
   const u = { uid: m.state.nextUid++, unitId, stars };
@@ -445,6 +447,34 @@ test('lock: loja travada persiste na virada de rodada; reroll destrava', () => {
   p.elixir = 5;
   m.reroll(0);
   assert.equal(p.shopLocked, false, 'reroll destrava');
+});
+
+test('modificador: sorteio determinístico por seed; cada efeito aplica', () => {
+  const cfg = loadConfig();
+  assert.equal(createMatch(42, NO_BOTS).state.modifier.id, createMatch(42, NO_BOTS).state.modifier.id);
+  const cofre = createMatch(1, { ...NO_BOTS, modifierId: 'cofre' });
+  assert.equal(cofre.state.players[0].elixir, cfg.economy.startingElixir + 6);
+  const vidas = createMatch(1, { ...NO_BOTS, modifierId: 'nove_vidas' });
+  assert.equal(vidas.state.players[0].hp, cfg.player.startingHp + 5);
+  assert.equal(vidas.maxHp, cfg.player.startingHp + 5);
+  const vitrine = createMatch(1, { ...NO_BOTS, modifierId: 'vitrine' });
+  assert.equal(vitrine.state.players[0].shop.length, cfg.economy.shopSlots + 1);
+  assert.equal(vitrine.shopSlots, cfg.economy.shopSlots + 1);
+  const terr = createMatch(1, { ...NO_BOTS, modifierId: 'territorio' });
+  assert.equal(terr.boardLimit, boardLimit(terr.state.round) + 1);
+});
+
+test('modificador Ronrom: 1 reroll grátis por rodada, recarrega na virada', () => {
+  const m = createMatch(1, { ...NO_BOTS, modifierId: 'ronrom' });
+  const p = m.state.players[0];
+  assert.equal(p.freeRerollsLeft, 1);
+  p.elixir = 0; // sem elixir, o grátis ainda deixa rerolar
+  m.reroll(0);
+  assert.equal(p.freeRerollsLeft, 0);
+  assert.equal(p.elixir, 0); // não cobrou
+  assert.throws(() => m.reroll(0), /elixir/); // sem grátis e sem elixir
+  m.playRound();
+  assert.equal(p.freeRerollsLeft, 1); // recarrega na virada
 });
 
 test('compra inválida: sem elixir, slot vazio e banco cheio lançam erro', () => {

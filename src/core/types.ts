@@ -162,6 +162,9 @@ export interface PlayerState {
   // Cadeado da loja (GDD v0.15): travada, as ofertas persistem para a próxima
   // rodada (seguem reservadas do pool) em vez de rerolar; reroll destrava.
   shopLocked: boolean;
+  // Rerolls grátis restantes na rodada (modificador Ronrom Livre, v0.16);
+  // resetado no beginPrep para o valor do modificador.
+  freeRerollsLeft: number;
   placement: number | null; // 1º–4º quando definido
   // Sequência atual de resultados (GDD v0.13): >0 vitórias seguidas, <0 derrotas
   // seguidas, |streak| = tamanho; empate preserva. Alimenta o bônus de renda.
@@ -189,6 +192,21 @@ export interface RoundResult {
   eliminated: number[]; // ids eliminados nesta rodada, do pior para o melhor placement
 }
 
+// Modificador global da partida (GDD v0.16): 1 sorteado pela seed, aplicado aos
+// 4 jogadores. Cada campo numérico é um efeito opcional aplicado num hook do
+// Match; ausente = sem efeito. Adicionar um modificador que combine efeitos
+// existentes é só dado; um efeito-tipo novo pede código.
+export interface MatchModifier {
+  id: string;
+  nome: string;
+  desc: string;
+  board?: number; // + no limite de campo
+  freeRerolls?: number; // rerolls grátis por rodada
+  shopSlots?: number; // + no nº de ofertas
+  playerHp?: number; // + no HP inicial
+  startElixir?: number; // + no elixir inicial
+}
+
 export interface MatchState {
   seed: number;
   round: number;
@@ -197,6 +215,7 @@ export interface MatchState {
   pool: Record<string, number>; // unitId -> cópias restantes (compartilhado)
   nextUid: number;
   history: RoundResult[];
+  modifier: MatchModifier; // regra global da partida (v0.16)
 }
 
 export interface BattleResult {
