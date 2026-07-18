@@ -22,7 +22,7 @@ export function PlayerScout({ playerId, match, onClose }: Props) {
   const cfg = loadConfig();
   const { cols, rowsPerSide } = cfg.grid;
   const p = match.player(playerId);
-  const maxHp = cfg.player.startingHp;
+  const maxHp = match.maxHp; // efetivo (com modificador, v0.16)
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const r = width > 0 ? radiusForWidth(width, cols) : 0;
   const layout = hexLayout(cols, rowsPerSide, r);

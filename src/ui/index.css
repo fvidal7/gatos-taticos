@@ -276,6 +276,65 @@ button {
   transform: scale(0.92);
 }
 
+/* ── Modificador de partida (v0.16) ── */
+
+/* chip persistente: nome do modificador, toca para re-exibir o detalhe */
+.modifier-chip {
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 700;
+  color: #3a2500;
+  background: color-mix(in srgb, var(--accent) 80%, #fff);
+  border-radius: 9px;
+  padding: 3px 9px;
+  flex-shrink: 0;
+}
+
+/* banner de revelação no início da partida (some ao tocar/no tempo) */
+.modifier-reveal {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 55;
+  width: min(88vw, 320px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 55%);
+  animation: modifier-reveal 0.3s ease-out;
+}
+
+@keyframes modifier-reveal {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.9); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.modifier-reveal-tag {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+}
+
+.modifier-reveal-name {
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.modifier-reveal-desc {
+  font-size: 13px;
+  color: var(--text);
+}
+
 /* ── Traits ── */
 
 .traits-panel {
@@ -866,6 +925,14 @@ button {
 .btn-battle {
   background: var(--accent);
   color: #3a2500;
+}
+
+/* reroll grátis (modificador Ronrom Livre, v0.16) */
+.btn-reroll-free {
+  background: color-mix(in srgb, var(--ok) 26%, var(--bg-2));
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 800;
 }
 
 .shop-footer .btn-battle {

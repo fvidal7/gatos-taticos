@@ -3,7 +3,7 @@
 // expõe. O pareamento da rodada é determinístico (Match.pairings), então dá
 // para saber contra quem se vai jogar. Tocar abre o scout completo.
 
-import { loadConfig, unitById } from '../../core/data.js';
+import { unitById } from '../../core/data.js';
 import type { Match } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PlayerState } from '../../core/types.js';
@@ -32,7 +32,7 @@ interface Props {
 
 export function NextOpponent({ match, oppId, ghost, onScout }: Props) {
   const p = match.player(oppId);
-  const maxHp = loadConfig().player.startingHp;
+  const maxHp = match.maxHp; // efetivo (com modificador, v0.16)
   const carry = carryOf(p);
   const active = resolveTraits(
     p.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: b.cell })),

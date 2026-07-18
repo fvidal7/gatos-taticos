@@ -127,6 +127,9 @@ export function MatchScreen({ seed, onExit }: Props) {
   const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
   // novo limite de campo quando ele sobe (rodadas 3/5/7), para o banner
   const [boardUp, setBoardUp] = useState<number | null>(null);
+  // modificador da partida (v0.16): revelado no início e re-exibível pelo chip
+  const modifier = match.state.modifier;
+  const [revealMod, setRevealMod] = useState(modifier.id !== 'padrao');
   // dica de onboarding atual (uma por rodada, some ao tocar)
   const [tip, setTip] = useState<Tip | null>(null);
 
@@ -153,6 +156,12 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(() => setBoardUp(null), 2600);
     return () => clearTimeout(t);
   }, [boardUp]);
+
+  useEffect(() => {
+    if (!revealMod) return;
+    const t = setTimeout(() => setRevealMod(false), 3800);
+    return () => clearTimeout(t);
+  }, [revealMod]);
 
   // Ao abrir uma prep: mostra a 1ª dica ainda não vista cuja rodada mínima já
   // passou (uma por rodada — na dispensa some, e a próxima espera a virada).
@@ -327,7 +336,7 @@ export function MatchScreen({ seed, onExit }: Props) {
   return (
     <div className="match-screen">
       {ui.kind === 'battle' && !ui.ended ? (
-        <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} />
+        <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} maxHp={match.maxHp} />
       ) : (
         <PlayersBar
           players={hudOf(match.state.players)}
@@ -336,7 +345,13 @@ export function MatchScreen({ seed, onExit }: Props) {
           muted={muted}
           onToggleMute={toggleMute}
           damage={damageFlash}
+          maxHp={match.maxHp}
         />
+      )}
+      {modifier.id !== 'padrao' && (
+        <button className="modifier-chip" onClick={() => setRevealMod(true)} title={modifier.desc}>
+          ⚡ {modifier.nome}
+        </button>
       )}
       {ui.kind === 'battle' ? (
         <BattleView
@@ -447,6 +462,13 @@ export function MatchScreen({ seed, onExit }: Props) {
       )}
       {boardUp !== null && (
         <div className="board-up-banner">⬆ Campo aumentou para {boardUp}!</div>
+      )}
+      {revealMod && modifier.id !== 'padrao' && (
+        <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
+          <span className="modifier-reveal-tag">Modificador da partida</span>
+          <span className="modifier-reveal-name">⚡ {modifier.nome}</span>
+          <span className="modifier-reveal-desc">{modifier.desc}</span>
+        </div>
       )}
       {ui.kind === 'prep' && tip && (
         <div className="tip-coach" onClick={dismissTip}>

@@ -1,4 +1,4 @@
-import { loadConfig, unitById } from '../../core/data.js';
+import { unitById } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
 import { HUMAN } from '../state/useMatch.js';
 
@@ -21,11 +21,12 @@ interface Props {
   onToggleMute?(): void;
   /** dano sofrido por jogador nesta rodada → "−N" voando sobre o card */
   damage?: Record<number, number> | null;
+  /** HP máximo efetivo (com modificador de partida, v0.16) */
+  maxHp: number;
 }
 
 /** Barra superior: HP/avatar dos 4 jogadores + rodada (GDD §6). */
-export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute, damage }: Props) {
-  const maxHp = loadConfig().player.startingHp;
+export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute, damage, maxHp }: Props) {
   return (
     <header className="players-bar">
       {players.map((p) => {

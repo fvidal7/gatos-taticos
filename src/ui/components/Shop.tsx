@@ -150,8 +150,12 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
         >
           {locked ? '🔒' : '🔓'}
         </button>
-        <button className="btn btn-reroll" onClick={onReroll} disabled={player.elixir < cfg.economy.rerollCost}>
-          ↻ {cfg.economy.rerollCost}
+        <button
+          className={`btn btn-reroll${player.freeRerollsLeft > 0 ? ' btn-reroll-free' : ''}`}
+          onClick={onReroll}
+          disabled={player.freeRerollsLeft === 0 && player.elixir < cfg.economy.rerollCost}
+        >
+          ↻ {player.freeRerollsLeft > 0 ? 'grátis' : cfg.economy.rerollCost}
         </button>
         {mode === 'prep' ? (
           <button className="btn btn-battle" onClick={onBattle}>
