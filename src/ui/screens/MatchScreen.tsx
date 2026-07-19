@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { loadConfig, unitById } from '../../core/data.js';
 import { variedBot } from '../../core/bot.js';
-import { boardLimit } from '../../core/match.js';
+import { boardLimit, isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
@@ -328,6 +328,7 @@ export function MatchScreen({ seed, onExit }: Props) {
   // participante real quando é o `a` ou o `b` de uma luta não-fantasma.
   const nextOpp = (() => {
     if (ui.kind !== 'prep' || !me.alive) return null;
+    if (isPveRound(match.state.round)) return null; // rodada PvE: sem oponente-jogador
     const pr = match.pairings().find((p) => p.a === HUMAN || (p.b === HUMAN && !p.ghost));
     if (!pr) return null;
     return { id: pr.a === HUMAN ? pr.b : pr.a, ghost: pr.ghost };
@@ -357,9 +358,13 @@ export function MatchScreen({ seed, onExit }: Props) {
         <BattleView
           result={ui.battle.result}
           humanSide={humanSide}
-          title={`Você vs ${match.player(humanSide === 'A' ? ui.battle.pairing.b : ui.battle.pairing.a).nome}${
-            ui.battle.pairing.ghost ? ' 👻' : ''
-          }`}
+          title={
+            ui.battle.pairing.wave
+              ? `Você vs ${ui.battle.pairing.wave}` // rodada PvE (creeps)
+              : `Você vs ${match.player(humanSide === 'A' ? ui.battle.pairing.b : ui.battle.pairing.a).nome}${
+                  ui.battle.pairing.ghost ? ' 👻' : ''
+                }`
+          }
           onEnded={onBattleEnded}
           onDone={() => setUi({ kind: 'summary', round: ui.round })}
         />

@@ -17,6 +17,19 @@ export function RoundSummary({ round, match, onContinue }: Props) {
         <h2>Rodada {round.round}</h2>
         <ul className="summary-list">
           {round.battles.map((b, i) => {
+            // Rodada PvE (creeps): o oponente é a leva, não um jogador.
+            if (b.pairing.wave) {
+              return (
+                <li key={i} className="summary-line">
+                  <span>
+                    {nome(b.pairing.a)} vs {b.pairing.wave} 🐭
+                  </span>
+                  <span className="summary-result">
+                    {b.result.winner === 'A' ? 'venceu' : 'perdeu'}
+                  </span>
+                </li>
+              );
+            }
             const winner =
               b.result.winner === 'draw' ? null : b.result.winner === 'A' ? b.pairing.a : b.pairing.b;
             return (
