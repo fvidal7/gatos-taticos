@@ -8,7 +8,7 @@ import type { UnitPlacement } from '../core/types.js';
 export function randomBoard(seed: number, size = 5): UnitPlacement[] {
   const rng = createRng(seed);
   const cfg = loadConfig();
-  const units = loadUnits();
+  const units = loadUnits().filter((u) => !u.creep); // creeps não entram em boards aleatórios (v0.17)
 
   // células locais disponíveis (4 linhas × 5 colunas), embaralhadas
   const cells = rng.shuffle(

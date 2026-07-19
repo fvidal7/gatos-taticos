@@ -48,6 +48,22 @@
   ],
   "poolCopies": { "1": 10, "2": 8, "3": 6, "4": 4 },
   "prep": { "seconds": 30 },
+  "pve": {
+    "rounds": [1],
+    "damage": 0,
+    "winLootCost": 2,
+    "waves": [
+      {
+        "round": 1,
+        "nome": "Ratos de Rua",
+        "board": [
+          { "unitId": "rato", "cell": { "col": 2, "row": 0 } },
+          { "unitId": "rato", "cell": { "col": 1, "row": 0 } },
+          { "unitId": "pombo", "cell": { "col": 2, "row": 3 } }
+        ]
+      }
+    ]
+  },
   "matchModifiers": [
     { "id": "padrao", "nome": "Padrão", "desc": "Partida padrão, sem modificador." },
     { "id": "territorio", "nome": "Território Amplo", "desc": "+1 no limite de campo o tempo todo.", "board": 1 },

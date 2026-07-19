@@ -12,7 +12,7 @@
 
 import { simulateBattle, playerDamage } from './battle.js';
 import { resolveTraits } from './traits.js';
-import { loadConfig, unitById } from './data.js';
+import { loadConfig, loadUnits, unitById } from './data.js';
 import { createRng, type Rng } from './rng.js';
 import { createPool, rollShop, type Pool } from './shop.js';
 import type {
@@ -80,6 +80,24 @@ export function boardLimit(round: number): number {
   const cfg = loadConfig();
   const ups = cfg.player.boardLimitUpRounds.filter((r) => round >= r).length;
   return Math.min(cfg.player.boardLimitBase + ups, cfg.player.boardLimitMax);
+}
+
+// Sentinela de oponente PvE (leva de creeps) no Pairing.b (GDD v0.17).
+const CREEP = -2;
+
+/** A rodada é PvE (contra creeps)? (GDD v0.17) */
+export function isPveRound(round: number): boolean {
+  return loadConfig().pve.rounds.includes(round);
+}
+
+/** Leva de creeps da rodada PvE; lança se a rodada não tiver leva configurada. */
+function waveFor(round: number): { nome: string; board: UnitPlacement[] } {
+  const wave = loadConfig().pve.waves.find((w) => w.round === round);
+  if (!wave) throw new Error(`Rodada PvE ${round} sem leva configurada em config.pve.waves`);
+  return {
+    nome: wave.nome,
+    board: wave.board.map((c) => ({ unitId: c.unitId, stars: 1, cell: { ...c.cell } })),
+  };
 }
 
 export interface MatchOptions {
@@ -497,6 +515,80 @@ export class Match {
     }
   }
 
+  /** Batalhas PvP da rodada (pareamento round-robin com fantasma). */
+  private resolvePvpBattles(): PairingBattle[] {
+    const battles: PairingBattle[] = [];
+    for (const pairing of this.pairings()) {
+      const pa = this.player(pairing.a);
+      const pb = this.player(pairing.b);
+      const result = simulateBattle({
+        boardA: this.toPlacements(pa),
+        boardB: this.toPlacements(pb),
+      });
+      const dmg = playerDamage(result, this.state.round);
+      const damage = { a: dmg.A, b: pairing.ghost ? 0 : dmg.B }; // fantasma não recebe dano
+      pa.hp -= damage.a;
+      if (!pairing.ghost) pb.hp -= damage.b;
+      // Streak segue a mesma regra do dano: o solo conta pelo fantasma; o dono do
+      // fantasma só atualiza pela batalha real dele (por isso o `!ghost`).
+      pa.streak = bumpStreak(pa.streak, result.winner === 'A' ? 'win' : result.winner === 'draw' ? 'draw' : 'loss');
+      if (!pairing.ghost) {
+        pb.streak = bumpStreak(pb.streak, result.winner === 'B' ? 'win' : result.winner === 'draw' ? 'draw' : 'loss');
+      }
+      battles.push({ pairing, result, damage });
+    }
+    return battles;
+  }
+
+  /**
+   * Batalhas PvE (GDD v0.17): cada jogador vivo enfrenta a MESMA leva de creeps
+   * (lado B). Onboarding-safe — perder tira `config.pve.damage` (0) de HP e NÃO
+   * conta streak. O loot (unidade custo `winLootCost`) vai para TODOS,
+   * vencendo ou não: atrelá-lo à vitória inflava o flex (board forte vence e
+   * snowballa) e esmagava o streaker (board fraco perde e fica sem) — medido.
+   */
+  private resolvePveBattles(): PairingBattle[] {
+    const cfg = loadConfig();
+    const wave = waveFor(this.state.round);
+    const battles: PairingBattle[] = [];
+    for (const p of this.alivePlayers()) {
+      const result = simulateBattle({ boardA: this.toPlacements(p), boardB: wave.board });
+      const dmg = result.winner === 'A' ? 0 : cfg.pve.damage; // jogador é sempre o lado A
+      p.hp -= dmg;
+      if (cfg.pve.winLootCost > 0) this.grantLoot(p, cfg.pve.winLootCost); // loot p/ todos (v0.17)
+      battles.push({ pairing: { a: p.id, b: CREEP, ghost: false, wave: wave.nome }, result, damage: { a: dmg, b: 0 } });
+    }
+    return battles;
+  }
+
+  /** Dropa uma unidade jogável aleatória do custo `cost` (com estoque) ao jogador. */
+  private grantLoot(p: PlayerState, cost: number): void {
+    const candidates = loadUnits().filter((u) => !u.creep && u.custo === cost && this.state.pool[u.id] > 0);
+    if (candidates.length === 0) return; // sem estoque no pool: sem loot
+    const unitId = candidates[this.rng.int(candidates.length)].id;
+    this.state.pool[unitId] -= 1; // tira do pool (como uma compra)
+    this.grantUnit(p, unitId);
+  }
+
+  /** Entrega uma unidade (já tirada do pool): funde se completar par, senão vai
+   *  ao banco; banco cheio sem fusão devolve a cópia (loot perdido). */
+  private grantUnit(p: PlayerState, unitId: string): void {
+    const cfg = loadConfig();
+    const mergeTarget = this.instances(p)
+      .filter((u) => u.unitId === unitId && u.stars === 1)
+      .sort((a, b) => a.uid - b.uid)[0];
+    if (mergeTarget) {
+      mergeTarget.stars += 1;
+      this.cascadeMerge(p, mergeTarget);
+      return;
+    }
+    if (p.bench.length < cfg.player.benchSlots) {
+      p.bench.push({ uid: this.state.nextUid++, unitId, stars: 1 });
+      return;
+    }
+    this.state.pool[unitId] += 1; // banco cheio, sem fusão: devolve ao pool
+  }
+
   /**
    * Resolve a rodada (prep → battle): bots agem, o campo é completado com o
    * banco, batalhas rodam, dano é aplicado, eliminações e colocações são
@@ -519,26 +611,10 @@ export class Match {
     const aliveBefore = this.alivePlayers().length;
     const preHp = new Map(this.state.players.map((p) => [p.id, p.hp]));
 
-    const battles: PairingBattle[] = [];
-    for (const pairing of this.pairings()) {
-      const pa = this.player(pairing.a);
-      const pb = this.player(pairing.b);
-      const result = simulateBattle({
-        boardA: this.toPlacements(pa),
-        boardB: this.toPlacements(pb),
-      });
-      const dmg = playerDamage(result, this.state.round);
-      const damage = { a: dmg.A, b: pairing.ghost ? 0 : dmg.B }; // fantasma não recebe dano
-      pa.hp -= damage.a;
-      if (!pairing.ghost) pb.hp -= damage.b;
-      // Streak segue a mesma regra do dano: o solo conta pelo fantasma; o dono do
-      // fantasma só atualiza pela batalha real dele (por isso o `!ghost`).
-      pa.streak = bumpStreak(pa.streak, result.winner === 'A' ? 'win' : result.winner === 'draw' ? 'draw' : 'loss');
-      if (!pairing.ghost) {
-        pb.streak = bumpStreak(pb.streak, result.winner === 'B' ? 'win' : result.winner === 'draw' ? 'draw' : 'loss');
-      }
-      battles.push({ pairing, result, damage });
-    }
+    // Rodada PvE (contra creeps) ou PvP (contra outro jogador/fantasma).
+    const battles: PairingBattle[] = isPveRound(this.state.round)
+      ? this.resolvePveBattles()
+      : this.resolvePvpBattles();
 
     // ── Eliminações: processadas em bloco após todas as batalhas.
     // Pior colocação primeiro; desempate entre mortos simultâneos:

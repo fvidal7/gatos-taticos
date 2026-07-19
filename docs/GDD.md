@@ -304,6 +304,16 @@ HP inicial de cada jogador: **10**. Ao perder uma batalha: dano = **base(rodada)
 
 **Medido (`balance` 1500 partidas):** como os 4 recebem o mesmo modificador, o **spread de perfis fica estável** (~3,3×) e **nenhuma unidade passa de 60%** (a batalha isolada nem usa a loja). O `streaker` dilui um pouco (~24 → 20%: alguns modificadores — Cofre, Nove Vidas — reduzem a vantagem do econ tardio) mas segue viável. Determinismo mantido (o sorteio é seedado).
 
+### 3.9 Rodada PvE de abertura (v0.17)
+
+A **R1 é PvE**: cada jogador enfrenta a mesma **leva de creeps** (monstros neutros) em vez de outro jogador — onboarding suave, renda garantida e amortece o snowball de sorte do pareamento inicial. `config.pve.rounds` é uma lista (por ora `[1]`; dá para acrescentar respiros no meio sem código).
+
+- **Creeps** são unidades neutras em `units.json` com `creep: true`: têm stats para o combate, mas **custo 0, sem traits, e ficam FORA da loja/pool/boards aleatórios** (filtro em `createPool`/`randomBoard`; `rollShop` já os ignora por serem custo 0). Reusam todo o motor de batalha e o `UnitChip`. Leva da R1 = "Ratos de Rua" (2 Ratos + 1 Pombo).
+- **Onboarding-safe:** perder **não tira HP** (`pve.damage: 0`) e a rodada PvE **não conta streak** (o streak só começa no 1º PvP).
+- **Loot para TODOS** (vencendo ou não): uma unidade do custo `pve.winLootCost` (custo 2), sorteada do pool, com auto-fusão se completar par (banco cheio sem fusão devolve a cópia). *Atrelar o loot à vitória foi medido e descartado: inflava o flex (board forte vence e snowballa: 40→45%) e esmagava o streaker (board fraco perde e fica sem: 20→11%). Loot-para-todos remove a assimetria — streaker volta a ~20%, flex a ~41%.*
+- **Representação:** `Pairing` ganha `wave` (nome da leva) e `b = CREEP (-2)`; `resolveRound` ramifica em PvE. A UI toca como batalha normal (título "Você vs Ratos de Rua", creeps do lado B) e o resumo lista "X vs Ratos de Rua 🐭 venceu/perdeu".
+- **Medido:** a R1 PvE alonga a partida em ~1 rodada (mediana 8 → 9, ainda no alvo 8–12), sem quebrar o spread de perfis nem o teto de 60% por unidade. Determinismo mantido.
+
 ---
 
 ## 4. Estrutura da partida

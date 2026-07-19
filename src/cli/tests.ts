@@ -8,7 +8,7 @@ import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage, baseDamageForRound } from '../core/battle.js';
 import { initGameData, loadConfig, loadUnits, resetDataCache, traitById, unitById } from '../core/data.js';
-import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, type Match } from '../core/match.js';
+import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, isPveRound, type Match } from '../core/match.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
 import { randomBoard } from './gen.js';
@@ -377,18 +377,19 @@ test('streak: estende/reinicia/preserva e a renda ganha o bônus por sequência'
   assert.equal(streakBonus(first.at), first.bonus);
   assert.equal(streakBonus(last.at + 10), last.bonus); // acima do maior: usa o maior
 
-  // integração: p0 carrega e vence sempre (r1 pareia 0 vs 3, r2 pareia 0 vs 1)
+  // integração: pula a R1 (PvE não conta streak). r2 pareia 0 vs 1; r3, 0 vs 2.
   const m = humanMatch();
+  m.state.round = 2;
   const p0 = m.state.players[0];
   const strong = giveUnit(m, p0, 'maine_coon', 3);
   m.place(0, strong.uid, { col: 2, row: 0 });
   p0.elixir = 0;
-  m.playRound(); // streak 0→1; bônus de |1| = 0
+  m.playRound(); // r2: p0 vence p1 → streak 0→1; bônus de |1| = 0
   assert.equal(p0.streak, 1);
-  assert.equal(m.state.players[3].streak, -1); // perdeu para p0
+  assert.equal(m.state.players[1].streak, -1); // p1 perdeu para p0
   assert.equal(p0.elixir, cfg.economy.baseIncome);
   p0.elixir = 0;
-  m.playRound(); // streak 1→2; bônus entra
+  m.playRound(); // r3: streak 1→2; bônus entra
   assert.equal(p0.streak, 2);
   assert.equal(p0.elixir, cfg.economy.baseIncome + streakBonus(2));
 });
@@ -682,7 +683,8 @@ test('mergeOrSwap: cópias idênticas fundem (não trocam)', () => {
 });
 
 test('auto-fill: completa o campo com unidades do banco ao iniciar o round', () => {
-  const m = humanMatch(); // round 1 → limite de campo 3
+  const m = humanMatch();
+  m.state.round = 2; // r1 é PvE (dropa loot no banco); r2 em diante é PvP
   const p = m.state.players[0];
   for (let i = 0; i < 5; i++) giveUnit(m, p, 'frajola'); // 5 no banco, campo vazio
   m.state.players.forEach((pp) => (pp.hp = 10)); // ninguém morre na batalha
@@ -703,6 +705,27 @@ test('auto-fill: campo cheio não toca no banco (no-op)', () => {
   m.playRound();
   assert.equal(p.board.length, 3);
   assert.ok(p.bench.some((u) => u.uid === noBanco.uid), 'banco intacto');
+});
+
+test('PvE (R1): jogador vs creeps, sem streak/dano, loot custo-2 para todos', () => {
+  assert.ok(isPveRound(1)); // R1 é PvE
+  assert.ok(!isPveRound(2));
+  const m = humanMatch();
+  const p0 = m.state.players[0];
+  const strong = giveUnit(m, p0, 'maine_coon', 3); // board forte: vence os creeps
+  m.place(0, strong.uid, { col: 2, row: 0 });
+  const p1 = m.state.players[1]; // board vazio: perde para os creeps
+  m.state.players.forEach((pp) => (pp.hp = 10));
+  const round = m.resolveRound(); // R1 = PvE
+  const mine = round.battles.find((b) => b.pairing.a === 0)!;
+  assert.equal(mine.pairing.wave, 'Ratos de Rua'); // batalha PvE tem leva
+  assert.equal(mine.pairing.b, -2); // sentinela CREEP
+  assert.equal(mine.result.winner, 'A'); // p0 venceu os creeps
+  assert.equal(p0.streak, 0, 'PvE não conta streak');
+  assert.equal(p0.hp, 10, 'PvE não tira HP');
+  // loot para TODOS (vencendo ou não): p0 (venceu) E p1 (perdeu) ganham custo-2
+  assert.ok(p0.bench.some((u) => unitById(u.unitId).custo === 2), 'vencedor recebe loot');
+  assert.ok(p1.bench.some((u) => unitById(u.unitId).custo === 2), 'perdedor também recebe loot');
 });
 
 test('pareamento: 4 vivos → 2 duplas cobrindo todos, oponentes rodam', () => {
@@ -744,6 +767,7 @@ test('pareamento: 3 vivos → 1 dupla + fantasma com dono rodando; 2 vivos → d
 
 test('eliminação: HP ≤ 0 elimina, mortes simultâneas por desempate, partida termina', () => {
   const m = humanMatch();
+  m.state.round = 2; // r1 é PvE (sem dano); PvP a partir da r2
   const [p0, p1, p2, p3] = m.state.players;
   p2.hp = 1;
   p3.hp = 1;
@@ -765,20 +789,20 @@ test('eliminação: HP ≤ 0 elimina, mortes simultâneas por desempate, partida
 
 test('eliminação: unidades do eliminado voltam ao pool', () => {
   const m = humanMatch();
+  m.state.round = 2; // r1 é PvE; na r2 as duplas são (0 vs 1) e (2 vs 3)
   const [p0, p1, p2, p3] = m.state.players;
-  // rodada 1: duplas (0 vs 3) e (1 vs 2). p2 (fraco) perde para p1 (forte).
   const before = m.state.pool['persa'];
   const fraca = giveUnit(m, p2, 'persa', 2); // 2 cópias investidas
   m.state.pool['persa'] -= 2;
   m.place(2, fraca.uid, { col: 2, row: 0 });
-  const forte = giveUnit(m, p1, 'maine_coon', 3);
-  m.place(1, forte.uid, { col: 2, row: 0 });
+  const forte = giveUnit(m, p3, 'maine_coon', 3); // oponente de p2 na r2
+  m.place(3, forte.uid, { col: 2, row: 0 });
   p2.hp = 1; // perde a batalha e é eliminado
   p0.hp = 10;
-  p3.hp = 10; // empate entre eles, sobrevivem
+  p1.hp = 10; // empate entre eles, sobrevivem
   m.playRound();
   assert.ok(!p2.alive, 'p2 eliminado');
-  assert.ok(p1.alive);
+  assert.ok(p3.alive);
   assert.equal(m.state.pool['persa'], before); // as 2 cópias voltaram
   assert.equal(p2.board.length, 0);
 });

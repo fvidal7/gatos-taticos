@@ -26,6 +26,7 @@ export function createPool(): Pool {
   const cfg = loadConfig();
   const pool: Pool = {};
   for (const u of loadUnits()) {
+    if (u.creep) continue; // creeps de PvE ficam fora do pool/loja (v0.17)
     const copies = cfg.poolCopies[String(u.custo)];
     if (copies === undefined) {
       throw new Error(`config.poolCopies não define cópias para custo ${u.custo} (unidade "${u.id}")`);

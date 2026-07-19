@@ -13,6 +13,8 @@ export interface UnitDef {
   sprite?: string;
   /** arte alternativa a partir de 3★ (ex.: Bengal coberto de folhagem) */
   spriteStars3?: string;
+  /** monstro neutro de PvE (GDD v0.17): fora da loja/pool/boards aleatórios */
+  creep?: boolean;
 }
 
 export type TraitEffectType =
@@ -173,10 +175,13 @@ export interface PlayerState {
 
 // Pareamento de uma rodada. Quando ghost=true, o jogador `a` enfrenta uma
 // CÓPIA do tabuleiro de `b` (fantasma): só `a` pode perder HP nessa batalha.
+// Quando wave está presente (rodada PvE, GDD v0.17), `a` enfrenta a leva de
+// creeps `wave` e `b` é o sentinela CREEP.
 export interface Pairing {
   a: number;
   b: number;
   ghost: boolean;
+  wave?: string; // nome da leva PvE; ausente = batalha PvP
 }
 
 export interface PairingBattle {

@@ -54,6 +54,13 @@ export interface GameConfig {
   prep: { seconds: number };
   /** modificadores globais de partida (GDD v0.16); 1 sorteado pela seed */
   matchModifiers: MatchModifier[];
+  /** rodadas PvE contra creeps (GDD v0.17) */
+  pve: {
+    rounds: number[];
+    damage: number; // dano ao jogador que perde a leva (0 = onboarding-safe)
+    winLootCost: number; // custo da unidade dropada ao vencer (0 = sem loot)
+    waves: { round: number; nome: string; board: { unitId: string; cell: { col: number; row: number } }[] }[];
+  };
   bots: {
     gulosoMaxRerolls: number;
     roladorMaxRerolls: number;
