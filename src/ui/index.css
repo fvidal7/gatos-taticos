@@ -65,6 +65,7 @@ button {
 /* ── Tela de partida (layout vertical, GDD §6) ────────────────────────────── */
 
 .match-screen {
+  position: relative; /* âncora do .arena-backdrop */
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
@@ -73,6 +74,68 @@ button {
   gap: 6px;
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
   overflow: hidden;
+}
+
+/* ── Identidade da arena: cena de telhado noturno (GDD-tema) ──────────────────
+   Camada decorativa em z-index -1: pinta acima do fundo do body e ABAIXO de
+   todo o conteúdo em fluxo (HUD, tabuleiro, painéis). Zero peso — só CSS. */
+.arena-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  /* céu noturno + estrelas */
+  background:
+    radial-gradient(1.5px 1.5px at 18% 11%, #ffffffcc, transparent),
+    radial-gradient(1.5px 1.5px at 62% 7%, #ffffff99, transparent),
+    radial-gradient(1.5px 1.5px at 82% 15%, #ffffff88, transparent),
+    radial-gradient(1.5px 1.5px at 38% 17%, #ffffff77, transparent),
+    radial-gradient(1.5px 1.5px at 73% 21%, #ffffff66, transparent),
+    radial-gradient(1.5px 1.5px at 28% 26%, #ffffff55, transparent),
+    linear-gradient(#130b26 0%, #1c1338 42%, #241a44 100%);
+}
+
+/* lua com halo suave, alto à direita */
+.ab-moon {
+  position: absolute;
+  top: 6%;
+  right: 15%;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #f2ead0;
+  box-shadow: 0 0 28px 10px rgb(242 234 208 / 18%);
+}
+
+/* silhueta de skyline atrás do tabuleiro, com janelas acesas (âmbar).
+   O clip-path recorta os prédios; os pontos de janela são recortados junto. */
+.ab-skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 44%;
+  height: 22%;
+  background:
+    radial-gradient(2px 2px at 9% 62%, #ffcf7a, transparent),
+    radial-gradient(2px 2px at 25% 70%, #ffcf7abb, transparent),
+    radial-gradient(2px 2px at 44% 63%, #ffcf7a, transparent),
+    radial-gradient(2px 2px at 62% 74%, #ffcf7aaa, transparent),
+    radial-gradient(2px 2px at 80% 66%, #ffcf7a, transparent),
+    #100a22;
+  clip-path: polygon(
+    0 45%, 6% 45%, 6% 28%, 13% 28%, 13% 50%, 22% 50%, 22% 34%, 30% 34%,
+    30% 55%, 40% 55%, 40% 30%, 48% 30%, 48% 48%, 57% 48%, 57% 38%, 66% 38%,
+    66% 58%, 76% 58%, 76% 36%, 85% 36%, 85% 52%, 93% 52%, 93% 42%, 100% 42%,
+    100% 100%, 0 100%
+  );
+}
+
+/* vinheta: foca o centro (onde fica o tabuleiro) e funde as bordas no fundo */
+.ab-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 82% 60% at 50% 46%, transparent 42%, rgb(12 7 26 / 55%) 100%);
 }
 
 /* ── PlayersBar ── */

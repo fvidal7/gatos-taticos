@@ -335,6 +335,13 @@ export function MatchScreen({ seed, onExit }: Props) {
 
   return (
     <div className="match-screen">
+      {/* Identidade da arena: cena de telhado noturno atrás de tudo (z-index -1).
+          Puramente decorativa — não interage com o jogo. */}
+      <div className="arena-backdrop" aria-hidden="true">
+        <div className="ab-moon" />
+        <div className="ab-skyline" />
+        <div className="ab-vignette" />
+      </div>
       {ui.kind === 'battle' && !ui.ended ? (
         <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} maxHp={match.maxHp} />
       ) : (
