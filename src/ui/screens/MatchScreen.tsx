@@ -339,7 +339,6 @@ export function MatchScreen({ seed, onExit }: Props) {
           Puramente decorativa — não interage com o jogo. */}
       <div className="arena-backdrop" aria-hidden="true">
         <div className="ab-moon" />
-        <div className="ab-skyline" />
         <div className="ab-vignette" />
       </div>
       {ui.kind === 'battle' && !ui.ended ? (

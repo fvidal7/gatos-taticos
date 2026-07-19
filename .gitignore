@@ -5,5 +5,8 @@ dist/
 # resultado de tools/cut_sprites_pixel.py, versionado em assets/sprites/
 assets/sprites-novos/
 
+# fontes de backdrop do Gemini (PNGs pesados); só o WebP em public/arena/ entra
+assets/arena/
+
 .vercel
 .env*

@@ -60,10 +60,12 @@ export function PrepBoard({ player, boardLimit, onDragStart, dropCell, mergeUid,
 
   return (
     <div className="board-wrap">
-      <div className="board-count">
-        campo {player.board.length}/{boardLimit}
-      </div>
+      {/* board-wrap cresce (flex:1) e centraliza o board; o contador vive DENTRO
+          do .board para acompanhá-lo ao centralizar (senão flutuaria no topo). */}
       <div ref={ref} className="board" style={{ height: layout.height || undefined }}>
+        <div className="board-count">
+          campo {player.board.length}/{boardLimit}
+        </div>
         {width > 0 &&
           cells.map((cell) => {
             const { x, y } = localCellCenter(cell, layout, rowsPerSide);

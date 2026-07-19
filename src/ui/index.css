@@ -96,39 +96,21 @@ button {
     linear-gradient(#130b26 0%, #1c1338 42%, #241a44 100%);
 }
 
-/* lua com halo suave, alto à direita */
+/* lua com halo suave — menor, tom frio e crateras sutis, puxada pra dentro do
+   céu (longe do canto/mute) para não ler como elemento de UI. */
 .ab-moon {
   position: absolute;
-  top: 6%;
-  right: 15%;
-  width: 46px;
-  height: 46px;
+  top: 8%;
+  right: 22%;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: #f2ead0;
-  box-shadow: 0 0 28px 10px rgb(242 234 208 / 18%);
-}
-
-/* silhueta de skyline atrás do tabuleiro, com janelas acesas (âmbar).
-   O clip-path recorta os prédios; os pontos de janela são recortados junto. */
-.ab-skyline {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 44%;
-  height: 22%;
   background:
-    radial-gradient(2px 2px at 9% 62%, #ffcf7a, transparent),
-    radial-gradient(2px 2px at 25% 70%, #ffcf7abb, transparent),
-    radial-gradient(2px 2px at 44% 63%, #ffcf7a, transparent),
-    radial-gradient(2px 2px at 62% 74%, #ffcf7aaa, transparent),
-    radial-gradient(2px 2px at 80% 66%, #ffcf7a, transparent),
-    #100a22;
-  clip-path: polygon(
-    0 45%, 6% 45%, 6% 28%, 13% 28%, 13% 50%, 22% 50%, 22% 34%, 30% 34%,
-    30% 55%, 40% 55%, 40% 30%, 48% 30%, 48% 48%, 57% 48%, 57% 38%, 66% 38%,
-    66% 58%, 76% 58%, 76% 36%, 85% 36%, 85% 52%, 93% 52%, 93% 42%, 100% 42%,
-    100% 100%, 0 100%
-  );
+    radial-gradient(circle at 40% 38%, rgb(70 66 96 / 30%) 0 2px, transparent 3px),
+    radial-gradient(circle at 64% 58%, rgb(70 66 96 / 24%) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 32% 64%, rgb(70 66 96 / 18%) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 42% 40%, #eef0f6, #d8dae6 68%, #c2c4d4);
+  box-shadow: 0 0 20px 6px rgb(224 226 240 / 15%);
 }
 
 /* vinheta: foca o centro (onde fica o tabuleiro) e funde as bordas no fundo */
@@ -489,7 +471,13 @@ button {
 
 .board-wrap {
   position: relative;
-  flex-shrink: 0;
+  /* cresce para preencher o espaço da prep (tabuleiro de 4 linhas é baixo) e
+     CENTRALIZA o board — some o vão morto entre banco e loja, vira respiro. */
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .board-count {
