@@ -1368,21 +1368,57 @@ button {
 /* ── Home ── */
 
 .home-screen {
+  position: relative;
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
+  overflow: hidden;
+  /* pátio noturno ilustrado (pixel art) como fundo da Home — aparece inteiro,
+     sem tabuleiro por cima. Overlay escuro garante contraste do conteúdo.
+     Os filhos são posicionados em absoluto (título no topo, herói sobre o piso
+     do pátio, ações embaixo) para o gato "pisar" no chão vazio da cena. */
+  background-color: #160f2b; /* fallback enquanto o WebP carrega */
+  background-image:
+    linear-gradient(rgb(16 10 34 / 36%), rgb(18 11 38 / 60%)),
+    url(/arena/home.webp);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.home-header {
+  position: absolute;
+  top: 14%;
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 24px;
+  gap: 6px;
+  padding: 0 24px;
+  text-align: center;
 }
 
+.home-actions {
+  position: absolute;
+  bottom: 6%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+/* herói sobre o piso vazio do pátio (fundo); centro em ~67% da altura = pés no
+   chão, estátua/janela emoldurando acima. Ajuste o `top` para subir/descer. */
 .home-hero {
-  position: relative;
-  width: 168px;
-  height: 168px;
+  position: absolute;
+  top: 67%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 176px;
+  height: 176px;
   display: grid;
   place-items: center;
 }
@@ -1408,13 +1444,7 @@ button {
   font-size: 28px;
   font-weight: 900;
   letter-spacing: 1px;
-}
-
-.home-sub {
-  font-size: 13px;
-  color: var(--text-dim);
-  text-align: center;
-  max-width: 260px;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 78%);
 }
 
 .home-play {

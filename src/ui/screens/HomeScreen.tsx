@@ -26,21 +26,25 @@ export function HomeScreen({ onPlay }: Props) {
 
   return (
     <div className="home-screen">
+      <div className="home-header">
+        <h1 className="home-title">Gatos Táticos</h1>
+      </div>
+      {/* herói posicionado sobre o piso vazio do pátio (fundo) — ver .home-hero */}
       <div className="home-hero">
         <img className="home-hero-img" src={`/sprites/${hero.sprite}`} alt="" draggable={false} />
       </div>
-      <h1 className="home-title">Gatos Táticos</h1>
-      <p className="home-sub">4 jogadores · compre, posicione, funda — a batalha é automática</p>
-      <button className="btn btn-battle home-play" onClick={play}>
-        Jogar
-      </button>
-      <input
-        className="home-seed"
-        inputMode="numeric"
-        placeholder="seed (opcional)"
-        value={seedText}
-        onChange={(e) => setSeedText(e.target.value)}
-      />
+      <div className="home-actions">
+        <button className="btn btn-battle home-play" onClick={play}>
+          Jogar
+        </button>
+        <input
+          className="home-seed"
+          inputMode="numeric"
+          placeholder="seed (opcional)"
+          value={seedText}
+          onChange={(e) => setSeedText(e.target.value)}
+        />
+      </div>
     </div>
   );
 }
