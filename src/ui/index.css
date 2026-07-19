@@ -150,6 +150,32 @@ button {
   color: #fff;
 }
 
+/* marca o próximo oponente: ⚔️ no canto esquerdo do card (oposto à streak,
+   à direita), pulsando de leve para chamar o olhar. Só na prep. */
+.player-next-opp {
+  position: absolute;
+  top: -7px;
+  left: -5px;
+  z-index: 5;
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 3px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--danger) 32%, var(--bg-2));
+  border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent);
+  pointer-events: none;
+  animation: next-opp-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes next-opp-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-next-opp { animation: none; }
+}
+
 /* card treme e pisca vermelho quando o jogador apanha */
 .player-hurt {
   animation: player-shake 0.5s ease-in-out;
@@ -410,36 +436,6 @@ button {
   font-size: 10px;
   color: var(--text-dim);
   z-index: 2;
-}
-
-/* mini-timeline: marcos de rodada (início + aumentos de campo). Passados
-   acesos, atual destacado. */
-.round-track {
-  position: absolute;
-  top: -3px;
-  left: 2px;
-  z-index: 2;
-  display: flex;
-  gap: 4px;
-  align-items: center;
-}
-
-.rt-node {
-  font-size: 9px;
-  font-weight: 700;
-  color: var(--text-dim);
-  opacity: 0.5;
-  white-space: nowrap;
-}
-
-.rt-node.rt-on {
-  opacity: 1;
-  color: var(--accent);
-}
-
-.rt-node.rt-now {
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 /* banner de "campo aumentou" (rodadas 3/5/7) */
@@ -1609,70 +1605,6 @@ button {
 .tdetails-member-cost {
   color: var(--elixir);
   font-weight: 700;
-}
-
-/* ── Próximo oponente (preview na prep, ocupa o espaço morto) ── */
-
-.next-opp {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  background: color-mix(in srgb, var(--danger) 8%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--danger) 30%, var(--line));
-  border-radius: 12px;
-  padding: 7px 10px;
-}
-
-.next-opp .player-avatar {
-  width: 30px;
-  height: 30px;
-}
-
-.next-opp-label {
-  font-size: 9px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--danger);
-  flex-shrink: 0;
-}
-
-.next-opp-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.next-opp-name {
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.next-opp-sub {
-  font-size: 10px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.next-opp-trait {
-  font-weight: 700;
-  margin-right: 4px;
-}
-
-.next-opp-cta {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-dim);
-  flex-shrink: 0;
 }
 
 /* ── Onboarding: coach de dica (some ao tocar) ── */

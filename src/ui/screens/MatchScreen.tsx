@@ -13,7 +13,6 @@ import { PrepBoard } from '../components/PrepBoard.js';
 import { Bench } from '../components/Bench.js';
 import { Shop } from '../components/Shop.js';
 import { BattleView } from '../components/BattleView.js';
-import { NextOpponent } from '../components/NextOpponent.js';
 import { RoundSummary } from '../components/RoundSummary.js';
 import { UnitChip } from '../components/UnitChip.js';
 import { UnitDetails } from '../components/UnitDetails.js';
@@ -74,7 +73,7 @@ interface Tip {
 const TIPS: Tip[] = [
   { id: 'buy', round: 1, text: 'Arraste um gato da loja para o campo — comprar e posicionar num gesto.' },
   { id: 'traits', round: 1, text: 'Traits ativam com gatos distintos. Toque num chip para ver o bônus.' },
-  { id: 'scout', round: 2, text: 'Toque num jogador no topo (ou no "Próximo") para espiar o tabuleiro dele.' },
+  { id: 'scout', round: 2, text: 'Toque num jogador no topo para espiar o tabuleiro dele. O ⚔️ marca seu próximo oponente.' },
   { id: 'merge', round: 3, text: 'A 2ª cópia de um gato funde sozinha (★★). O selo ★↑ na loja te avisa.' },
 ];
 const TIPS_KEY = 'gatos:tips';
@@ -347,6 +346,8 @@ export function MatchScreen({ seed, onExit }: Props) {
           onToggleMute={toggleMute}
           damage={damageFlash}
           maxHp={match.maxHp}
+          nextOppId={nextOpp?.id ?? null}
+          nextOppGhost={nextOpp?.ghost ?? false}
         />
       )}
       {modifier.id !== 'padrao' && (
@@ -374,7 +375,6 @@ export function MatchScreen({ seed, onExit }: Props) {
           <PrepBoard
             player={me}
             boardLimit={match.boardLimit}
-            round={match.state.round}
             onDragStart={start}
             dropCell={dropCell}
             mergeUid={mergeUid}
@@ -391,14 +391,6 @@ export function MatchScreen({ seed, onExit }: Props) {
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
         pulseUid={pulse?.uid ?? null}
       />
-      {ui.kind === 'prep' && nextOpp && (
-        <NextOpponent
-          match={match}
-          oppId={nextOpp.id}
-          ghost={nextOpp.ghost}
-          onScout={() => scout(nextOpp.id)}
-        />
-      )}
       {(ui.kind === 'prep' || ui.kind === 'battle') && (
         <Shop
           player={me}

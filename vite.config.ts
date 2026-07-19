@@ -22,5 +22,5 @@ export default defineConfig({
       },
     }),
   ],
-  server: { port: 5173 },
+  server: { port: Number(process.env.PORT) || 5173 },
 });

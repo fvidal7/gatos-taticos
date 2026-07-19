@@ -23,10 +23,14 @@ interface Props {
   damage?: Record<number, number> | null;
   /** HP máximo efetivo (com modificador de partida, v0.16) */
   maxHp: number;
+  /** id do próximo oponente → marca o card com ⚔️ na prep (null fora dela) */
+  nextOppId?: number | null;
+  /** o próximo oponente é um fantasma (só reflete no tooltip do ⚔️) */
+  nextOppGhost?: boolean;
 }
 
 /** Barra superior: HP/avatar dos 4 jogadores + rodada (GDD §6). */
-export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute, damage, maxHp }: Props) {
+export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute, damage, maxHp, nextOppId, nextOppGhost }: Props) {
   return (
     <header className="players-bar">
       {players.map((p) => {
@@ -46,6 +50,14 @@ export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute
             >
               {p.streak > 0 ? '🔥' : '💧'}
               {Math.abs(p.streak)}
+            </span>
+          )}
+          {p.alive && p.id === nextOppId && (
+            <span
+              className="player-next-opp"
+              title={nextOppGhost ? 'Seu próximo oponente (fantasma)' : 'Seu próximo oponente'}
+            >
+              ⚔️
             </span>
           )}
           <div className="player-avatar">

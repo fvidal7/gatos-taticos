@@ -38,7 +38,6 @@ export function localCellCenter(
 interface Props {
   player: PlayerState;
   boardLimit: number;
-  round: number;
   onDragStart(e: React.PointerEvent, payload: DragPayload): void;
   dropCell: Cell | null;
   mergeUid: number | null;
@@ -46,11 +45,9 @@ interface Props {
   pulseUid: number | null;
 }
 
-export function PrepBoard({ player, boardLimit, round, onDragStart, dropCell, mergeUid, draggingUid, pulseUid }: Props) {
+export function PrepBoard({ player, boardLimit, onDragStart, dropCell, mergeUid, draggingUid, pulseUid }: Props) {
   const cfg = loadConfig();
   const { cols, rowsPerSide } = cfg.grid;
-  // marcos de progressão: início + rodadas em que o campo aumenta (3/5/7)
-  const milestones = [1, ...cfg.player.boardLimitUpRounds];
   const [ref, width] = useElementWidth<HTMLDivElement>();
 
   const r = width > 0 ? radiusForWidth(width, cols) : 0;
@@ -63,17 +60,6 @@ export function PrepBoard({ player, boardLimit, round, onDragStart, dropCell, me
 
   return (
     <div className="board-wrap">
-      <div className="round-track" title="Rodada e aumentos do campo (R3/R5/R7)">
-        {milestones.map((r, i) => (
-          <span
-            key={r}
-            className={`rt-node${round >= r ? ' rt-on' : ''}${round === r ? ' rt-now' : ''}`}
-          >
-            R{r}
-            {i > 0 && '▲'}
-          </span>
-        ))}
-      </div>
       <div className="board-count">
         campo {player.board.length}/{boardLimit}
       </div>
