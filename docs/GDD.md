@@ -232,34 +232,36 @@ Todos os efeitos são multiplicadores de atributo, eventos de início de batalha
 |---|---|---|---|---|---|---|
 | Caramelo | 1 | Rua/Arranhador | 500 | 55 | 1,0 | 1 |
 | Frajolinha | 1 | Rua/Bola de Pelo | 700 | 40 | 0,7 | 1 |
-| Zé Matin | 1 | Selvagem/Arranhador | 420 | 45 | 1,2 | 1 |
-| Pinsher Felino | 1 | Burguês/Arranhador | 450 | 50 | 1,0 | 1 |
+| Bengal | 1 | Selvagem/Caçador | 430 | 46 | 0,85 | 3 |
+| Neko | 1 | Burguês/Dorminhoco | 450 | 44 | 0,9 | 3 |
 | Telhudo | 2 | Rua/Caçador | 500 | 60 | 0,9 | 3 |
-| Bengal | 2 | Selvagem/Caçador | 550 | 70 | 0,85 | 3 |
 | Siamês | 2 | Burguês/Caçador | 550 | 65 | 0,85 | 3 |
 | Sombra | 2 | Místico/Arranhador | 560 | 72 | 0,95 | 1 |
+| Zé Matin | 2 | Selvagem/Arranhador | 520 | 58 | 1,15 | 1 |
 | Persa | 3 | Burguês/Bola de Pelo | 1400 | 60 | 0,6 | 1 |
 | Savannah | 3 | Selvagem/Dorminhoco | 750 | 95 | 1,0 | 1 |
-| Neko | 3 | Burguês/Dorminhoco | 700 | 85 | 0,9 | 3 |
 | Fantasma | 3 | Místico/Bola de Pelo | 1350 | 58 | 0,6 | 1 |
 | Ragdoll | 3 | Místico/Dorminhoco | 950 | 85 | 0,85 | 1 |
+| Pinsher Felino | 3 | Burguês/Arranhador | 900 | 78 | 1,05 | 1 |
 | Chibiu | 4 | Selvagem/Bola de Pelo | 1600 | 110 | 0,8 | 1 |
 | Jerred | 4 | Rua/Dorminhoco | 1750 | 100 | 0,8 | 1 |
 | Najia | 4 | Místico/Caçador | 800 | 100 | 0,9 | 3 |
 
 Matriz 4×4 — cada célula Origem×Classe é um gato único, fechando 4 membros por trait sem duplicatas. Os nomes são display-only (`data/units.json`); os `id` são a chave estável.
 
-A distribuição de custos do elenco é **4×c1, 4×c2, 5×c3, 3×c4** (soma 39), e ela cai de forma desigual sobre os traits — o Arranhador herdou três custo-1 e o Dorminhoco, três custo-3 e um custo-4:
+A distribuição de tiers do elenco é **4×c1, 4×c2, 5×c3, 3×c4** (soma 39). Até a v0.17 ela caía de forma **desigual sobre as classes** — o Arranhador herdara três custo-1 e o Dorminhoco, três custo-3 e um custo-4 — enquanto as origens já vinham espalhadas pela curva. A **v0.18** corrige isso (ver nota abaixo); matriz atual:
 
 | | Arranhador | Bola de Pelo | Caçador | Dorminhoco | **soma** |
 |---|---|---|---|---|---|
 | **Rua** | Caramelo 1 | Frajolinha 1 | Telhudo 2 | Jerred 4 | **8** |
-| **Selvagem** | Zé Matin 1 | Chibiu 4 | Bengal 2 | Savannah 3 | **10** |
-| **Burguês** | Pinsher 1 | Persa 3 | Siamês 2 | Neko 3 | **9** |
+| **Selvagem** | Zé Matin 2 | Chibiu 4 | Bengal 1 | Savannah 3 | **10** |
+| **Burguês** | Pinsher 3 | Persa 3 | Siamês 2 | Neko 1 | **9** |
 | **Místico** | Sombra 2 | Fantasma 3 | Najia 4 | Ragdoll 3 | **12** |
-| **soma** | **5** | **11** | **10** | **13** | 39 |
+| **soma** | **8** | **11** | **9** | **11** | 39 |
 
-**Winrate por unidade: critério ATENDIDO ✓** — as 16 ficam dentro de 40–60% em batalha isolada (Jerred/Chibiu 57,9% no topo, Pinsher 43,0% no piso). Ao contrário do winrate por trait, essa medida não sofre o viés de custo: é a própria unidade que está sendo medida.
+**Redistribuição de custos por classe (v0.18).** *Problema:* as classes estavam estratificadas por custo (Arranhador todo barato — 3×c1; Dorminhoco todo caro), enquanto as origens já se espalhavam. Como a loja das rodadas 1–2 é 80% c1 e 3 dos 4 c1 eram Arranhador, o início de toda partida degenerava em ✓3 Arranhador de graça, e as classes caras (Dorminhoco) só apareciam tarde. *Correção:* duas trocas de custo **dentro da mesma origem** — Zé Matin ↔ Bengal (Selvagem) e Pinsher ↔ Neko (Burguês) —, preservando as somas por origem e a distribuição de tiers (4/4/5/3). Só as somas por **classe** mudam: **5/11/10/13 → 8/11/9/11** (amplitude 2,6× → 1,4×). Custo-1 passa a ser **1 de cada classe** (Caramelo arr · Frajolinha bola · Bengal caçador · Neko dorminhoco). *Medido (`npm run balance`):* Arranhador ✓2 deixa de flodar — ativação 41,6%, em linha com Caçador 41,4% / Rua 39,9% — e vira a trait de menor contribuição; o **streaker** (régua do eixo econômico) fica intacto em 22,4%; as 16 unidades seguem em 40–60% isolado; determinism PASS. *Ajuste fino aberto:* Neko (c1) saiu o mais fraco (23,4% de 1º) e Pinsher (c3) o c3 mais forte (40,7%). Consistente com o achado v0.12 (espalhar custo favorece o flex e não conserta o eixo de trait — colecionador ~9% neste 1-seed): esta mudança ataca a **mesmice do início e a equidade entre classes**, é **ortogonal** à viabilidade do ✓4 (§8.2). Efeito colateral de design: com cada trait agora espalhada por tiers, completar ✓3 exige juntar unidades de custos diferentes, e o **4º membro** (tier distinto) vira splash pela **outra** trait dele — a "sobra" do ✓3 vira flexibilidade, não desperdício.
+
+**Winrate por unidade: critério ATENDIDO ✓** — as 16 ficam dentro de 40–60% em batalha isolada (Jerred/Chibiu ~58% no topo, Caramelo 45,3% no piso). Ao contrário do winrate por trait, essa medida não sofre o viés de custo: é a própria unidade que está sendo medida.
 
 #### Roadmap de conteúdo (3.7)
 

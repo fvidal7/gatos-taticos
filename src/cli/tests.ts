@@ -971,7 +971,7 @@ test('flex: mesmo valor total que o rolador, mas trait desempata a escalação',
     giveUnit(m, p, 'maine_coon'); // c4 selvagem+bola   → valor 4
     giveUnit(m, p, 'persa'); // c3 burgues+bola    → valor 3
     giveUnit(m, p, 'vira_lata'); // c1 rua+arranhador  → valor 1, uid menor
-    giveUnit(m, p, 'gato_do_mato'); // c1 selvagem+arranhador → valor 1, fecha Selvagem ✓2
+    giveUnit(m, p, 'bengal'); // c1 selvagem+caçador → valor 1, fecha Selvagem ✓2
     return { m, p };
   };
   const teamOf = (profile: 'rolador' | 'flex') => {
@@ -992,7 +992,7 @@ test('flex: mesmo valor total que o rolador, mas trait desempata a escalação',
     'flex nunca sacrifica valor bruto — trait só decide empate',
   );
   assert.ok(
-    flex.some((u) => u.unitId === 'gato_do_mato'),
+    flex.some((u) => u.unitId === 'bengal'),
     'flex desempata pela unidade que fecha Selvagem ✓2',
   );
   assert.ok(
