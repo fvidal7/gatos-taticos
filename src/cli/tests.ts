@@ -9,6 +9,8 @@ import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage, baseDamageForRound } from '../core/battle.js';
 import { initGameData, loadConfig, loadUnits, resetDataCache, traitById, unitById } from '../core/data.js';
 import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, isPveRound, type Match } from '../core/match.js';
+import { applyAction } from '../core/actions.js';
+import { viewFor } from '../core/view.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
 import { randomBoard } from './gen.js';
@@ -1080,6 +1082,72 @@ test('determinismo de partida: mesma seed → mesmo estado final', () => {
     return JSON.stringify(m.state);
   };
   assert.equal(play(1234), play(1234));
+});
+
+// ── Fase 4: protocolo de ações e visão por jogador ──────────────────────────
+// applyAction e viewFor são a costura do servidor autoritativo: o cliente manda
+// uma ação, o servidor aplica e rebroadcasta a visão. Aqui garantimos que (a)
+// aplicar via protocolo é idêntico a chamar o método, e (b) a visão esconde o
+// privado dos adversários e é serializável (JSON).
+
+test('actions: applyAction é idêntico a chamar os métodos de Match', () => {
+  const seed = 777;
+  const viaMethods = humanMatch(seed);
+  const viaActions = humanMatch(seed);
+
+  // Mesma sequência pelos dois caminhos. Matches idênticos e determinísticos →
+  // o uid comprado é o mesmo dos dois lados, então reusar u.uid é seguro.
+  viaMethods.reroll(0);
+  const u = viaMethods.buy(0, 0);
+  viaMethods.place(0, u.uid, { col: 2, row: 0 });
+  viaMethods.setShopLock(0, true);
+
+  applyAction(viaActions, 0, { type: 'reroll' });
+  applyAction(viaActions, 0, { type: 'buy', slot: 0 });
+  applyAction(viaActions, 0, { type: 'place', uid: u.uid, cell: { col: 2, row: 0 } });
+  applyAction(viaActions, 0, { type: 'setShopLock', locked: true });
+
+  assert.equal(JSON.stringify(viaMethods.state), JSON.stringify(viaActions.state));
+});
+
+test('actions: ação inválida propaga o Error do core (fase e validação)', () => {
+  const m = humanMatch(778);
+  m.resolveRound(); // sai de 'prep' → posicionar fica indisponível
+  assert.throws(() => applyAction(m, 0, { type: 'place', uid: 1, cell: { col: 0, row: 0 } }), /fase/i);
+});
+
+test('view: viewFor esconde o privado dos adversários e expõe o do dono', () => {
+  const m = humanMatch(999);
+  m.buy(0, 0); // dá algum estado privado ao jogador 0
+  const v = viewFor(m, 0);
+
+  assert.equal(v.you, 0);
+  assert.equal(v.players.length, 4);
+  assert.equal(v.round, 1);
+  assert.equal(typeof v.boardLimit, 'number');
+  assert.ok(v.pool && typeof v.pool === 'object'); // pool é compartilhado
+
+  const me = v.players[0];
+  assert.ok(me.self);
+  assert.equal(typeof me.elixir, 'number');
+  assert.ok(Array.isArray(me.bench) && Array.isArray(me.shop));
+  assert.equal(typeof me.shopLocked, 'boolean');
+
+  const opp = v.players[1];
+  assert.equal(opp.self, false);
+  assert.equal(opp.elixir, undefined); // privado escondido
+  assert.equal(opp.bench, undefined);
+  assert.equal(opp.shop, undefined);
+  assert.equal(opp.shopLocked, undefined);
+  assert.equal(typeof opp.hp, 'number'); // público visível
+  assert.ok(Array.isArray(opp.board));
+});
+
+test('view: MatchView faz round-trip por JSON sem perda', () => {
+  const m = humanMatch(1010);
+  m.buy(0, 0);
+  const v = viewFor(m, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(v)), v);
 });
 
 // ── Runner ──────────────────────────────────────────────────────────────────
