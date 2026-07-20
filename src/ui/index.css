@@ -1351,8 +1351,30 @@ button {
   100% { opacity: 0; }
 }
 
-.battle-foe .chip {
-  outline: 2px solid rgb(255 93 108 / 55%);
+/* Sinais de time na batalha (dois cues redundantes — cor + posição/forma —
+   para ler aliado/inimigo de relance mesmo com sprites idênticos frente a
+   frente): barra de vida colorida por lado + disco/base sob as patas. */
+.battle-foe .chip-hpbar-fill {
+  background: var(--danger);
+}
+
+.battle-disc {
+  position: absolute;
+  left: 50%;
+  bottom: -10%;
+  transform: translateX(-50%);
+  width: 108%;
+  height: 34%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.battle-ally .battle-disc {
+  background: color-mix(in srgb, var(--ok) 24%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--ok) 80%, transparent);
+}
+.battle-foe .battle-disc {
+  background: color-mix(in srgb, var(--danger) 26%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--danger) 80%, transparent);
 }
 
 /* Tracer de ataque à distância (Caçadores, alcance > 1): raio que some. */

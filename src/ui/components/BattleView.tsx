@@ -296,6 +296,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
                   }
                   style={{ left: x - size / 2, top: y - size / 2, ['--dx']: dash?.x ?? 0, ['--dy']: dash?.y ?? 0, ['--leap-dx']: `${leap?.dx ?? 0}px`, ['--leap-dy']: `${leap?.dy ?? 0}px` } as React.CSSProperties}
                 >
+                  {u.alive && <span className="battle-disc" aria-hidden="true" />}
                   <UnitChip
                     unitId={u.unitId}
                     stars={u.stars}
