@@ -262,7 +262,6 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
               const size = layout.hexW * 0.78;
               const hit = u.hitAt !== null && tick - u.hitAt < REACT_TICKS;
               const attacking = u.attackingAt !== null && tick - u.attackingAt < REACT_TICKS;
-              const low = u.alive && u.hp / u.maxHp < 0.25;
               const sleeping = u.sleepUntilTick > tick;
               const waking = u.wokeAt !== null && tick - u.wokeAt < 4;
               const dying = !u.alive && u.deadAt !== null && tick - u.deadAt < 6;
@@ -292,7 +291,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
                     `battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}` +
                     `${hit ? ' battle-unit-hit' : ''}${attacking ? ' battle-unit-attacking' : ''}` +
                     `${dash ? ' battle-unit-dash' : ''}${leap ? ' battle-unit-leaping' : ''}` +
-                    `${low ? ' low-hp' : ''}${sleeping ? ' battle-unit-sleeping' : ''}${waking ? ' battle-unit-waking' : ''}`
+                    `${sleeping ? ' battle-unit-sleeping' : ''}${waking ? ' battle-unit-waking' : ''}`
                   }
                   style={{ left: x - size / 2, top: y - size / 2, ['--dx']: dash?.x ?? 0, ['--dy']: dash?.y ?? 0, ['--leap-dx']: `${leap?.dx ?? 0}px`, ['--leap-dy']: `${leap?.dy ?? 0}px` } as React.CSSProperties}
                 >

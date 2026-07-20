@@ -1288,22 +1288,6 @@ button {
   50% { box-shadow: inset 0 0 46px 8px color-mix(in srgb, var(--danger) 55%, transparent); }
 }
 
-/* borda pulsante em quem está quase morrendo (HP < 25%) */
-.low-hp .chip {
-  outline: 2px solid var(--danger);
-  outline-offset: 1px;
-  border-radius: 50%;
-  animation: low-pulse 0.9s ease-in-out infinite;
-}
-@keyframes low-pulse {
-  0%, 100% {
-    outline-color: color-mix(in srgb, var(--danger) 35%, transparent);
-  }
-  50% {
-    outline-color: var(--danger);
-  }
-}
-
 /* Dorminhoco: adormecido (esmaecido + Zzz) e o flash ao despertar */
 .battle-unit-sleeping .chip {
   filter: saturate(0.5) brightness(0.75);
@@ -1336,7 +1320,6 @@ button {
   .battle-unit-attacking .chip,
   .battle-unit-dash,
   .battle-unit-leaping,
-  .low-hp .chip,
   .sleep-zzz,
   .battle-unit-waking .chip,
   .board-frenzy::after,
