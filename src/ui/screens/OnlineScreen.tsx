@@ -1,0 +1,411 @@
+// ── Tela de partida ONLINE (Fase 4c). ───────────────────────────────────────
+// Espelha a MatchScreen (offline), mas o estado vem do servidor autoritativo e
+// as ações vão pelo fio (rm.send). Reusa os MESMOS componentes de apresentação:
+// para eles, `me` é um PlayerState reconstruído da visão privada do meu assento.
+// O avanço de rodada é dirigido pelas mensagens 'round'/'phase' do servidor, não
+// por timer local nem por tap de "Continuar" (a MatchScreen offline segue intacta).
+
+import { useEffect, useState } from 'react';
+import { loadConfig, unitById } from '../../core/data.js';
+import { resolveTraits } from '../../core/traits.js';
+import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
+import type { PlayerView } from '../../core/view.js';
+import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
+import { sfx } from '../sfx.js';
+import { useRemoteMatch, type ConnectIntent } from '../net/useRemoteMatch.js';
+import { PlayersBar, type PlayerHud } from '../components/PlayersBar.js';
+import { TraitsPanel } from '../components/TraitsPanel.js';
+import { PrepBoard } from '../components/PrepBoard.js';
+import { Bench } from '../components/Bench.js';
+import { Shop } from '../components/Shop.js';
+import { BattleView } from '../components/BattleView.js';
+import { UnitChip } from '../components/UnitChip.js';
+import { UnitDetails } from '../components/UnitDetails.js';
+import { TraitDetails } from '../components/TraitDetails.js';
+
+interface Props {
+  intent: ConnectIntent;
+  onExit(): void;
+}
+
+/** Carry do jogador (maior estrela, custo desempata) para o avatar do HUD. */
+function carryOf(board: PlayerView['board']): string | null {
+  let best: string | null = null;
+  let score = -1;
+  for (const b of board) {
+    const s = b.unit.stars * 1000 + unitById(b.unit.unitId).custo;
+    if (s > score) {
+      score = s;
+      best = b.unit.unitId;
+    }
+  }
+  return best;
+}
+
+/** Reconstrói um PlayerState a partir da visão privada do próprio assento —
+ *  todos os campos privados vêm preenchidos quando self=true. */
+function toPlayerState(pv: PlayerView): PlayerState {
+  return {
+    id: pv.id,
+    nome: pv.nome,
+    isBot: pv.isBot,
+    hp: pv.hp,
+    elixir: pv.elixir ?? 0,
+    alive: pv.alive,
+    bench: pv.bench ?? [],
+    board: pv.board,
+    shop: pv.shop ?? [],
+    shopLocked: pv.shopLocked ?? false,
+    freeRerollsLeft: pv.freeRerollsLeft ?? 0,
+    placement: pv.placement,
+    streak: pv.streak,
+  };
+}
+
+const hudOf = (players: PlayerView[]): PlayerHud[] =>
+  players.map((p) => ({
+    id: p.id,
+    nome: p.nome,
+    hp: p.hp,
+    alive: p.alive,
+    placement: p.placement,
+    streak: p.streak,
+    carryUnitId: carryOf(p.board),
+  }));
+
+type UiPhase = 'prep' | 'battle' | 'summary' | 'over';
+
+export function OnlineScreen({ intent, onExit }: Props) {
+  const cfg = loadConfig();
+  const rm = useRemoteMatch(intent);
+  const { view, seatId, phase, round, roundNonce, reject, rejectNonce } = rm;
+
+  const [ui, setUi] = useState<UiPhase>('prep');
+  const [playRound, setPlayRound] = useState<RoundResult | null>(null);
+  const [myBattle, setMyBattle] = useState<PairingBattle | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(cfg.prep.seconds);
+  const [toast, setToast] = useState<string | null>(null);
+  const [detail, setDetail] = useState<
+    | { kind: 'unit'; unitId: string; stars: number }
+    | { kind: 'trait'; traitId: string; count: number }
+    | null
+  >(null);
+
+  const started = rm.lobby?.started ?? false;
+  const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
+
+  // Nova rodada resolvida → toca a MINHA batalha (ou vai direto ao resumo).
+  useEffect(() => {
+    if (!round || roundNonce === 0 || seatId === null) return;
+    setPlayRound(round);
+    const mine = round.battles.find(
+      (b) => b.pairing.a === seatId || (b.pairing.b === seatId && !b.pairing.ghost),
+    );
+    setMyBattle(mine ?? null);
+    setUi(mine ? 'battle' : 'summary');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roundNonce]);
+
+  // Fase do servidor dita o resto: 'over' encerra; 'prep' abre a próxima
+  // preparação (a 'battle' já foi tratada pelo efeito da rodada acima).
+  useEffect(() => {
+    if (!phase) return;
+    if (phase.phase === 'over') setUi('over');
+    else if (phase.phase === 'prep') {
+      setUi('prep');
+      setSecondsLeft(cfg.prep.seconds);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
+  // Recusa do servidor → toast.
+  useEffect(() => {
+    if (!reject) return;
+    setToast(reject);
+    const t = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(t);
+  }, [rejectNonce]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Contagem visual da preparação (o servidor é a autoridade; isto é só dica).
+  useEffect(() => {
+    if (ui !== 'prep' || secondsLeft <= 0) return;
+    const t = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [ui, secondsLeft]);
+
+  // ── Ações (vão pelo fio) ────────────────────────────────────────────────────
+  const buy = (slot: number) => {
+    rm.send({ type: 'buy', slot });
+    sfx.buy();
+  };
+  const onDrop = (p: DragPayload, t: DropTarget) => {
+    if (p.kind === 'shop') {
+      // Sem encadear posição: o uid da compra nasce no servidor. Arrastar da
+      // loja compra (cai no banco); posicionar é um 2º gesto a partir do banco.
+      buy(p.slot);
+      return;
+    }
+    if (t.kind === 'sell') {
+      rm.send({ type: 'sell', uid: p.uid });
+      sfx.sell();
+      return;
+    }
+    if (!me || phase?.phase !== 'prep') return; // tabuleiro só mexe na prep
+    if (t.kind === 'cell') {
+      const cur = me.board.find((b) => b.unit.uid === p.uid);
+      if (cur && cur.cell.col === t.cell.col && cur.cell.row === t.cell.row) return;
+      rm.send({ type: 'place', uid: p.uid, cell: t.cell });
+      sfx.place();
+    } else if (t.kind === 'bench') {
+      if (p.from === 'board') rm.send({ type: 'bench', uid: p.uid });
+    } else if (t.kind === 'unit') {
+      rm.send({ type: 'mergeOrSwap', src: p.uid, dst: t.uid });
+    }
+  };
+  const onTap = (p: DragPayload) => {
+    if (p.kind === 'shop') {
+      buy(p.slot);
+      return;
+    }
+    setDetail({ kind: 'unit', unitId: p.unitId, stars: p.stars });
+  };
+  const { drag, start } = useDnd(onDrop, onTap);
+
+  const openTrait = (traitId: string) => {
+    if (!me) return;
+    const active = resolveTraits(
+      me.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: b.cell })),
+    ).active;
+    setDetail({ kind: 'trait', traitId, count: active.find((tr) => tr.traitId === traitId)?.count ?? 0 });
+  };
+
+  const dropCell = drag?.target?.kind === 'cell' ? drag.target.cell : null;
+  const mergeUid = drag?.target?.kind === 'unit' ? drag.target.uid : null;
+
+  // ── Estados de conexão / lobby ──────────────────────────────────────────────
+  if (rm.status === 'error') {
+    return (
+      <div className="online-screen online-message">
+        <p>Não deu para conectar.</p>
+        <p className="online-error">{rm.error}</p>
+        <button className="btn btn-battle" onClick={onExit}>Voltar</button>
+      </div>
+    );
+  }
+  if (rm.status === 'connecting' || !rm.lobby) {
+    return <div className="online-screen online-message"><p>Conectando…</p></div>;
+  }
+  if (!started) {
+    return <Lobby rm={rm} onExit={onExit} />;
+  }
+  if (!me || !view) {
+    return <div className="online-screen online-message"><p>Entrando na partida…</p></div>;
+  }
+
+  const humanSide: Side = myBattle && myBattle.pairing.b === seatId ? 'B' : 'A';
+  const nameOf = (id: number) => (id === seatId ? 'Você' : view.players[id]?.nome ?? `Jogador ${id + 1}`);
+
+  return (
+    <div className="match-screen online-screen">
+      <div className="arena-backdrop" aria-hidden="true">
+        <div className="ab-moon" />
+        <div className="ab-vignette" />
+      </div>
+
+      <PlayersBar
+        players={hudOf(view.players)}
+        round={view.round}
+        onSelectPlayer={() => {}}
+        muted={sfx.muted}
+        onToggleMute={() => sfx.setMuted(!sfx.muted)}
+        maxHp={view.maxHp}
+      />
+
+      {ui === 'battle' && myBattle ? (
+        <BattleView
+          result={myBattle.result}
+          humanSide={humanSide}
+          title={
+            myBattle.pairing.wave
+              ? `Você vs ${myBattle.pairing.wave}`
+              : `Você vs ${nameOf(myBattle.pairing.a === seatId ? myBattle.pairing.b : myBattle.pairing.a)}${
+                  myBattle.pairing.ghost ? ' 👻' : ''
+                }`
+          }
+          onDone={() => setUi('summary')}
+        />
+      ) : (
+        <>
+          <TraitsPanel player={me} version={roundNonce} onSelectTrait={openTrait} />
+          <PrepBoard
+            player={me}
+            boardLimit={view.boardLimit}
+            onDragStart={start}
+            dropCell={dropCell}
+            mergeUid={mergeUid}
+            draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
+            pulseUid={null}
+          />
+        </>
+      )}
+
+      <Bench
+        player={me}
+        onDragStart={start}
+        highlight={drag !== null && (drag.payload.kind === 'shop' || drag.payload.from === 'board')}
+        mergeUid={mergeUid}
+        draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
+        pulseUid={null}
+        hideUid={null}
+      />
+
+      {(ui === 'prep' || ui === 'battle') && (
+        <Shop
+          player={me}
+          round={view.round}
+          mode={ui === 'prep' ? 'prep' : 'battle'}
+          locked={me.shopLocked}
+          onToggleLock={() => rm.send({ type: 'setShopLock', locked: !me.shopLocked })}
+          onReroll={() => {
+            rm.send({ type: 'reroll' });
+            sfx.reroll();
+          }}
+          onBattle={() => rm.ready()}
+          secondsLeft={secondsLeft}
+          onDragStart={start}
+          sellDrag={drag?.payload.kind === 'unit' ? drag.payload : null}
+          sellHover={drag?.target?.kind === 'sell'}
+        />
+      )}
+
+      {ui === 'summary' && playRound && (
+        <RemoteSummary round={playRound} nameOf={nameOf} placementOf={(id) => view.players[id]?.placement ?? null} />
+      )}
+
+      {ui === 'over' && (
+        <div className="overlay">
+          <div className="overlay-card">
+            <h2>{view.players[seatId!]?.placement === 1 ? '🏆 Vitória!' : 'Fim de partida'}</h2>
+            <ul className="summary-list">
+              {[...view.players]
+                .sort((a, b) => (a.placement ?? 9) - (b.placement ?? 9))
+                .map((p) => (
+                  <li key={p.id} className={`summary-line${p.id === seatId ? ' summary-me' : ''}`}>
+                    <span>
+                      {p.placement === 1 ? '👑 ' : ''}
+                      {p.placement}º {p.id === seatId ? 'Você' : p.nome}
+                    </span>
+                  </li>
+                ))}
+            </ul>
+            <button className="btn btn-battle" onClick={onExit}>Sair</button>
+          </div>
+        </div>
+      )}
+
+      {drag && (
+        <div className="drag-ghost" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}>
+          <UnitChip unitId={drag.payload.unitId} stars={drag.payload.kind === 'unit' ? drag.payload.stars : 1} sizePx={56} />
+        </div>
+      )}
+      {detail?.kind === 'unit' && (
+        <UnitDetails
+          unitId={detail.unitId}
+          stars={detail.stars}
+          poolLeft={view.pool[detail.unitId]}
+          onClose={() => setDetail(null)}
+        />
+      )}
+      {detail?.kind === 'trait' && (
+        <TraitDetails traitId={detail.traitId} count={detail.count} onClose={() => setDetail(null)} />
+      )}
+      {toast && (
+        <div className="toast" onClick={() => setToast(null)}>{toast}</div>
+      )}
+    </div>
+  );
+}
+
+// ── Lobby (sala por código) ──────────────────────────────────────────────────
+function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit(): void }) {
+  const lobby = rm.lobby!;
+  const isHost = rm.seatId === 0;
+  const humans = lobby.seats.filter((s) => s.connected).length;
+  return (
+    <div className="online-screen online-lobby">
+      <h2 className="online-lobby-title">Sala</h2>
+      <div className="online-code">
+        <span className="online-code-label">Código</span>
+        <span className="online-code-value">{lobby.code}</span>
+      </div>
+      <ul className="online-seats">
+        {lobby.seats.map((s) => (
+          <li key={s.seatId} className={`online-seat${s.seatId === rm.seatId ? ' online-seat-me' : ''}`}>
+            <span className="online-seat-n">{s.seatId + 1}</span>
+            <span className="online-seat-name">
+              {s.seatId === rm.seatId ? 'Você' : s.connected ? s.displayName : 'aguardando…'}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="online-hint">
+        {humans < 4
+          ? 'Compartilhe o código. Assentos vazios viram bots ao iniciar.'
+          : 'Sala cheia — vai começar!'}
+      </p>
+      <div className="online-actions">
+        {isHost && (
+          <button className="btn btn-battle" onClick={() => rm.start()}>Iniciar</button>
+        )}
+        <button className="btn" onClick={onExit}>Sair</button>
+      </div>
+    </div>
+  );
+}
+
+// ── Resumo da rodada (remoto: sem Match; nomes/colocações vêm da visão) ───────
+function RemoteSummary({
+  round,
+  nameOf,
+  placementOf,
+}: {
+  round: RoundResult;
+  nameOf: (id: number) => string;
+  placementOf: (id: number) => number | null;
+}) {
+  return (
+    <div className="overlay overlay-passive">
+      <div className="overlay-card">
+        <h2>Rodada {round.round}</h2>
+        <ul className="summary-list">
+          {round.battles.map((b, i) => {
+            if (b.pairing.wave) {
+              return (
+                <li key={i} className="summary-line">
+                  <span>{nameOf(b.pairing.a)} vs {b.pairing.wave} 🐭</span>
+                  <span className="summary-result">{b.result.winner === 'A' ? 'venceu' : 'perdeu'}</span>
+                </li>
+              );
+            }
+            const winner = b.result.winner === 'draw' ? null : b.result.winner === 'A' ? b.pairing.a : b.pairing.b;
+            return (
+              <li key={i} className="summary-line">
+                <span>
+                  {nameOf(b.pairing.a)} vs {nameOf(b.pairing.b)}
+                  {b.pairing.ghost ? ' 👻' : ''}
+                </span>
+                <span className="summary-result">{winner === null ? 'empate' : `${nameOf(winner)} venceu`}</span>
+              </li>
+            );
+          })}
+        </ul>
+        {round.eliminated.length > 0 && (
+          <p className="summary-elim">
+            ☠ {round.eliminated.map((id) => `${nameOf(id)} (${placementOf(id)}º)`).join(', ')}
+          </p>
+        )}
+        <p className="online-hint">próxima rodada em instantes…</p>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,119 @@
+// ── Cliente de rede (Fase 4c). ──────────────────────────────────────────────
+// O análogo do controller local (useMatch), mas do outro lado do fio: conecta
+// ao servidor Colyseus, guarda a última VISÃO (privada) e os resultados de
+// rodada, e expõe send/ready/start. A UI nunca muta estado — manda ações, o
+// estado chega do servidor autoritativo. O modo offline (useMatch) fica intacto.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Client, type Room } from 'colyseus.js';
+import { serverUrl } from './config.js';
+import { getIdentity } from '../identity.js';
+import {
+  C2S,
+  S2C,
+  type LobbyState,
+  type MatchAction,
+  type MatchView,
+  type PhaseMsg,
+  type RejectMsg,
+  type RoundResult,
+  type SeatMsg,
+} from '../../../server/protocol.js';
+
+/** Como entrar: criar sala nova (host) ou entrar por código. */
+export type ConnectIntent = { mode: 'create' } | { mode: 'join'; code: string };
+export type NetStatus = 'connecting' | 'connected' | 'error';
+
+export interface RemoteMatch {
+  status: NetStatus;
+  error: string | null;
+  seatId: number | null;
+  lobby: LobbyState | null;
+  view: MatchView | null;
+  phase: PhaseMsg | null;
+  /** última rodada resolvida; `roundNonce` muda a cada uma (dispara o playback) */
+  round: RoundResult | null;
+  roundNonce: number;
+  /** última ação recusada pelo servidor; `rejectNonce` muda a cada uma (toast) */
+  reject: string | null;
+  rejectNonce: number;
+  send(action: MatchAction): void;
+  ready(): void;
+  start(): void;
+  leave(): void;
+}
+
+export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
+  const roomRef = useRef<Room | null>(null);
+  const [status, setStatus] = useState<NetStatus>('connecting');
+  const [error, setError] = useState<string | null>(null);
+  const [seatId, setSeatId] = useState<number | null>(null);
+  const [lobby, setLobby] = useState<LobbyState | null>(null);
+  const [view, setView] = useState<MatchView | null>(null);
+  const [phase, setPhase] = useState<PhaseMsg | null>(null);
+  const [round, setRound] = useState<RoundResult | null>(null);
+  const [roundNonce, setRoundNonce] = useState(0);
+  const [reject, setReject] = useState<string | null>(null);
+  const [rejectNonce, setRejectNonce] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const client = new Client(serverUrl());
+    const id = getIdentity();
+    const opts = { accountId: id.accountId, displayName: id.displayName };
+    const joining = intent.mode === 'create' ? client.create('arena', opts) : client.joinById(intent.code, opts);
+
+    joining
+      .then((room) => {
+        if (cancelled) {
+          room.leave();
+          return;
+        }
+        roomRef.current = room;
+        setStatus('connected');
+        room.onMessage(S2C.seat, (m: SeatMsg) => setSeatId(m.seatId));
+        room.onMessage(S2C.lobby, (m: LobbyState) => setLobby(m));
+        room.onMessage(S2C.view, (m: MatchView) => setView(m));
+        room.onMessage(S2C.phase, (m: PhaseMsg) => setPhase(m));
+        room.onMessage(S2C.round, (m: RoundResult) => {
+          setRound(m);
+          setRoundNonce((n) => n + 1);
+        });
+        room.onMessage(S2C.reject, (m: RejectMsg) => {
+          setReject(m.message);
+          setRejectNonce((n) => n + 1);
+        });
+        room.onError((code, message) => setError(message ?? `erro ${code}`));
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setStatus('error');
+          setError((e as Error).message);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      roomRef.current?.leave();
+      roomRef.current = null;
+    };
+    // Conecta uma vez: o intent é estável durante a vida do componente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const send = useCallback((action: MatchAction) => {
+    roomRef.current?.send(C2S.action, { action });
+  }, []);
+  const ready = useCallback(() => {
+    roomRef.current?.send(C2S.ready);
+  }, []);
+  const start = useCallback(() => {
+    roomRef.current?.send(C2S.start);
+  }, []);
+  const leave = useCallback(() => {
+    roomRef.current?.leave();
+    roomRef.current = null;
+  }, []);
+
+  return { status, error, seatId, lobby, view, phase, round, roundNonce, reject, rejectNonce, send, ready, start, leave };
+}

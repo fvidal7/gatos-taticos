@@ -1576,6 +1576,158 @@ button {
   color: var(--text-dim);
 }
 
+/* ── Multiplayer: entrada na Home, lobby e estados de conexão (Fase 4c) ── */
+.home-online {
+  width: 200px;
+}
+
+.home-online-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-name,
+.home-code {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 8px 12px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.home-name {
+  width: 200px;
+}
+
+.home-name::placeholder,
+.home-code::placeholder {
+  color: var(--text-dim);
+}
+
+.home-join-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.home-code {
+  width: 130px;
+}
+
+.home-back {
+  font-size: 13px;
+}
+
+.online-message,
+.online-lobby {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text);
+}
+
+.online-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.online-lobby-title {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.online-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 24px;
+}
+
+.online-code-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.online-code-value {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: var(--accent);
+  user-select: all;
+}
+
+.online-seats {
+  list-style: none;
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+}
+
+.online-seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.online-seat-me {
+  border-color: var(--accent);
+}
+
+.online-seat-n {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  color: var(--text-dim);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.online-seat-name {
+  font-size: 14px;
+}
+
+.online-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  max-width: 260px;
+}
+
+.online-actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* resumo remoto é passivo: o servidor avança a rodada, não intercepta cliques */
+.overlay-passive {
+  pointer-events: none;
+}
+
 .summary-me {
   border: 1px solid var(--accent);
 }

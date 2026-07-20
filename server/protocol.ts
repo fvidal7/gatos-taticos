@@ -7,7 +7,11 @@
 import type { MatchAction } from '../src/core/actions.js';
 import type { MatchView } from '../src/core/view.js';
 import type { RoundResult } from '../src/core/types.js';
-import type { ArenaPhase } from './arena.js';
+
+// Fase da arena, definida AQUI (não em arena.ts) para o protocolo ser um leaf:
+// depende só do core. Assim o cliente (UI) pode importar este contrato de fio
+// sem puxar arena.ts nem o Colyseus para o bundle do browser.
+export type ArenaPhase = 'prep' | 'battle' | 'over';
 
 /** Opções do join (cliente → servidor): a identidade de convidado da §10. */
 export interface JoinOptions {

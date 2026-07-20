@@ -15,8 +15,9 @@ import { variedBot } from '../src/core/bot.js';
 import { applyAction, type MatchAction } from '../src/core/actions.js';
 import { viewFor, type MatchView } from '../src/core/view.js';
 import type { RoundResult } from '../src/core/types.js';
+import type { ArenaPhase } from './protocol.js';
 
-export type ArenaPhase = 'prep' | 'battle' | 'over';
+export type { ArenaPhase };
 
 /** Inicialização de um assento. `accountId === null` = assento de bot puro (não
  *  tem dono humano); do contrário é um convidado (identidade da §10). */
