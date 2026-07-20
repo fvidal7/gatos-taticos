@@ -1243,6 +1243,21 @@ button {
   100% { transform: translate(0, 0); }
 }
 
+/* Arranhador: salto de entrada (GDD 3.4). A unidade é renderizada no destino
+   (retaguarda inimiga); esta animação one-shot a traz da posição colocada em
+   arco — agacha, estica no lançamento, pousa. --leap-dx/dy = deslocamento da
+   origem relativo ao destino, em px de tela (já espelhados por toScreen). */
+.battle-unit-leaping {
+  z-index: 6;
+  animation: leap-in 0.5s cubic-bezier(0.33, 0, 0.2, 1);
+}
+@keyframes leap-in {
+  0% { transform: translate(var(--leap-dx, 0), var(--leap-dy, 0)) scale(1.12, 0.86); }
+  22% { transform: translate(calc(var(--leap-dx, 0) * 0.82), calc(var(--leap-dy, 0) * 0.72 - 20px)) scale(0.86, 1.18); }
+  55% { transform: translate(calc(var(--leap-dx, 0) * 0.4), calc(var(--leap-dy, 0) * 0.32 - 26px)) scale(0.94, 1.06); }
+  100% { transform: translate(0, 0) scale(1, 1); }
+}
+
 /* poof de partículas ao morrer: nuvem que expande e some sobre a unidade */
 .death-poof {
   position: absolute;
@@ -1320,6 +1335,7 @@ button {
   .battle-unit-hit .chip,
   .battle-unit-attacking .chip,
   .battle-unit-dash,
+  .battle-unit-leaping,
   .low-hp .chip,
   .sleep-zzz,
   .battle-unit-waking .chip,

@@ -113,7 +113,10 @@ export interface CombatUnit {
 }
 
 export type BattleEvent =
-  | { t: number; type: 'spawn'; idx: number; side: Side; unitId: string; stars: number; cell: Cell; hp: number; shield: number; sleepUntilTick: number }
+  // fromCell (Arranhador, GDD 3.4): célula ONDE o jogador posicionou a unidade,
+  // antes do teleporte para a retaguarda inimiga. `cell` é o destino (já
+  // teleportado); a UI anima o salto de fromCell→cell. Ausente = não teleportou.
+  | { t: number; type: 'spawn'; idx: number; side: Side; unitId: string; stars: number; cell: Cell; hp: number; shield: number; sleepUntilTick: number; fromCell?: Cell }
   | { t: number; type: 'move'; idx: number; from: Cell; to: Cell }
   | { t: number; type: 'attack'; idx: number; target: number; dmg: number; targetHp: number; targetShield: number }
   | { t: number; type: 'heal'; idx: number; amount: number; hp: number }

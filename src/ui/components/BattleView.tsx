@@ -43,6 +43,7 @@ interface UnitVis {
   attackTargetIdx: number | null; // alvo do último ataque (dash direcional do melee)
   sleepUntilTick: number; // Dorminhoco: dorme até este tick (0 = não dorme)
   wokeAt: number | null; // tick em que acordou (para o flash de despertar)
+  fromCell: Cell | null; // Arranhador: célula de origem do salto (null = não saltou)
 }
 
 interface Floaty {
@@ -94,6 +95,7 @@ function replayTo(
         attackTargetIdx: null,
         sleepUntilTick: e.sleepUntilTick,
         wokeAt: null,
+        fromCell: e.fromCell ?? null,
       });
     } else if (e.type === 'wake') {
       units.get(e.idx)!.wokeAt = e.t;
@@ -158,6 +160,12 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
     // recriado a cada render do MatchScreen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ended]);
+
+  // "Fwip" do salto dos Arranhadores: toca 1× no início da batalha (a animação
+  // de arco roda no mount de cada saltador, wall-clock, então o som acompanha).
+  useEffect(() => {
+    if (result.events.some((e) => e.type === 'spawn' && e.fromCell)) sfx.leap();
+  }, [result]);
 
   // "Pop" de morte conforme o playback cruza cada evento de morte. Um ref
   // guarda o último tick sonorizado para não repetir mortes já tocadas.
@@ -269,16 +277,24 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
                   dash = { x: (tp.x - x) / dl, y: (tp.y - y) / dl };
                 }
               }
+              // Arranhador: renderiza no destino, mas a animação (CSS, one-shot no
+              // mount) o traz em arco da origem. --leap-dx/dy = deslocamento da
+              // origem relativo ao destino, em pixels de tela (já espelhados).
+              let leap: { dx: number; dy: number } | null = null;
+              if (u.fromCell) {
+                const fp = toScreen(u.fromCell);
+                leap = { dx: fp.x - x, dy: fp.y - y };
+              }
               return (
                 <div
                   key={u.idx}
                   className={
                     `battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}` +
                     `${hit ? ' battle-unit-hit' : ''}${attacking ? ' battle-unit-attacking' : ''}` +
-                    `${dash ? ' battle-unit-dash' : ''}` +
+                    `${dash ? ' battle-unit-dash' : ''}${leap ? ' battle-unit-leaping' : ''}` +
                     `${low ? ' low-hp' : ''}${sleeping ? ' battle-unit-sleeping' : ''}${waking ? ' battle-unit-waking' : ''}`
                   }
-                  style={{ left: x - size / 2, top: y - size / 2, ['--dx']: dash?.x ?? 0, ['--dy']: dash?.y ?? 0 } as React.CSSProperties}
+                  style={{ left: x - size / 2, top: y - size / 2, ['--dx']: dash?.x ?? 0, ['--dy']: dash?.y ?? 0, ['--leap-dx']: `${leap?.dx ?? 0}px`, ['--leap-dy']: `${leap?.dy ?? 0}px` } as React.CSSProperties}
                 >
                   <UnitChip
                     unitId={u.unitId}

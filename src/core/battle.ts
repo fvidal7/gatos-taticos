@@ -144,10 +144,14 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
   build('B', setup.boardB);
 
   // ── Teleporte dos Assassinos (início da batalha, ordem de idx) ──
+  // Guarda a célula de ORIGEM (onde o jogador posicionou) para a UI animar o
+  // salto; o combate segue usando só o destino (u.cell) após o teleporte.
+  const leapFrom = new Map<number, Cell>();
   for (const u of units) {
     if (!u.backlineSpawn) continue;
     const dest = backlineCell(u, occ, rowsPerSide);
     if (dest) {
+      leapFrom.set(u.idx, { ...u.cell });
       vacate(occ, u.cell);
       u.cell = dest;
       occupy(occ, u.cell, u.idx);
@@ -155,10 +159,12 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
   }
 
   for (const u of units) {
+    const from = leapFrom.get(u.idx);
     events.push({
       t: 0, type: 'spawn', idx: u.idx, side: u.side, unitId: u.unitId,
       stars: u.stars, cell: { ...u.cell }, hp: u.hp, shield: u.shield,
       sleepUntilTick: u.sleepUntilTick,
+      ...(from ? { fromCell: from } : {}),
     });
   }
 

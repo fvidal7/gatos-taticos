@@ -110,6 +110,11 @@ export const sfx = {
     arp([523, 659, 784, 1046], 0.06, { dur: 0.26, type: 'triangle', gain: 0.13 });
     vibrate([20, 40, 35]);
   },
+  /** salto do Arranhador para a retaguarda inimiga — "fwip" subindo + tap de pouso */
+  leap(): void {
+    tone({ freq: 240, slideTo: 680, dur: 0.16, type: 'sawtooth', gain: 0.05 });
+    tone({ freq: 520, dur: 0.05, delay: 0.13, type: 'triangle', gain: 0.05 });
+  },
   /** morte de unidade na batalha — "pop" grave e curto */
   death(): void {
     tone({ freq: 170, slideTo: 85, dur: 0.11, type: 'square', gain: 0.045 });
