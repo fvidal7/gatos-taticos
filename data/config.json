@@ -57,7 +57,7 @@
         "round": 1,
         "nome": "Ratos de Rua",
         "board": [
-          { "unitId": "rato", "cell": { "col": 2, "row": 0 } },
+          { "unitId": "gamba", "cell": { "col": 2, "row": 0 } },
           { "unitId": "rato", "cell": { "col": 1, "row": 0 } },
           { "unitId": "pombo", "cell": { "col": 2, "row": 3 } }
         ]

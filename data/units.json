@@ -16,6 +16,7 @@
   { "id": "noruegues",    "nome": "Jerred",                 "custo": 4, "traits": ["rua", "dorminhoco"],          "hp": 1750, "atk": 100, "attackSpeed": 0.8,  "alcance": 1, "sprite": "noruegues.png" },
   { "id": "mau",          "nome": "Najia",                  "custo": 4, "traits": ["mistico", "cacador"],         "hp": 800,  "atk": 100, "attackSpeed": 0.9,  "alcance": 3, "sprite": "mau.png" },
 
-  { "id": "rato",         "nome": "Rato",                   "custo": 0, "traits": [], "hp": 250, "atk": 30, "attackSpeed": 0.8, "alcance": 1, "creep": true },
-  { "id": "pombo",        "nome": "Pombo",                  "custo": 0, "traits": [], "hp": 200, "atk": 25, "attackSpeed": 0.9, "alcance": 3, "creep": true }
+  { "id": "rato",         "nome": "Rato",                   "custo": 0, "traits": [], "hp": 250, "atk": 30, "attackSpeed": 0.8, "alcance": 1, "creep": true, "sprite": "rato.png" },
+  { "id": "pombo",        "nome": "Pombo",                  "custo": 0, "traits": [], "hp": 200, "atk": 25, "attackSpeed": 0.9, "alcance": 3, "creep": true, "sprite": "pombo.png" },
+  { "id": "gamba",        "nome": "Gambá",                  "custo": 0, "traits": [], "hp": 350, "atk": 35, "attackSpeed": 0.7, "alcance": 1, "creep": true, "sprite": "gamba.png" }
 ]
