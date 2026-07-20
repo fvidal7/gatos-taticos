@@ -3,7 +3,7 @@ import { loadConfig, unitById } from '../../core/data.js';
 import { variedBot } from '../../core/bot.js';
 import { boardLimit, isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
-import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
+import type { Cell, PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
 import { sfx } from '../sfx.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
@@ -71,7 +71,7 @@ interface Tip {
   text: string;
 }
 const TIPS: Tip[] = [
-  { id: 'buy', round: 1, text: 'Arraste um gato da loja para o campo — comprar e posicionar num gesto.' },
+  { id: 'buy', round: 1, text: 'Toque num gato da loja para comprar. Arraste até o campo para comprar e posicionar num gesto.' },
   { id: 'traits', round: 1, text: 'Traits ativam com gatos distintos. Toque num chip para ver o bônus.' },
   { id: 'scout', round: 2, text: 'Toque num jogador no topo para espiar o tabuleiro dele. O ⚔️ marca seu próximo oponente.' },
   { id: 'merge', round: 3, text: 'A 2ª cópia de um gato funde sozinha (★★). O selo ★↑ na loja te avisa.' },
@@ -269,19 +269,26 @@ export function MatchScreen({ seed, onExit }: Props) {
     return ok;
   };
 
+  // Compra da loja — compartilhada pelo toque (sem destino) e pelo arrasto (com
+  // célula). buy() já auto-funde (estilo TFT); só posiciona se a unidade
+  // resultante ficou no banco — se fundiu com uma em campo, já está no lugar.
+  // (o som de fusão, quando há, sai de actWithMergeJuice; aqui só o de compra)
+  const buyFromShop = (slot: number, cell?: Cell) => {
+    if (
+      actWithMergeJuice(() => {
+        const u = match.buy(HUMAN, slot);
+        if (cell && match.player(HUMAN).bench.some((b) => b.uid === u.uid)) {
+          match.place(HUMAN, u.uid, cell);
+        }
+      })
+    ) {
+      sfx.buy();
+    }
+  };
+
   const onDrop = (p: DragPayload, t: DropTarget) => {
     if (p.kind === 'shop') {
-      // buy já auto-funde (estilo TFT). Só posiciona se a unidade resultante
-      // ficou no banco — se fundiu com uma unidade em campo, já está no lugar.
-      // (o som de fusão, quando há, sai de actWithMergeJuice; aqui só o de compra)
-      if (actWithMergeJuice(() => {
-        const u = match.buy(HUMAN, p.slot);
-        if (t.kind === 'cell' && match.player(HUMAN).bench.some((b) => b.uid === u.uid)) {
-          match.place(HUMAN, u.uid, t.cell);
-        }
-      })) {
-        sfx.buy();
-      }
+      buyFromShop(p.slot, t.kind === 'cell' ? t.cell : undefined);
       return;
     }
     // unidade do banco/campo
@@ -305,8 +312,15 @@ export function MatchScreen({ seed, onExit }: Props) {
     }
   };
 
+  // Toque na loja = comprar (mesma ação do arrasto, sem destino de célula).
+  // Toque no banco/campo = abrir os detalhes da unidade. Arrastar da loja segue
+  // como a outra forma de comprar (e posicionar num gesto).
   const onTap = (p: DragPayload) => {
-    setDetail({ kind: 'unit', unitId: p.unitId, stars: p.kind === 'unit' ? p.stars : 1 });
+    if (p.kind === 'shop') {
+      buyFromShop(p.slot);
+      return;
+    }
+    setDetail({ kind: 'unit', unitId: p.unitId, stars: p.stars });
   };
 
   const openTrait = (traitId: string) => {
