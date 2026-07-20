@@ -1,0 +1,59 @@
+// ── Contrato de fio cliente↔servidor (Fase 4b). ─────────────────────────────
+// Um lugar só para os tipos e canais das mensagens, importado pelo room (aqui)
+// e pelo cliente de rede (4c). O transporte é Colyseus + JSON simples (decisão
+// §10.7): nada de @colyseus/schema — os payloads são objetos JSON planos
+// (MatchView, RoundResult), serializados pelo MsgPack do Colyseus.
+
+import type { MatchAction } from '../src/core/actions.js';
+import type { MatchView } from '../src/core/view.js';
+import type { RoundResult } from '../src/core/types.js';
+import type { ArenaPhase } from './arena.js';
+
+/** Opções do join (cliente → servidor): a identidade de convidado da §10. */
+export interface JoinOptions {
+  accountId: string; // id do convidado (localStorage)
+  displayName: string; // apelido livre
+}
+
+/** Canais cliente → servidor. */
+export const C2S = {
+  action: 'action', // { action: MatchAction }
+  ready: 'ready', // {} — pulou a preparação
+  start: 'start', // {} — host inicia com bots nos assentos vazios
+} as const;
+
+export interface ActionMsg {
+  action: MatchAction;
+}
+
+/** Canais servidor → cliente. */
+export const S2C = {
+  seat: 'seat', // SeatMsg — qual assento este cliente ocupa
+  lobby: 'lobby', // LobbyState
+  view: 'view', // MatchView (privada, só ao dono)
+  round: 'round', // RoundResult (a todos; boards já são públicos)
+  phase: 'phase', // PhaseMsg
+  reject: 'reject', // RejectMsg — ação recusada pelo core
+} as const;
+
+export interface SeatMsg {
+  seatId: number;
+}
+
+export interface LobbyState {
+  code: string; // roomId — o "código da sala" a compartilhar
+  started: boolean;
+  seats: { seatId: number; displayName: string; connected: boolean; isBot: boolean }[];
+}
+
+export interface PhaseMsg {
+  phase: ArenaPhase;
+  round: number;
+}
+
+export interface RejectMsg {
+  message: string;
+}
+
+// Reexportados por conveniência de quem importa o protocolo.
+export type { MatchView, RoundResult, MatchAction };
