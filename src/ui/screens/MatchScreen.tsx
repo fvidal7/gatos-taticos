@@ -3,7 +3,7 @@ import { loadConfig, unitById } from '../../core/data.js';
 import { variedBot } from '../../core/bot.js';
 import { boardLimit, isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
-import type { Cell, PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
+import type { Cell, LootDrop, PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
 import { sfx } from '../sfx.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
@@ -126,6 +126,11 @@ export function MatchScreen({ seed, onExit }: Props) {
   const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
   // novo limite de campo quando ele sobe (rodadas 3/5/7), para o banner
   const [boardUp, setBoardUp] = useState<number | null>(null);
+  // prêmio da rodada PvE (v0.17): revelado ao fim do playback como uma caixa de
+  // papelão. `delivered` marca quando o gato aterrissa no banco (some do overlay
+  // e pulsa o chip); antes disso, o chip 'novo' fica escondido do banco.
+  const [loot, setLoot] = useState<{ drop: LootDrop; won: boolean } | null>(null);
+  const [lootDelivered, setLootDelivered] = useState(false);
   // modificador da partida (v0.16): revelado no início e re-exibível pelo chip
   const modifier = match.state.modifier;
   const [revealMod, setRevealMod] = useState(modifier.id !== 'padrao');
@@ -161,6 +166,28 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(() => setRevealMod(false), 3800);
     return () => clearTimeout(t);
   }, [revealMod]);
+
+  // Entrega o prêmio: fecha o overlay da caixa e faz o gato "aterrissar" no
+  // banco (para de esconder o chip + pulsa). Toque ou timer chamam.
+  const deliverLoot = () => {
+    if (!loot || lootDelivered) return;
+    setLootDelivered(true);
+    if (loot.drop.uid !== null) setPulse({ uid: loot.drop.uid, nonce: Date.now() });
+  };
+
+  // Reveal da caixa: aparece quando a batalha PvE termina. Toca o som (na hora
+  // em que a caixa abre) e agenda a entrega; um toque adianta.
+  const lootRevealing = ui.kind === 'battle' && ui.ended && !!loot && !lootDelivered;
+  useEffect(() => {
+    if (!lootRevealing) return;
+    const s = setTimeout(() => sfx.loot(), 550);
+    const d = setTimeout(() => deliverLoot(), 3200);
+    return () => {
+      clearTimeout(s);
+      clearTimeout(d);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lootRevealing]);
 
   // Ao abrir uma prep: mostra a 1ª dica ainda não vista cuja rodada mínima já
   // passou (uma por rodada — na dispensa some, e a próxima espera a virada).
@@ -219,6 +246,10 @@ export function MatchScreen({ seed, onExit }: Props) {
     const mine = r.battles.find(
       (b) => b.pairing.a === HUMAN || (b.pairing.b === HUMAN && !b.pairing.ghost),
     );
+    // prêmio da rodada PvE: guarda para revelar ao fim do playback (só em rodada
+    // com loot; PvP tem mine.loot === undefined)
+    setLootDelivered(false);
+    setLoot(mine?.loot ? { drop: mine.loot, won: mine.result.winner === 'A' } : null);
     setUi(
       mine
         ? { kind: 'battle', round: r, battle: mine, hud, roundBefore, ended: false }
@@ -410,6 +441,7 @@ export function MatchScreen({ seed, onExit }: Props) {
         mergeUid={mergeUid}
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
         pulseUid={pulse?.uid ?? null}
+        hideUid={loot && loot.drop.kind === 'novo' && !lootDelivered ? loot.drop.uid : null}
       />
       {(ui.kind === 'prep' || ui.kind === 'battle') && (
         <Shop
@@ -479,6 +511,32 @@ export function MatchScreen({ seed, onExit }: Props) {
       )}
       {boardUp !== null && (
         <div className="board-up-banner">⬆ Campo aumentou para {boardUp}!</div>
+      )}
+      {lootRevealing && loot && (
+        <div className="loot-reveal-backdrop" onClick={deliverLoot}>
+          <div className="loot-reveal">
+            <span className="loot-msg">
+              {loot.won ? 'Amassou eles! Largaram essa caixa' : 'Te amassaram, mas deixaram cair a caixa'}
+            </span>
+            <div className="loot-stage">
+              <span className="loot-box" aria-hidden="true">📦</span>
+              <div className="loot-prize">
+                {loot.drop.kind === 'perdido' ? (
+                  <span className="loot-lost">Banco cheio — o prêmio escapou 🐾</span>
+                ) : (
+                  <>
+                    <UnitChip unitId={loot.drop.unitId} stars={loot.drop.stars} sizePx={64} />
+                    <span className="loot-name">
+                      {unitById(loot.drop.unitId).nome}
+                      {loot.drop.kind === 'fusao' && <span className="loot-star"> ★{loot.drop.stars}</span>}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+            <span className="loot-tap-hint">tocar para continuar</span>
+          </div>
+        </div>
       )}
       {revealMod && modifier.id !== 'padrao' && (
         <div className="modifier-reveal" onClick={() => setRevealMod(false)}>

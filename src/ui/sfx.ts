@@ -130,4 +130,11 @@ export const sfx = {
     arp([523, 659, 784, 1046, 1318], 0.1, { dur: 0.24, type: 'triangle', gain: 0.12 });
     vibrate([30, 50, 30, 50, 70]);
   },
+  /** prêmio da rodada PvE — a caixa amassa (thunk grave) e o gato salta (brilho) */
+  loot(): void {
+    tone({ freq: 190, slideTo: 110, dur: 0.12, type: 'square', gain: 0.07 });
+    tone({ freq: 330, dur: 0.07, type: 'triangle', gain: 0.05, delay: 0.06 });
+    arp([659, 880, 1175, 1568], 0.07, { dur: 0.24, type: 'triangle', gain: 0.12 });
+    vibrate([15, 40, 25]);
+  },
 };

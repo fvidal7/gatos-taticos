@@ -184,11 +184,25 @@ export interface Pairing {
   wave?: string; // nome da leva PvE; ausente = batalha PvP
 }
 
+// Prêmio da rodada PvE (GDD v0.17): unidade dropada ao jogador `a` após a luta
+// contra a leva. `kind` distingue os desfechos de grantUnit, para a UI revelar:
+//   'novo'    → nova cópia 1★ no banco (uid = a instância criada)
+//   'fusao'   → completou par: uma cópia existente subiu de estrela (uid = alvo)
+//   'perdido' → banco cheio sem fusão: prêmio descartado (uid = null)
+export interface LootDrop {
+  unitId: string;
+  kind: 'novo' | 'fusao' | 'perdido';
+  uid: number | null;
+  stars: number; // estrela resultante (1 em 'novo'/'perdido')
+}
+
 export interface PairingBattle {
   pairing: Pairing;
   result: BattleResult;
   // Dano de jogador já aplicado (0 para quem venceu; fantasma nunca recebe).
   damage: { a: number; b: number };
+  // Prêmio dropado ao jogador `a` (só em rodada PvE); ausente = sem loot.
+  loot?: LootDrop;
 }
 
 export interface RoundResult {

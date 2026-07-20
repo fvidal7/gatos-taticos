@@ -11,10 +11,12 @@ interface Props {
   mergeUid: number | null;
   draggingUid: number | null;
   pulseUid: number | null;
+  /** uid escondido durante o reveal do prêmio PvE (chega ao banco só na entrega) */
+  hideUid?: number | null;
 }
 
 /** Banco de reservas (slots do config). */
-export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid, pulseUid }: Props) {
+export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid, pulseUid, hideUid }: Props) {
   const slots = loadConfig().player.benchSlots;
   return (
     <div className={`bench${highlight ? ' bench-highlight' : ''}`} data-bench>
@@ -22,7 +24,7 @@ export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid, p
         const unit = player.bench[i];
         return (
           <div key={i} className="bench-slot">
-            {unit && (
+            {unit && unit.uid !== hideUid && (
               <div
                 className={`bench-unit${unit.uid === mergeUid ? ' merge-target' : ''}${
                   unit.uid === draggingUid ? ' drag-source' : ''

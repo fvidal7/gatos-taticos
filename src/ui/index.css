@@ -406,6 +406,110 @@ button {
   color: var(--text);
 }
 
+/* ── Prêmio da rodada PvE: reveal da caixa de papelão ── */
+.loot-reveal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 55%);
+  animation: loot-fade-in 0.2s ease-out;
+}
+
+@keyframes loot-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.loot-reveal {
+  width: min(86vw, 300px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  background: var(--panel);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 55%);
+  animation: modifier-reveal 0.3s ease-out;
+}
+
+.loot-msg {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.loot-stage {
+  position: relative;
+  height: 100px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loot-box {
+  position: absolute;
+  font-size: 62px;
+  line-height: 1;
+  animation:
+    loot-box-shake 0.6s ease-in-out,
+    loot-box-open 0.3s ease-in 0.6s forwards;
+}
+
+@keyframes loot-box-shake {
+  0% { transform: translateY(-46px) rotate(0); opacity: 0; }
+  30% { transform: translateY(0) rotate(-9deg); opacity: 1; }
+  50% { transform: rotate(9deg); }
+  70% { transform: rotate(-6deg); }
+  100% { transform: rotate(0); }
+}
+
+@keyframes loot-box-open {
+  to { transform: scale(1.6); opacity: 0; }
+}
+
+.loot-prize {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  animation: loot-prize-pop 0.4s cubic-bezier(0.2, 1.5, 0.5, 1) 0.72s forwards;
+}
+
+@keyframes loot-prize-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.loot-name {
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.loot-star {
+  color: var(--accent);
+}
+
+.loot-lost {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.loot-tap-hint {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+}
+
 /* ── Traits ── */
 
 .traits-panel {

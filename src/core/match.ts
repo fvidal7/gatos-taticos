@@ -17,6 +17,7 @@ import { createRng, type Rng } from './rng.js';
 import { createPool, rollShop, type Pool } from './shop.js';
 import type {
   Cell,
+  LootDrop,
   MatchModifier,
   MatchPhase,
   MatchState,
@@ -555,24 +556,32 @@ export class Match {
       const result = simulateBattle({ boardA: this.toPlacements(p), boardB: wave.board });
       const dmg = result.winner === 'A' ? 0 : cfg.pve.damage; // jogador é sempre o lado A
       p.hp -= dmg;
-      if (cfg.pve.winLootCost > 0) this.grantLoot(p, cfg.pve.winLootCost); // loot p/ todos (v0.17)
-      battles.push({ pairing: { a: p.id, b: CREEP, ghost: false, wave: wave.nome }, result, damage: { a: dmg, b: 0 } });
+      // loot p/ todos, vencendo ou não (v0.17); o desfecho vai no PairingBattle
+      const loot = cfg.pve.winLootCost > 0 ? this.grantLoot(p, cfg.pve.winLootCost) : null;
+      battles.push({
+        pairing: { a: p.id, b: CREEP, ghost: false, wave: wave.nome },
+        result,
+        damage: { a: dmg, b: 0 },
+        loot: loot ?? undefined,
+      });
     }
     return battles;
   }
 
-  /** Dropa uma unidade jogável aleatória do custo `cost` (com estoque) ao jogador. */
-  private grantLoot(p: PlayerState, cost: number): void {
+  /** Dropa uma unidade jogável aleatória do custo `cost` (com estoque) ao
+   *  jogador. Retorna o desfecho (ou null se o pool estiver sem estoque). */
+  private grantLoot(p: PlayerState, cost: number): LootDrop | null {
     const candidates = loadUnits().filter((u) => !u.creep && u.custo === cost && this.state.pool[u.id] > 0);
-    if (candidates.length === 0) return; // sem estoque no pool: sem loot
+    if (candidates.length === 0) return null; // sem estoque no pool: sem loot
     const unitId = candidates[this.rng.int(candidates.length)].id;
     this.state.pool[unitId] -= 1; // tira do pool (como uma compra)
-    this.grantUnit(p, unitId);
+    return this.grantUnit(p, unitId);
   }
 
   /** Entrega uma unidade (já tirada do pool): funde se completar par, senão vai
-   *  ao banco; banco cheio sem fusão devolve a cópia (loot perdido). */
-  private grantUnit(p: PlayerState, unitId: string): void {
+   *  ao banco; banco cheio sem fusão devolve a cópia (loot perdido). Retorna o
+   *  desfecho para a UI revelar o prêmio. */
+  private grantUnit(p: PlayerState, unitId: string): LootDrop {
     const cfg = loadConfig();
     const mergeTarget = this.instances(p)
       .filter((u) => u.unitId === unitId && u.stars === 1)
@@ -580,13 +589,15 @@ export class Match {
     if (mergeTarget) {
       mergeTarget.stars += 1;
       this.cascadeMerge(p, mergeTarget);
-      return;
+      return { unitId, kind: 'fusao', uid: mergeTarget.uid, stars: mergeTarget.stars };
     }
     if (p.bench.length < cfg.player.benchSlots) {
-      p.bench.push({ uid: this.state.nextUid++, unitId, stars: 1 });
-      return;
+      const unit: UnitInstance = { uid: this.state.nextUid++, unitId, stars: 1 };
+      p.bench.push(unit);
+      return { unitId, kind: 'novo', uid: unit.uid, stars: 1 };
     }
     this.state.pool[unitId] += 1; // banco cheio, sem fusão: devolve ao pool
+    return { unitId, kind: 'perdido', uid: null, stars: 1 };
   }
 
   /**
