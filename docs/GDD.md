@@ -1,6 +1,10 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.12 · **Data:** 16/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 — **✓3 + buff aplicado; matriz de custos DESCARTADA por ora (conflita com comprometer); próximo eixo = ✓4 habilidades**
+**Versão:** 0.18 · **Data:** 20/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 em andamento (✓3 + buff aplicado); **Fase 4 (multiplayer) — modelo de identidade PROPOSTO (§10), aguardando martelo**
+
+> **Nota de manutenção (v0.18):** o cabeçalho e o changelog do topo estavam congelados na v0.12, enquanto o corpo já avançou até v0.17 (§3.8 modificadores v0.16, §3.9 R1 PvE v0.17, streak v0.13 em §3.3) — mudanças que entraram como conteúdo mas não ganharam bloco de changelog aqui. Esta v0.18 apenas retoma o cabeçalho e adiciona a §10; **não reconstruí retroativamente os blocos v0.13–v0.17** (a rastreabilidade deles está no `CLAUDE.md`). Reconciliar isso é um item de limpeza à parte.
+
+**Mudanças da v0.18 — modelo de IDENTIDADE proposto como a costura da Fase 4 (§10), ainda não implementado.** Decisão de arquitetura ao abrir o multiplayer: **nem sala-por-seed pura (descartável) nem contas-completas-antes-de-testar (front-loada o risco errado)**. Separam-se três coisas hoje tratadas como uma — **netcode** (risco alto, independe de identidade), **identidade** (risco baixo, problema resolvido) e **social/cosmético** (depende de identidade). O conserto: **desenhar a costura de identidade agora (Fase 4) e implementá-la com convidado (guest), adiando contas reais (Fase 5)**. O netcode nunca vê "conta" — vê um `accountId` opaco + `displayName`; o assento (0–3) é por-partida, nunca identidade. Assim v1 (convidado) e v2 (conta real) compartilham sala/matchmaking/batalha idênticos, e cosmético/amigo já penduram no `accountId` que existe desde o dia 1 — sem construir nada descartável e sem o passivo (LGPD/senha) de guardar credencial num jogo pré-alpha. Nada de código; §10 é proposta aguardando aprovação, conforme a regra "mudança de design passa pelo GDD".
 
 **Mudanças da v0.12 — a matriz de custos foi construída, medida e DESCARTADA (corrige a v0.11).** A v0.11 promoveu a matriz a "próximo tempo confirmado" porque ela derruba o swing do Dorminhoco (65% → 57%). Mas isso olhou só um lado. Construída de fato (8 movimentos + stats reescalados por mediana, `redesign-probe --preview`) e medida sobre o buff aplicado, ela **mata o "comprometer paga"** — o ganho central da v0.11:
 
@@ -389,8 +393,8 @@ Decisões de UX da v0.3 (conforme implementação):
 | 1. Sim headless | `/core` + `/data` rodando batalhas no Node | 1000 batalhas com mesma seed produzem resultado idêntico; testes de trait passando | ✅ concluída |
 | 2. Protótipo jogável | UI React completa, partida vs 3 bots | Partida inteira jogável no celular, início ao fim, sem crash | ✅ concluída (13/07/2026) |
 | 3. Balanceamento | simulação em massa + **ablação causal** | ver critério revisado abaixo | em andamento — unidades ✅, traits ⚠ |
-| 4. Multiplayer | Colyseus, salas de 4, servidor simula | 4 clientes reais completam uma partida sincronizada | — |
-| 5. Meta | contas, progressão, "Rulers", cosméticos | fora do escopo deste documento | — |
+| 4. Multiplayer | Colyseus, salas de 4, servidor simula; **costura de identidade + convidado (§10)** | 4 clientes reais completam uma partida sincronizada | — |
+| 5. Meta | contas reais (upgrade do convidado, §10), progressão, "Rulers", cosméticos, amigos | fora do escopo deste documento | — |
 
 **Critério da Fase 3 (revisado na v0.6).** O critério original — "nenhuma unidade/trait com winrate isolado > 60%" — vale para **unidades**, cujo winrate isolado é medido sem viés, e nelas já está **atendido**. Para **traits**, aquela medida estima o custo dos membros e não o bônus (§3.4), então foi substituída por três testes:
 
@@ -454,5 +458,68 @@ O protótipo terá sucesso se, jogando contra bots: (a) a partida terminar em me
 **Playtest inicial (13/07/2026, celular via rede local):** roda liso, sem crash — critério de aceite da Fase 2 atendido. Duração observada com o dano da v0.2 era curta (5–8 rodadas), o que motivou a recalibração da seção 3.6.
 
 **Pergunta (b) — respondida pela simulação (v0.6), e a resposta é "não".** Em 1000 partidas, a única linha vencedora é poder bruto por elixir: Chibiu leva **59,1% das partidas em que aparece** (baseline 25%), custo 4 fica em 44–59% de 1º lugar contra 24–28% de custo 1–2, e o bot **colecionador** — o único perfil que persegue thresholds de trait — é o **pior** colocado (12,3%). Perseguir traits é hoje uma estratégia punida, o que confirma e agrava o achado de §4 ("fusão domina o meta") e é coerente com o conteúdo morto de §3.4. O jogo promete três eixos (economia, traits, posicionamento) e entrega um. Resolver isso é a decisão em aberto §8.1.
+
+---
+
+## 10. Identidade, sessão e multiplayer — a costura entre Fase 4 e Fase 5 (v0.18, PROPOSTA)
+
+> **Status: proposta de design, aguardando martelo do Felipe.** Nada implementado. Esta seção define a *costura de identidade* que a Fase 4 (multiplayer) precisa desenhar para que a Fase 5 (contas, amigos, cosméticos) seja aditiva, não um retrofit. É reação à pergunta "começamos o multiplayer só por seed de sala, ou já alinhamos com criação de contas?".
+
+### 10.1 O princípio: identidade é uma costura, separada do netcode
+
+Três coisas vinham sendo tratadas como uma só. Separá-las é a decisão inteira:
+
+| Peça | Risco | Depende de | Fase |
+|---|---|---|---|
+| **Netcode** (servidor autoritativo, sala de 4, timer de prep, sync de estado, reconexão, bot assume ao cair) | **Alto** — é o desconhecido; onde o projeto pode travar ou pivotar | nada | 4 |
+| **Identidade** (quem é o jogador: id estável + apelido; login) | Baixo — problema resolvido, muita solução de prateleira | um backend (o próprio servidor de jogo) | 4 (convidado) → 5 (conta) |
+| **Social / cosmético** (amigos, inventário, skins, progressão) | Baixo | identidade | 5 |
+
+O **netcode não sabe nem se importa** se o jogador é "convidado #1234" ou "a conta do Felipe". Ele só precisa de um `accountId` **opaco** + um `displayName`. Essa é a costura permanente. Desenhada assim desde o dia 1:
+
+- **v1 (Fase 4):** identidade = **convidado** — id gerado no 1º acesso, guardado no device; jogador escolhe um apelido. Entra em sala por código.
+- **v2 (Fase 5):** identidade = **conta real** (email/senha ou OAuth) *anexada ao mesmo `accountId`*. Sala, matchmaking, batalha — **idênticos**. Cosméticos e amigos penduram nesse `accountId`, que já existe.
+
+É o modelo dos jogos da Supercell: joga na hora como convidado, linka a conta depois. **Nada é descartável** — a costura é definitiva; só o *provider* por trás dela troca.
+
+**Por que não contas-completas-primeiro:** (1) front-loada o risco errado — contas são bolt-on de baixo risco, netcode é o desconhecido; se o modelo de timer/reconexão precisar de repensada, é melhor descobrir antes de gastar semanas em fluxo de senha; (2) contas sem netcode não entregam o objetivo declarado ("testes mais reais, não só com bots") — isso é netcode; (3) guardar credencial é passivo real (LGPD, segurança de senha, superfície de vazamento) que não se quer num pré-alpha; convidado tem passivo ~zero; (4) cosmético/amigo sem base de jogadores é container vazio.
+
+**Por que não sala-por-seed pura:** ter *só* seed de sala sem identidade nenhuma é o que seria descartável. Note que **sala por código não é o descartável** — lobby privado com amigos é feature permanente (todo jogo lançado mantém). O erro seria usar a sala/seed *como* identidade.
+
+### 10.2 Modelo de dados
+
+- **`Account`** = `{ accountId (opaco, estável, gerado no 1º acesso), displayName, createdAt, provider: 'guest' | 'email' | 'oauth', cosmetics? (Fase 5), friends? (Fase 5) }`. Os campos de Fase 5 nascem ausentes; adicioná-los não mexe na costura.
+- **`Session`** = token que liga uma conexão a um `accountId` e autentica as requisições ao servidor.
+- **Em partida:** o **servidor** mantém o mapa `seat (0–3) ↔ accountId`. O `Match` do core **continua usando `playerId = índice de assento`** e não conhece `accountId` — recebe só o `displayName` para exibição (já é o que faz hoje via `opts.nomes` em [useMatch.ts](src/ui/state/useMatch.ts)). Isso preserva a regra nº 1 do projeto: identidade e rede vivem fora do `/core`; o core continua TypeScript puro e determinístico.
+
+### 10.3 Providers e upgrade de convidado → conta
+
+- **v1 `guest`:** id gerado no 1º acesso, persistido no device (localStorage); apelido escolhido pelo jogador. Sem PII, sem senha → passivo ~zero. Suficiente para "testar com pessoas reais".
+- **v2 `email` / `oauth`:** anexa a credencial ao **mesmo `accountId`** → o convidado vira conta **sem perder nada**. Amigos e cosméticos, criados na Fase 5, penduram no `accountId` que já existe desde a v1.
+- **Persistência do guest (decisão de custo, adiável):** a v1 pode ser **puro client-side** (localStorage) para começar rápido. Opcional e posterior: uma linha leve de guest no DB do servidor, para o id sobreviver à limpeza de localStorage ou troca de device. Não bloqueia os testes.
+
+### 10.4 O que entra em cada fase
+
+- **Fase 4 (agora):** a costura + identidade de **convidado** + **sala por código** como feature real + servidor mapeando `seat ↔ accountId`. **Sem DB de contas obrigatório.** (Netcode em si — timer de prep, `viewFor`, protocolo de ação — é o corpo da Fase 4; ver §7 e a proposta 4a–4d discutida fora do GDD.)
+- **Fase 5 (depois):** contas reais, upgrade guest→conta, amigos, cosméticos/inventário, progressão entre partidas — tudo pendurado no `accountId`.
+
+### 10.5 Regras invioláveis da costura (as armadilhas a não cometer)
+
+1. **Nunca usar seed, apelido ou assento COMO identidade.** O `accountId` é a única identidade; é opaco e estável desde o dia 1.
+2. **Assento (0–3) é efêmero — por-partida.** Nunca hardcodar "jogador = índice de assento" como se fosse identidade persistente. O servidor traduz entre os dois.
+3. **Sala por código é feature permanente**, não mecanismo de identidade.
+4. **Cosmético e amigo penduram no `accountId`** — nunca no assento nem na sala.
+5. **Visão por jogador (`viewFor`)** — público (boards, HP, streak; o scouting já expõe) vs. privado (loja, banco) — pertence ao netcode da Fase 4; o servidor filtra o estado por `accountId` antes de enviar. Referenciado aqui porque é o outro lugar onde "quem é o jogador" importa.
+
+### 10.6 Infra e passivo
+
+O servidor de jogo (Colyseus na Railway/Fly/Render, conforme §7) **já é** o futuro backend de contas — mesma casa, **sem infra desperdiçada**. Adiar credenciais para a Fase 5 reduz superfície de segurança e passivo LGPD enquanto o jogo é pré-alpha. O PWA segue na Vercel apontando para o servidor via env var (a Vercel não segura WebSocket persistente).
+
+### 10.7 Decisões da v1 (decididas — 20/07/2026)
+
+- **Persistência do guest:** ✅ **só localStorage.** Sem backend/DB na Fase 4; o id do convidado vive no device. Trade-off aceito: limpar o navegador ou trocar de device perde o id — curado na Fase 5 pelo upgrade para conta.
+- **Transporte de estado:** ✅ **Colyseus + broadcast de JSON simples** (estado pequeno; menos complexidade que o Colyseus Schema).
+- **Entrada na v1:** ✅ **só sala por código** — caminho mais curto para testar com gente real; matchmaking público fica para depois.
+- **Apelido:** ✅ **livre, com colisões permitidas** (ok em sala privada); unicidade só se/quando houver contas (Fase 5).
 
 **Atualização v0.8:** a resposta continua "não", mas com um detalhe que o viés de confronto escondia. O melhor perfil hoje é o **flex** (38,3%), que funde como o rolador (34,1%) e usa trait **só como desempate** entre unidades de valor igual — os ~4 pp de diferença são o valor de um trait que não custa nada. A composição vencedora segue sendo uma só (poder bruto + fusão), então (b) não mudou; o que mudou é saber que o problema do trait é **preço**, não efeito. As perguntas (c) e (d) seguem abertas e dependem de playtest humano.
