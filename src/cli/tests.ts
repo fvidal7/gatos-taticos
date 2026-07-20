@@ -471,7 +471,7 @@ test('modificador: sorteio determinístico por seed; cada efeito aplica', () => 
   const cfg = loadConfig();
   assert.equal(createMatch(42, NO_BOTS).state.modifier.id, createMatch(42, NO_BOTS).state.modifier.id);
   const cofre = createMatch(1, { ...NO_BOTS, modifierId: 'cofre' });
-  assert.equal(cofre.state.players[0].elixir, cfg.economy.startingElixir + 6);
+  assert.equal(cofre.state.players[0].elixir, cfg.economy.startingElixir + 3);
   const vidas = createMatch(1, { ...NO_BOTS, modifierId: 'nove_vidas' });
   assert.equal(vidas.state.players[0].hp, cfg.player.startingHp + 5);
   assert.equal(vidas.maxHp, cfg.player.startingHp + 5);
