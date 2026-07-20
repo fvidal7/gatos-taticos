@@ -18,6 +18,7 @@
     "trait-tolerance": "tsx src/cli/trait-tolerance.ts",
     "redesign-probe": "tsx src/cli/redesign-probe.ts",
     "test": "tsx src/cli/tests.ts",
+    "test:server": "tsx server/tests.ts",
     "determinism": "tsx src/cli/determinism.ts"
   },
   "devDependencies": {
