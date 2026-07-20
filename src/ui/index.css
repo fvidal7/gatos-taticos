@@ -1341,7 +1341,8 @@ button {
   background: var(--danger);
 }
 
-/* Tracer de ataque à distância (Caçadores, alcance > 1): raio que some. */
+/* Tracer de ataque à distância (Caçadores, alcance > 1): raio que some. Cor
+   por time via --tc (aliado --ok / inimigo --danger), igual à barra de vida. */
 .tracer {
   position: absolute;
   height: 2px;

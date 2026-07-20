@@ -60,7 +60,7 @@ interface Shot {
   from: Cell;
   to: Cell;
   t: number;
-  cost: number; // custo do atacante → cor do tracer
+  side: Side; // lado do atacante → cor do tracer por time (aliado/inimigo)
 }
 
 // Janela (em ticks) em que uma unidade fica "reagindo" a um ataque dado/recebido.
@@ -112,9 +112,9 @@ function replayTo(
       if (tick - e.t < FLOATY_TICKS) {
         floaties.push({ key: `a${e.t}-${e.idx}-${e.target}`, idx: e.target, t: e.t, text: `-${e.dmg}`, kind: 'dmg' });
       }
-      // atacante à distância desenha um tracer até o alvo, na cor do seu custo
+      // atacante à distância desenha um tracer até o alvo, na cor do seu time
       if (tick - e.t < SHOT_TICKS && unitById(attacker.unitId).alcance > 1) {
-        shots.push({ key: `s${e.t}-${e.idx}-${e.target}`, from: attacker.cell, to: u.cell, t: e.t, cost: unitById(attacker.unitId).custo });
+        shots.push({ key: `s${e.t}-${e.idx}-${e.target}`, from: attacker.cell, to: u.cell, t: e.t, side: attacker.side });
       }
     } else if (e.type === 'heal') {
       units.get(e.idx)!.hp = e.hp;
@@ -318,7 +318,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
               <div
                 key={s.key}
                 className="tracer"
-                style={{ left: a.x, top: a.y, width: len, transform: `rotate(${ang}deg)`, ['--tc']: `var(--cost-${s.cost})` } as React.CSSProperties}
+                style={{ left: a.x, top: a.y, width: len, transform: `rotate(${ang}deg)`, ['--tc']: s.side === humanSide ? 'var(--ok)' : 'var(--danger)' } as React.CSSProperties}
               />
             );
           })}
