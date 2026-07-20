@@ -234,6 +234,23 @@ test('arranhadores: com 2 distintos, spawnam na retaguarda inimiga', () => {
   }
 });
 
+test('movimento: unidade presa a 2 hexes contorna o bloqueio e ataca (não congela)', () => {
+  // Armadilha determinística de mínimo local: o inimigo (persa) fica no canto
+  // global (0,4); o aliado da FRENTE (gato_fantasma) ocupa a única célula que
+  // aproxima, (0,3); o de TRÁS (frajola) começa em (0,2), a 2 hexes, e nenhum
+  // vizinho livre encurta a distância — o passo guloso sozinho congelaria.
+  // Com o contorno por BFS ele rota por (1,·) até (1,4) e ataca. Nenhum dos três
+  // é Arranhador, então ninguém teleporta.
+  const r = simulateBattle({
+    boardA: [at('gato_fantasma', 0, 0), at('frajola', 0, 1)],
+    boardB: [at('persa', 4, 0)],
+  });
+  const frajola = r.events.find((e) => e.type === 'spawn' && e.unitId === 'frajola');
+  assert.ok(frajola && frajola.type === 'spawn');
+  const atacou = r.events.some((e) => e.type === 'attack' && e.idx === frajola.idx);
+  assert.ok(atacou, 'a unidade de trás deveria contornar o bloqueio e atacar, não ficar presa');
+});
+
 test('gatos de rua: portadores curam ao causar dano (roubo de vida)', () => {
   const r = simulateBattle({
     boardA: [at('vira_lata', 2, 0), at('frajola', 1, 0)],

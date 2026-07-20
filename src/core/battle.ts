@@ -8,6 +8,7 @@
 //  - unidades processadas em ordem de idx (A primeiro, na ordem do setup);
 //  - alvo: menor distância, desempate por menor idx;
 //  - movimento: vizinhos avaliados em ordem fixa do grid;
+//  - contorno (impasse): BFS FIFO na ordem fixa de grid.neighbors;
 //  - nenhuma chamada a Math.random().
 
 import { createGrid, type Grid } from './grid.js';
@@ -68,6 +69,43 @@ function isFree(occ: Occupancy, cell: Cell): boolean {
 // Teleporte de Assassinos (GDD 3.4): spawnam na retaguarda inimiga.
 // Varre as linhas inimigas da mais funda para a mais rasa; em cada linha,
 // escolhe a célula livre que minimiza |col - colAtual| (desempate: menor col).
+// Contorno por BFS (GDD 3.5): quando o passo guloso empaca num mínimo local —
+// a única célula que aproximaria está ocupada e nenhum outro vizinho melhora — a
+// unidade rota pelo MENOR caminho de células LIVRES até a célula livre mais
+// próxima dentro de `range` do alvo e devolve o PRÓXIMO passo dessa rota (null se
+// não há rota alcançável). Determinístico: BFS FIFO na ordem fixa de
+// grid.neighbors; o Map `prev` é só consultado por chave, nunca iterado.
+function pathStep(occ: Occupancy, grid: Grid, from: Cell, goalCell: Cell, range: number): Cell | null {
+  const startKey = grid.key(from);
+  const prev = new Map<string, Cell | null>();
+  prev.set(startKey, null);
+  const queue: Cell[] = [from];
+  let head = 0;
+  let goal: Cell | null = null;
+  while (head < queue.length) {
+    const cur = queue[head++];
+    if (grid.key(cur) !== startKey && grid.distance(cur, goalCell) <= range) {
+      goal = cur;
+      break;
+    }
+    for (const n of grid.neighbors(cur)) {
+      const k = grid.key(n);
+      if (prev.has(k) || !isFree(occ, n)) continue;
+      prev.set(k, cur);
+      queue.push(n);
+    }
+  }
+  if (!goal) return null;
+  // Reconstrói do goal até a origem; devolve o primeiro passo depois da origem.
+  let step = goal;
+  for (;;) {
+    const p = prev.get(grid.key(step));
+    if (!p) return null; // só alcançável em caso degenerado (goal já é a origem)
+    if (grid.key(p) === startKey) return step;
+    step = p;
+  }
+}
+
 function backlineCell(unit: CombatUnit, occ: Occupancy, rowsPerSide: number): Cell | null {
   const rows =
     unit.side === 'A'
@@ -269,6 +307,9 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
             best = n;
           }
         }
+        // Preso num mínimo local (o caminho direto está bloqueado por outra
+        // unidade): contorna pelo menor caminho até o alcance em vez de congelar.
+        if (!best) best = pathStep(occ, grid, u.cell, target.cell, u.range);
         if (best) {
           const from = { ...u.cell };
           vacate(occ, u.cell);
