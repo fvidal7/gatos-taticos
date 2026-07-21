@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadConfig, unitById } from '../../core/data.js';
 import { computePairings, isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
-import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
+import type { LootDrop, PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import type { PlayerView } from '../../core/view.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
 import { sfx } from '../sfx.js';
@@ -116,6 +116,10 @@ export function OnlineScreen({ intent, onExit }: Props) {
   // Juice de fusão: uid que subiu de estrela (detectado por diff entre visões).
   const [pulse, setPulse] = useState<{ uid: number; nonce: number } | null>(null);
   const prevUnitsRef = useRef<Map<number, number> | null>(null);
+  // Prêmio da rodada PvE (v0.17): revelado como caixa 📦 ao fim do playback; o
+  // gato "aterrissa" no banco na entrega. `delivered` esconde o chip 'novo' até lá.
+  const [loot, setLoot] = useState<{ drop: LootDrop; won: boolean } | null>(null);
+  const [lootDelivered, setLootDelivered] = useState(false);
 
   const started = rm.lobby?.started ?? false;
   const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
@@ -130,6 +134,9 @@ export function OnlineScreen({ intent, onExit }: Props) {
     setMyBattle(mine ?? null);
     setBattleEnded(false);
     setDamageFlash(null);
+    // prêmio PvE: guarda para revelar ao fim do playback (PvP tem loot undefined)
+    setLootDelivered(false);
+    setLoot(mine?.loot ? { drop: mine.loot, won: mine.result.winner === 'A' } : null);
     setUi(mine ? 'battle' : 'summary');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roundNonce]);
@@ -188,8 +195,13 @@ export function OnlineScreen({ intent, onExit }: Props) {
     for (const u of mine.bench ?? []) units.set(u.uid, u.stars);
     for (const b of mine.board) units.set(b.unit.uid, b.unit.stars);
     const prev = prevUnitsRef.current;
+    // A fusão-loot (PvE) também sobe uma estrela, mas tem seu próprio reveal (a
+    // caixa, que pulsa na entrega). Lido do round, não do estado assíncrono.
+    const lootFusaoUid = round?.battles.find((b) => b.pairing.a === seatId)?.loot;
+    const skipUid = lootFusaoUid?.kind === 'fusao' ? lootFusaoUid.uid : null;
     if (prev) {
       for (const [uid, stars] of units) {
+        if (uid === skipUid) continue;
         const before = prev.get(uid);
         if (before !== undefined && stars > before) {
           setPulse({ uid, nonce: Date.now() });
@@ -199,7 +211,7 @@ export function OnlineScreen({ intent, onExit }: Props) {
       }
     }
     prevUnitsRef.current = units;
-  }, [view, seatId]);
+  }, [view, seatId, round]);
 
   useEffect(() => {
     if (!pulse) return;
@@ -212,6 +224,29 @@ export function OnlineScreen({ intent, onExit }: Props) {
     const t = setTimeout(() => setDamageFlash(null), 1600);
     return () => clearTimeout(t);
   }, [damageFlash]);
+
+  // Entrega o prêmio: fecha a caixa e faz o gato "aterrissar" no banco (para de
+  // esconder + pulsa). Toque ou timer chamam. (O servidor já pôs a unidade no
+  // banco — a view já a tem; isto é só a coreografia.)
+  const deliverLoot = () => {
+    if (!loot || lootDelivered) return;
+    setLootDelivered(true);
+    if (loot.drop.uid !== null) setPulse({ uid: loot.drop.uid, nonce: Date.now() });
+  };
+
+  // Reveal da caixa: aparece quando a batalha PvE termina. Som quando abre +
+  // entrega agendada; um toque adianta.
+  const lootRevealing = ui === 'battle' && battleEnded && !!loot && !lootDelivered;
+  useEffect(() => {
+    if (!lootRevealing) return;
+    const s = setTimeout(() => sfx.loot(), 550);
+    const d = setTimeout(() => deliverLoot(), 3200);
+    return () => {
+      clearTimeout(s);
+      clearTimeout(d);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lootRevealing]);
 
   // ── Ações (vão pelo fio) ────────────────────────────────────────────────────
   const buy = (slot: number) => {
@@ -383,7 +418,7 @@ export function OnlineScreen({ intent, onExit }: Props) {
         mergeUid={mergeUid}
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
         pulseUid={pulse?.uid ?? null}
-        hideUid={null}
+        hideUid={loot && loot.drop.kind === 'novo' && !lootDelivered ? loot.drop.uid : null}
       />
 
       {(ui === 'prep' || ui === 'battle') && (
@@ -462,6 +497,32 @@ export function OnlineScreen({ intent, onExit }: Props) {
           />
         );
       })()}
+      {lootRevealing && loot && (
+        <div className="loot-reveal-backdrop" onClick={deliverLoot}>
+          <div className="loot-reveal">
+            <span className="loot-msg">
+              {loot.won ? 'Amassou eles! Largaram essa caixa' : 'Te amassaram, mas deixaram cair a caixa'}
+            </span>
+            <div className="loot-stage">
+              <span className="loot-box" aria-hidden="true">📦</span>
+              <div className="loot-prize">
+                {loot.drop.kind === 'perdido' ? (
+                  <span className="loot-lost">Banco cheio — o prêmio escapou 🐾</span>
+                ) : (
+                  <>
+                    <UnitChip unitId={loot.drop.unitId} stars={loot.drop.stars} sizePx={64} />
+                    <span className="loot-name">
+                      {unitById(loot.drop.unitId).nome}
+                      {loot.drop.kind === 'fusao' && <span className="loot-star"> ★{loot.drop.stars}</span>}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+            <span className="loot-tap-hint">tocar para continuar</span>
+          </div>
+        </div>
+      )}
       {revealMod && view.modifier.id !== 'padrao' && (
         <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
           <span className="modifier-reveal-tag">Modificador da partida</span>
