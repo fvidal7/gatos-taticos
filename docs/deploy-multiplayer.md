@@ -14,15 +14,26 @@ O servidor roda `npm start` (= `tsx server/index.ts`) e lê a porta de `PORT`
 (a plataforma injeta). Não há passo de build: o `tsx` está em `dependencies`, então
 `npm ci --omit=dev` já basta.
 
+> **Importante — não deixe o cliente ser buildado no servidor.** O `package.json`
+> tem um script `build` (`vite build`, do CLIENTE). Builders auto-detectados rodam
+> esse `build` sozinhos, o que é desperdício e QUEBRA se as devDeps forem omitidas
+> (o `vite` é devDependency). O `nixpacks.toml` na raiz já zera o passo de build e
+> fixa o start em `npm start`. Se a sua plataforma usar outro builder (ex.: Railpack)
+> e ignorar o `nixpacks.toml`, faça o mesmo pelo painel: **Build Command vazio** +
+> **Start Command `npm start`**.
+
 1. Novo projeto na Railway → **Deploy from GitHub repo** → este repositório.
-2. A Railway detecta Node e roda `npm start` sozinha. Confirme:
-   - **Start command:** `npm start`
+2. A Railway roda `npm start` (via `nixpacks.toml`). Confirme no painel:
+   - **Start command:** `npm start`  ·  **Build command:** vazio
    - **PORT:** injetada pela plataforma (o código usa `process.env.PORT`).
 3. Após subir, copie a URL pública (algo como `gatos-server.up.railway.app`).
-   O endpoint WebSocket é essa URL com `wss://`.
+   O endpoint WebSocket é essa URL com `wss://`. **Passe-a para atualizar o
+   `.env.production` do cliente** (hoje ele aponta para um nome esperado que só
+   resolve depois que o serviço existe).
 
-> Render/Fly são equivalentes: Node, start `npm start`, exponha a porta `PORT`.
-> Health check pode ser TCP na porta (o servidor sobe o HTTP do matchmaking nela).
+> Render/Fly são equivalentes: Node, start `npm start`, exponha a porta `PORT`,
+> build vazio. Health check pode ser TCP na porta (o servidor sobe o HTTP do
+> matchmaking nela).
 
 ## 2. Cliente (Vercel)
 

@@ -1,0 +1,15 @@
+# Deploy do SERVIDOR de jogo (Colyseus) em plataformas Nixpacks (Railway/Render).
+#
+# O servidor roda direto do TypeScript via `tsx` (que está em `dependencies`),
+# então NÃO há passo de build. Sem este override, o Nixpacks rodaria o script
+# `build` do package.json — que é `vite build`, o CLIENTE — por engano: puro
+# desperdício e, pior, quebra se as devDeps forem omitidas (o `vite` é
+# devDependency; só o `tsx` do runtime precisa estar presente).
+#
+# A Vercel (cliente) tem seu próprio pipeline e IGNORA este arquivo.
+
+[phases.build]
+cmds = []
+
+[start]
+cmd = "npm start"
