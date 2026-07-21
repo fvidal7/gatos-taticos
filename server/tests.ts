@@ -98,6 +98,35 @@ test('arena: 1 humano + 3 bots joga a partida inteira até "over"', () => {
   assert.ok(winner, 'a partida termina com um 1º lugar');
 });
 
+test('arena: a batalha decisiva toca antes de "over" (janela de replay na última rodada)', () => {
+  // Regressão: antes, a última rodada chamava finish() no mesmo tick do resultado,
+  // e o cliente pulava a batalha final direto para a classificação. Agora a fase
+  // 'battle' é segurada pela janela de replay também na rodada que encerra a partida.
+  const clock = new FakeClock();
+  const timed: { phase: ArenaPhase; at: number }[] = [];
+  const hooks: ArenaHooks = {
+    onView: () => {},
+    onRoundResult: () => {},
+    onPhase: (phase) => timed.push({ phase, at: clock.now }),
+    onReject: () => {},
+  };
+  const arena = new Arena({
+    seed: 4242,
+    seats: [HUMAN, BOT(1), BOT(2), BOT(3)],
+    clock,
+    hooks,
+    prepSeconds: 30,
+    summarySeconds: 4,
+    battleWindowCapSeconds: 25,
+  });
+  arena.start();
+  clock.runUntilIdle();
+  assert.equal(arena.currentPhase, 'over');
+  const overAt = timed.find((p) => p.phase === 'over')!.at;
+  const lastBattleAt = timed.filter((p) => p.phase === 'battle').at(-1)!.at;
+  assert.ok(overAt > lastBattleAt, 'a janela de replay deve separar a batalha final do "over"');
+});
+
 test('arena: visão do assento humano esconde loja/banco dos adversários', () => {
   const { arena, captured } = makeArena(7, [HUMAN, BOT(1), BOT(2), BOT(3)]);
   arena.start(); // enterPrep já fez broadcast

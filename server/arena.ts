@@ -145,11 +145,12 @@ export class Arena {
     this.opts.hooks.onRoundResult(result);
     this.broadcastViews();
     this.opts.hooks.onPhase('battle', result.round);
-    if (this.match.state.phase === 'over') {
-      this.finish();
-      return;
-    }
-    this.arm(this.battleWindowMs(result), () => this.nextRound());
+    // A janela de replay toca em TODA rodada — inclusive na decisiva. Se a
+    // partida acabou, ainda seguramos a fase 'battle' pela janela para o cliente
+    // ver a última batalha; só então emitimos 'over'. Sem isso, prep→'over' no
+    // mesmo tick fazia o cliente pular a batalha final direto para a classificação.
+    const over = this.match.state.phase === 'over';
+    this.arm(this.battleWindowMs(result), () => (over ? this.finish() : this.nextRound()));
   }
 
   private nextRound(): void {
