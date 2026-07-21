@@ -1,28 +1,32 @@
 // Scout de oponente (bottom sheet). Abre ao TOCAR num card de jogador na
 // PlayersBar. Mostra o tabuleiro do jogador (read-only), seus traits ativos e
 // HP — o eixo de posicionamento que o gênero (TFT/Merge Tactics) expõe para
-// permitir counterplay. Só apresenta; deriva tudo do core.
+// permitir counterplay. Só apresenta; recebe a visão JÁ derivada (offline: do
+// Match; online: da MatchView, onde o board é público), então serve os dois
+// modos sem conhecer rede nem estado.
 
 import { loadConfig } from '../../core/data.js';
-import type { Match } from '../../core/match.js';
+import type { PlacedUnit } from '../../core/types.js';
 import { resolveTraits } from '../../core/traits.js';
 import { traitColor } from '../traitColor.js';
 import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
-import { HUMAN } from '../state/useMatch.js';
 import { UnitChip } from './UnitChip.js';
 import { useElementWidth, localCellCenter } from './PrepBoard.js';
 
 interface Props {
-  playerId: number;
-  match: Match;
+  nome: string;
+  board: PlacedUnit[];
+  hp: number;
+  alive: boolean;
+  placement: number | null;
+  maxHp: number; // efetivo (com modificador, v0.16)
+  isMe: boolean;
   onClose(): void;
 }
 
-export function PlayerScout({ playerId, match, onClose }: Props) {
+export function PlayerScout({ nome, board, hp, alive, placement, maxHp, isMe, onClose }: Props) {
   const cfg = loadConfig();
   const { cols, rowsPerSide } = cfg.grid;
-  const p = match.player(playerId);
-  const maxHp = match.maxHp; // efetivo (com modificador, v0.16)
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const r = width > 0 ? radiusForWidth(width, cols) : 0;
   const layout = hexLayout(cols, rowsPerSide, r);
@@ -33,11 +37,10 @@ export function PlayerScout({ playerId, match, onClose }: Props) {
   }
 
   const active = resolveTraits(
-    p.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: b.cell })),
+    board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: b.cell })),
   ).active.filter((t) => t.activeThreshold !== null);
 
-  const isMe = playerId === HUMAN;
-  const nome = isMe ? 'Você' : p.nome;
+  const label = isMe ? 'Você' : nome;
 
   return (
     <div className="sheet-overlay" onPointerDown={onClose}>
@@ -47,11 +50,11 @@ export function PlayerScout({ playerId, match, onClose }: Props) {
         </button>
 
         <div className="scout-head">
-          <div className={`player-avatar${isMe ? ' scout-avatar-me' : ''}`}>{p.nome[0]}</div>
+          <div className={`player-avatar${isMe ? ' scout-avatar-me' : ''}`}>{nome[0]}</div>
           <div className="scout-title">
-            <span className="scout-name">{nome}</span>
+            <span className="scout-name">{label}</span>
             <span className="scout-sub">
-              {p.alive ? `${p.hp}/${maxHp} HP` : `Eliminado · ${p.placement}º lugar`}
+              {alive ? `${hp}/${maxHp} HP` : `Eliminado · ${placement}º lugar`}
             </span>
           </div>
         </div>
@@ -71,7 +74,7 @@ export function PlayerScout({ playerId, match, onClose }: Props) {
           </div>
         )}
 
-        {p.board.length === 0 ? (
+        {board.length === 0 ? (
           <p className="scout-empty">Sem unidades em campo</p>
         ) : (
           <div className="scout-board-wrap">
@@ -94,7 +97,7 @@ export function PlayerScout({ playerId, match, onClose }: Props) {
                   );
                 })}
               {width > 0 &&
-                p.board.map((placed) => {
+                board.map((placed) => {
                   const { x, y } = localCellCenter(placed.cell, layout, rowsPerSide);
                   const size = layout.hexW * 0.78;
                   return (

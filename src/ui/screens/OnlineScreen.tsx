@@ -22,6 +22,7 @@ import { BattleView } from '../components/BattleView.js';
 import { UnitChip } from '../components/UnitChip.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
+import { PlayerScout } from '../components/PlayerScout.js';
 
 interface Props {
   intent: ConnectIntent;
@@ -88,8 +89,10 @@ export function OnlineScreen({ intent, onExit }: Props) {
   const [detail, setDetail] = useState<
     | { kind: 'unit'; unitId: string; stars: number }
     | { kind: 'trait'; traitId: string; count: number }
+    | { kind: 'player'; playerId: number }
     | null
   >(null);
+  const scout = (playerId: number) => setDetail({ kind: 'player', playerId });
 
   const started = rm.lobby?.started ?? false;
   const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
@@ -215,7 +218,7 @@ export function OnlineScreen({ intent, onExit }: Props) {
       <PlayersBar
         players={hudOf(view.players)}
         round={view.round}
-        onSelectPlayer={() => {}}
+        onSelectPlayer={scout}
         muted={sfx.muted}
         onToggleMute={() => sfx.setMuted(!sfx.muted)}
         maxHp={view.maxHp}
@@ -319,6 +322,22 @@ export function OnlineScreen({ intent, onExit }: Props) {
       {detail?.kind === 'trait' && (
         <TraitDetails traitId={detail.traitId} count={detail.count} onClose={() => setDetail(null)} />
       )}
+      {detail?.kind === 'player' && (() => {
+        const pv = view.players[detail.playerId];
+        if (!pv) return null;
+        return (
+          <PlayerScout
+            nome={pv.nome}
+            board={pv.board}
+            hp={pv.hp}
+            alive={pv.alive}
+            placement={pv.placement}
+            maxHp={view.maxHp}
+            isMe={pv.id === seatId}
+            onClose={() => setDetail(null)}
+          />
+        );
+      })()}
       {toast && (
         <div className="toast" onClick={() => setToast(null)}>{toast}</div>
       )}

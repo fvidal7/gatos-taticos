@@ -506,9 +506,21 @@ export function MatchScreen({ seed, onExit }: Props) {
       {detail?.kind === 'trait' && (
         <TraitDetails traitId={detail.traitId} count={detail.count} onClose={() => setDetail(null)} />
       )}
-      {detail?.kind === 'player' && (
-        <PlayerScout playerId={detail.playerId} match={match} onClose={() => setDetail(null)} />
-      )}
+      {detail?.kind === 'player' && (() => {
+        const p = match.player(detail.playerId);
+        return (
+          <PlayerScout
+            nome={p.nome}
+            board={p.board}
+            hp={p.hp}
+            alive={p.alive}
+            placement={p.placement}
+            maxHp={match.maxHp}
+            isMe={detail.playerId === HUMAN}
+            onClose={() => setDetail(null)}
+          />
+        );
+      })()}
       {boardUp !== null && (
         <div className="board-up-banner">⬆ Campo aumentou para {boardUp}!</div>
       )}
