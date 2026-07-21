@@ -1,6 +1,5 @@
 import { unitById } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
-import { HUMAN } from '../state/useMatch.js';
 
 /**
  * O que a barra precisa de cada jogador. Um subconjunto, e não PlayerState
@@ -15,6 +14,8 @@ export type PlayerHud = Pick<PlayerState, 'id' | 'nome' | 'hp' | 'alive' | 'plac
 interface Props {
   players: PlayerHud[];
   round: number;
+  /** id do jogador local (offline: HUMAN; online: o assento) → destaca o card */
+  meId: number;
   /** toca num card → abre o scout do jogador (board + traits) */
   onSelectPlayer?(id: number): void;
   muted?: boolean;
@@ -30,7 +31,7 @@ interface Props {
 }
 
 /** Barra superior: HP/avatar dos 4 jogadores + rodada (GDD §6). */
-export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute, damage, maxHp, nextOppId, nextOppGhost }: Props) {
+export function PlayersBar({ players, round, meId, onSelectPlayer, muted, onToggleMute, damage, maxHp, nextOppId, nextOppGhost }: Props) {
   return (
     <header className="players-bar">
       {players.map((p) => {
@@ -39,10 +40,10 @@ export function PlayersBar({ players, round, onSelectPlayer, muted, onToggleMute
         <button
           key={p.id}
           type="button"
-          className={`player-card${p.id === HUMAN ? ' player-me' : ''}${p.alive ? '' : ' player-dead'}${dmg ? ' player-hurt' : ''}`}
+          className={`player-card${p.id === meId ? ' player-me' : ''}${p.alive ? '' : ' player-dead'}${dmg ? ' player-hurt' : ''}`}
           onClick={() => onSelectPlayer?.(p.id)}
         >
-          {dmg ? <span className={`player-dmg${p.id === HUMAN ? ' player-dmg-me' : ''}`}>−{dmg}</span> : null}
+          {dmg ? <span className={`player-dmg${p.id === meId ? ' player-dmg-me' : ''}`}>−{dmg}</span> : null}
           {p.alive && Math.abs(p.streak) >= 2 && (
             <span
               className={`player-streak${p.streak > 0 ? ' streak-win' : ' streak-loss'}`}

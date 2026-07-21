@@ -75,6 +75,17 @@ const hudOf = (players: PlayerView[]): PlayerHud[] =>
     carryUnitId: carryOf(p.board),
   }));
 
+/** Dano sofrido por jogador na rodada (fantasma não recebe) — o "−N" do fim da
+ *  batalha. Mesma soma do onBattleEnded offline. */
+function damageByPlayer(round: RoundResult): Record<number, number> {
+  const dmg: Record<number, number> = {};
+  for (const b of round.battles) {
+    if (b.damage.a > 0) dmg[b.pairing.a] = (dmg[b.pairing.a] ?? 0) + b.damage.a;
+    if (b.damage.b > 0 && !b.pairing.ghost) dmg[b.pairing.b] = (dmg[b.pairing.b] ?? 0) + b.damage.b;
+  }
+  return dmg;
+}
+
 type UiPhase = 'prep' | 'battle' | 'summary' | 'over';
 
 export function OnlineScreen({ intent, onExit }: Props) {
@@ -98,6 +109,13 @@ export function OnlineScreen({ intent, onExit }: Props) {
   // re-exibível pelo chip. O ref evita reabrir a cada nova visão do servidor.
   const [revealMod, setRevealMod] = useState(false);
   const modShownRef = useRef(false);
+  // Congela o HUD no fim da batalha: enquanto toca, mostra o HP de ANTES; ao
+  // terminar, o HP real cai com o "−N" voando (damageFlash). Espelha o offline.
+  const [battleEnded, setBattleEnded] = useState(false);
+  const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
+  // Juice de fusão: uid que subiu de estrela (detectado por diff entre visões).
+  const [pulse, setPulse] = useState<{ uid: number; nonce: number } | null>(null);
+  const prevUnitsRef = useRef<Map<number, number> | null>(null);
 
   const started = rm.lobby?.started ?? false;
   const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
@@ -110,6 +128,8 @@ export function OnlineScreen({ intent, onExit }: Props) {
       (b) => b.pairing.a === seatId || (b.pairing.b === seatId && !b.pairing.ghost),
     );
     setMyBattle(mine ?? null);
+    setBattleEnded(false);
+    setDamageFlash(null);
     setUi(mine ? 'battle' : 'summary');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roundNonce]);
@@ -156,6 +176,42 @@ export function OnlineScreen({ intent, onExit }: Props) {
     const t = setTimeout(() => setRevealMod(false), 3800);
     return () => clearTimeout(t);
   }, [revealMod]);
+
+  // Fusão: compara os meus uid→estrela entre visões consecutivas. Estrela só
+  // sobe por fusão (compra/mergeOrSwap), então um aumento = juice + som. Offline
+  // compara antes/depois na hora da ação; aqui a ação é assíncrona pelo fio.
+  useEffect(() => {
+    if (!view || seatId === null) return;
+    const mine = view.players[seatId];
+    if (!mine) return;
+    const units = new Map<number, number>();
+    for (const u of mine.bench ?? []) units.set(u.uid, u.stars);
+    for (const b of mine.board) units.set(b.unit.uid, b.unit.stars);
+    const prev = prevUnitsRef.current;
+    if (prev) {
+      for (const [uid, stars] of units) {
+        const before = prev.get(uid);
+        if (before !== undefined && stars > before) {
+          setPulse({ uid, nonce: Date.now() });
+          stars >= 3 ? sfx.merge3() : sfx.merge();
+          break;
+        }
+      }
+    }
+    prevUnitsRef.current = units;
+  }, [view, seatId]);
+
+  useEffect(() => {
+    if (!pulse) return;
+    const t = setTimeout(() => setPulse(null), 600);
+    return () => clearTimeout(t);
+  }, [pulse]);
+
+  useEffect(() => {
+    if (!damageFlash) return;
+    const t = setTimeout(() => setDamageFlash(null), 1600);
+    return () => clearTimeout(t);
+  }, [damageFlash]);
 
   // ── Ações (vão pelo fio) ────────────────────────────────────────────────────
   const buy = (slot: number) => {
@@ -241,6 +297,23 @@ export function OnlineScreen({ intent, onExit }: Props) {
     return { id: pr.a === seatId ? pr.b : pr.a, ghost: pr.ghost };
   })();
 
+  // Durante o playback (antes de terminar), congela o HUD no HP de ANTES da
+  // rodada: HP atual + dano da rodada (a view já é pós-batalha), e quem foi
+  // eliminado ainda aparece vivo. No fim, volta ao HP real + "−N".
+  const liveHud = hudOf(view.players);
+  const showFrozen = ui === 'battle' && !battleEnded;
+  const players = showFrozen && playRound
+    ? (() => {
+        const dmg = damageByPlayer(playRound);
+        const elim = new Set(playRound.eliminated);
+        return liveHud.map((h) => ({
+          ...h,
+          hp: h.hp + (dmg[h.id] ?? 0),
+          alive: h.alive || elim.has(h.id),
+        }));
+      })()
+    : liveHud;
+
   return (
     <div className="match-screen online-screen">
       <div className="arena-backdrop" aria-hidden="true">
@@ -249,11 +322,13 @@ export function OnlineScreen({ intent, onExit }: Props) {
       </div>
 
       <PlayersBar
-        players={hudOf(view.players)}
+        players={players}
         round={view.round}
+        meId={seatId ?? -1}
         onSelectPlayer={scout}
         muted={sfx.muted}
         onToggleMute={() => sfx.setMuted(!sfx.muted)}
+        damage={showFrozen ? null : damageFlash}
         maxHp={view.maxHp}
         nextOppId={nextOpp?.id ?? null}
         nextOppGhost={nextOpp?.ghost ?? false}
@@ -276,6 +351,14 @@ export function OnlineScreen({ intent, onExit }: Props) {
                   myBattle.pairing.ghost ? ' 👻' : ''
                 }`
           }
+          onEnded={() => {
+            if (playRound) {
+              const dmg = damageByPlayer(playRound);
+              if (Object.keys(dmg).length > 0) setDamageFlash(dmg);
+              if (seatId !== null && dmg[seatId]) sfx.damage();
+            }
+            setBattleEnded(true);
+          }}
           onDone={() => setUi('summary')}
         />
       ) : (
@@ -288,7 +371,7 @@ export function OnlineScreen({ intent, onExit }: Props) {
             dropCell={dropCell}
             mergeUid={mergeUid}
             draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
-            pulseUid={null}
+            pulseUid={pulse?.uid ?? null}
           />
         </>
       )}
@@ -299,7 +382,7 @@ export function OnlineScreen({ intent, onExit }: Props) {
         highlight={drag !== null && (drag.payload.kind === 'shop' || drag.payload.from === 'board')}
         mergeUid={mergeUid}
         draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
-        pulseUid={null}
+        pulseUid={pulse?.uid ?? null}
         hideUid={null}
       />
 

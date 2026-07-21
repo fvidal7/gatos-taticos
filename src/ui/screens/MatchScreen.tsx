@@ -387,11 +387,12 @@ export function MatchScreen({ seed, onExit }: Props) {
         <div className="ab-vignette" />
       </div>
       {ui.kind === 'battle' && !ui.ended ? (
-        <PlayersBar players={ui.hud} round={ui.roundBefore} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} maxHp={match.maxHp} />
+        <PlayersBar players={ui.hud} round={ui.roundBefore} meId={HUMAN} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} maxHp={match.maxHp} />
       ) : (
         <PlayersBar
           players={hudOf(match.state.players)}
           round={match.state.round}
+          meId={HUMAN}
           onSelectPlayer={scout}
           muted={muted}
           onToggleMute={toggleMute}
