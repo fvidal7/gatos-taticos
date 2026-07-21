@@ -10,3 +10,7 @@ assets/arena/
 
 .vercel
 .env*
+# exceções: modelo e a URL pública do servidor de jogo (não são segredo; o Vite
+# precisa do .env.production no build para embutir VITE_SERVER_URL no bundle)
+!.env.example
+!.env.production
