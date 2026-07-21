@@ -1528,6 +1528,13 @@ button {
   height: 176px;
   display: grid;
   place-items: center;
+  transition: transform 0.2s ease;
+}
+
+/* com o painel online aberto, o card é mais alto: sobe e encolhe o herói para
+   ele "pisar" acima do card (como no mockup), sem cobrir o cabeçalho/apelido. */
+.home-screen.home-screen--online .home-hero {
+  transform: translate(-50%, -50%) translateY(-165px) scale(0.72);
 }
 
 /* halo âmbar atrás do herói */
@@ -1554,72 +1561,150 @@ button {
   text-shadow: 0 2px 12px rgb(0 0 0 / 78%);
 }
 
-.home-play {
-  margin-top: 10px;
-  width: 200px;
+.home-tagline {
+  font-size: 13px;
+  color: var(--text-dim);
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 80%);
+}
+
+/* Dois modos co-primários: mesmo tamanho, fills distintos (âmbar = vs bots,
+   violeta = online) para separar single-player de multiplayer sem hierarquia. */
+.home-play,
+.home-online {
+  width: 220px;
   font-size: 16px;
   padding: 14px;
 }
 
-.home-seed {
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--text);
-  padding: 8px 12px;
-  width: 160px;
-  text-align: center;
-  font-size: 13px;
-}
-
-.home-seed::placeholder {
-  color: var(--text-dim);
-}
-
 /* ── Multiplayer: entrada na Home, lobby e estados de conexão (Fase 4c) ── */
 .home-online {
-  width: 200px;
+  background: var(--elixir);
+  color: #2a0f45;
 }
 
-.home-online-panel {
+/* Card único que agrupa o fluxo de criar/entrar (contraste sobre a arte do pátio
+   + hierarquia: apelido compartilhado no topo, criar × entrar separados por "ou"). */
+.home-online-card,
+.online-card {
+  width: min(340px, 86vw);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.home-name,
-.home-code {
-  background: var(--bg-2);
+  padding: 16px 16px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--text);
-  padding: 8px 12px;
-  text-align: center;
-  font-size: 14px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
 }
 
-.home-name {
-  width: 200px;
+/* lobby: mesmo card, empilhamento por gap; blocos internos ocupam a largura */
+.online-card {
+  gap: 12px;
 }
 
-.home-name::placeholder,
-.home-code::placeholder {
+.online-card .ol-header {
+  margin-bottom: 0;
+}
+
+.lobby-count {
+  font-size: 12px;
+  font-weight: 700;
   color: var(--text-dim);
 }
 
-.home-join-row {
+.ol-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.ol-title {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.ol-close {
+  font-size: 15px;
+  line-height: 1;
+  color: var(--text-dim);
+  padding: 4px 6px;
+}
+
+.ol-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 5px;
+}
+
+.ol-name-input {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.ol-name-input::placeholder,
+.ol-code-input::placeholder {
+  color: var(--text-dim);
+  letter-spacing: normal;
+}
+
+.ol-create {
+  width: 100%;
+  padding: 13px;
+  font-size: 15px;
+}
+
+.ol-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 12px;
+}
+
+.ol-divider::before,
+.ol-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.ol-divider span {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.ol-join-row {
   display: flex;
   gap: 8px;
-  align-items: center;
 }
 
-.home-code {
-  width: 130px;
+.ol-code-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 11px 12px;
+  font-size: 16px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  letter-spacing: 3px;
+  text-align: center;
 }
 
-.home-back {
-  font-size: 13px;
+.ol-join-btn {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  padding: 11px 18px;
+  flex-shrink: 0;
 }
 
 .online-message,
@@ -1642,17 +1727,13 @@ button {
   font-size: 13px;
 }
 
-.online-lobby-title {
-  font-size: 22px;
-  font-weight: 800;
-}
-
 .online-code {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  background: var(--panel);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 12px 24px;
@@ -1668,14 +1749,15 @@ button {
 .online-code-value {
   font-size: 24px;
   font-weight: 900;
-  letter-spacing: 2px;
+  letter-spacing: 3px;
   color: var(--accent);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   user-select: all;
 }
 
 .online-seats {
   list-style: none;
-  width: 240px;
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1686,7 +1768,7 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--panel);
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 12px;
@@ -1715,12 +1797,23 @@ button {
 .online-hint {
   font-size: 12px;
   color: var(--text-dim);
-  max-width: 260px;
+  text-align: center;
 }
 
 .online-actions {
   display: flex;
   gap: 10px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.online-actions .btn {
+  flex: 1;
+}
+
+.online-lobby .online-actions .btn:not(.btn-battle) {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
 }
 
 /* resumo remoto é passivo: o servidor avança a rodada, não intercepta cliques */

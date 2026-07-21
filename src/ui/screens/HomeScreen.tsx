@@ -17,18 +17,13 @@ interface Props {
 const HERO_UNIT_ID = 'persa';
 
 export function HomeScreen({ onPlay, onOnline }: Props) {
-  const [seedText, setSeedText] = useState('');
   const [online, setOnline] = useState(false);
   const [name, setName] = useState(getDisplayName());
   const [code, setCode] = useState('');
   const hero = unitById(HERO_UNIT_ID);
 
-  const play = () => {
-    const parsed = Number(seedText);
-    // seed vem do relógio quando não informada — aleatoriedade só na camada UI
-    const seed = seedText.trim() !== '' && Number.isFinite(parsed) ? parsed : Date.now() % 1_000_000;
-    onPlay(seed);
-  };
+  // seed vem do relógio — aleatoriedade só na camada UI (o campo manual saiu da Home)
+  const play = () => onPlay(Date.now() % 1_000_000);
 
   // Grava o apelido (convidado, §10) antes de conectar; o accountId é implícito.
   const commitName = () => setDisplayName(name);
@@ -43,9 +38,10 @@ export function HomeScreen({ onPlay, onOnline }: Props) {
   };
 
   return (
-    <div className="home-screen">
+    <div className={`home-screen${online ? ' home-screen--online' : ''}`}>
       <div className="home-header">
         <h1 className="home-title">Gatos Táticos</h1>
+        <p className="home-tagline">Autobattler felino · 4 jogadores</p>
       </div>
       {/* herói posicionado sobre o piso vazio do pátio (fundo) — ver .home-hero */}
       <div className="home-hero">
@@ -60,40 +56,54 @@ export function HomeScreen({ onPlay, onOnline }: Props) {
             <button className="btn home-online" onClick={() => setOnline(true)}>
               Jogar online
             </button>
-            <input
-              className="home-seed"
-              inputMode="numeric"
-              placeholder="seed (opcional)"
-              value={seedText}
-              onChange={(e) => setSeedText(e.target.value)}
-            />
           </>
         ) : (
-          <div className="home-online-panel">
+          <div className="home-online-card">
+            <div className="ol-header">
+              <span className="ol-title">Jogar online</span>
+              <button className="ol-close" onClick={() => setOnline(false)} aria-label="Voltar">
+                ✕
+              </button>
+            </div>
+
+            <label className="ol-label" htmlFor="ol-name">
+              Jogando como
+            </label>
             <input
-              className="home-name"
+              id="ol-name"
+              className="ol-name-input"
               placeholder="seu apelido"
               maxLength={16}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <button className="btn btn-battle" onClick={createRoom}>
+
+            <button className="btn btn-battle ol-create" onClick={createRoom}>
               Criar sala
             </button>
-            <div className="home-join-row">
+
+            <div className="ol-divider">
+              <span>ou entre numa sala</span>
+            </div>
+
+            <div className="ol-join-row">
               <input
-                className="home-code"
-                placeholder="código da sala"
+                className="ol-code-input"
+                placeholder="código"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') joinRoom();
+                }}
               />
-              <button className="btn" onClick={joinRoom}>
+              <button
+                className="btn ol-join-btn"
+                onClick={joinRoom}
+                disabled={code.trim() === ''}
+              >
                 Entrar
               </button>
             </div>
-            <button className="btn home-back" onClick={() => setOnline(false)}>
-              Voltar
-            </button>
           </div>
         )}
       </div>

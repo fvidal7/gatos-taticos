@@ -544,31 +544,40 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
   const humans = lobby.seats.filter((s) => s.connected).length;
   return (
     <div className="online-screen online-lobby">
-      <h2 className="online-lobby-title">Sala</h2>
-      <div className="online-code">
-        <span className="online-code-label">Código</span>
-        <span className="online-code-value">{lobby.code}</span>
-      </div>
-      <ul className="online-seats">
-        {lobby.seats.map((s) => (
-          <li key={s.seatId} className={`online-seat${s.seatId === rm.seatId ? ' online-seat-me' : ''}`}>
-            <span className="online-seat-n">{s.seatId + 1}</span>
-            <span className="online-seat-name">
-              {s.seatId === rm.seatId ? 'Você' : s.connected ? s.displayName : 'aguardando…'}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="online-hint">
-        {humans < 4
-          ? 'Compartilhe o código. Assentos vazios viram bots ao iniciar.'
-          : 'Sala cheia — vai começar!'}
-      </p>
-      <div className="online-actions">
-        {isHost && (
-          <button className="btn btn-battle" onClick={() => rm.start()}>Iniciar</button>
-        )}
-        <button className="btn" onClick={onExit}>Sair</button>
+      <div className="online-card">
+        <div className="ol-header">
+          <span className="ol-title">Sala</span>
+          <span className="lobby-count">{humans}/4</span>
+        </div>
+
+        <div className="online-code">
+          <span className="online-code-label">Código</span>
+          <span className="online-code-value">{lobby.code}</span>
+        </div>
+
+        <ul className="online-seats">
+          {lobby.seats.map((s) => (
+            <li key={s.seatId} className={`online-seat${s.seatId === rm.seatId ? ' online-seat-me' : ''}`}>
+              <span className="online-seat-n">{s.seatId + 1}</span>
+              <span className="online-seat-name">
+                {s.seatId === rm.seatId ? 'Você' : s.connected ? s.displayName : 'aguardando…'}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        <p className="online-hint">
+          {humans < 4
+            ? 'Compartilhe o código. Assentos vazios viram bots ao iniciar.'
+            : 'Sala cheia — vai começar!'}
+        </p>
+
+        <div className="online-actions">
+          {isHost && (
+            <button className="btn btn-battle" onClick={() => rm.start()}>Iniciar</button>
+          )}
+          <button className="btn" onClick={onExit}>Sair</button>
+        </div>
       </div>
     </div>
   );
