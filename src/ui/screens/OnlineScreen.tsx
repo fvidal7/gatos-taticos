@@ -5,8 +5,9 @@
 // O avanço de rodada é dirigido pelas mensagens 'round'/'phase' do servidor, não
 // por timer local nem por tap de "Continuar" (a MatchScreen offline segue intacta).
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loadConfig, unitById } from '../../core/data.js';
+import { computePairings, isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import type { PlayerView } from '../../core/view.js';
@@ -93,6 +94,10 @@ export function OnlineScreen({ intent, onExit }: Props) {
     | null
   >(null);
   const scout = (playerId: number) => setDetail({ kind: 'player', playerId });
+  // Modificador da partida (v0.16): revelado uma vez quando a 1ª visão chega e
+  // re-exibível pelo chip. O ref evita reabrir a cada nova visão do servidor.
+  const [revealMod, setRevealMod] = useState(false);
+  const modShownRef = useRef(false);
 
   const started = rm.lobby?.started ?? false;
   const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
@@ -135,6 +140,22 @@ export function OnlineScreen({ intent, onExit }: Props) {
     const t = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
     return () => clearTimeout(t);
   }, [ui, secondsLeft]);
+
+  // Modificador: revela uma vez, quando a 1ª visão com modificador não-padrão
+  // chega (offline sabe disso no mount; aqui a visão é assíncrona).
+  useEffect(() => {
+    const mod = view?.modifier;
+    if (mod && mod.id !== 'padrao' && !modShownRef.current) {
+      modShownRef.current = true;
+      setRevealMod(true);
+    }
+  }, [view]);
+
+  useEffect(() => {
+    if (!revealMod) return;
+    const t = setTimeout(() => setRevealMod(false), 3800);
+    return () => clearTimeout(t);
+  }, [revealMod]);
 
   // ── Ações (vão pelo fio) ────────────────────────────────────────────────────
   const buy = (slot: number) => {
@@ -208,6 +229,18 @@ export function OnlineScreen({ intent, onExit }: Props) {
   const humanSide: Side = myBattle && myBattle.pairing.b === seatId ? 'B' : 'A';
   const nameOf = (id: number) => (id === seatId ? 'Você' : view.players[id]?.nome ?? `Jogador ${id + 1}`);
 
+  // Próximo oponente (⚔️): o pareamento é puro (ids vivos + rodada), então o
+  // cliente o reconstrói do mesmo jeito que o offline usa match.pairings().
+  const nextOpp = (() => {
+    if (ui !== 'prep' || !me.alive || isPveRound(view.round)) return null;
+    const aliveIds = view.players.filter((p) => p.alive).map((p) => p.id);
+    const pr = computePairings(aliveIds, view.round).find(
+      (p) => p.a === seatId || (p.b === seatId && !p.ghost),
+    );
+    if (!pr) return null;
+    return { id: pr.a === seatId ? pr.b : pr.a, ghost: pr.ghost };
+  })();
+
   return (
     <div className="match-screen online-screen">
       <div className="arena-backdrop" aria-hidden="true">
@@ -222,7 +255,15 @@ export function OnlineScreen({ intent, onExit }: Props) {
         muted={sfx.muted}
         onToggleMute={() => sfx.setMuted(!sfx.muted)}
         maxHp={view.maxHp}
+        nextOppId={nextOpp?.id ?? null}
+        nextOppGhost={nextOpp?.ghost ?? false}
       />
+
+      {view.modifier.id !== 'padrao' && (
+        <button className="modifier-chip" onClick={() => setRevealMod(true)} title={view.modifier.desc}>
+          ⚡ {view.modifier.nome}
+        </button>
+      )}
 
       {ui === 'battle' && myBattle ? (
         <BattleView
@@ -338,6 +379,13 @@ export function OnlineScreen({ intent, onExit }: Props) {
           />
         );
       })()}
+      {revealMod && view.modifier.id !== 'padrao' && (
+        <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
+          <span className="modifier-reveal-tag">Modificador da partida</span>
+          <span className="modifier-reveal-name">⚡ {view.modifier.nome}</span>
+          <span className="modifier-reveal-desc">{view.modifier.desc}</span>
+        </div>
+      )}
       {toast && (
         <div className="toast" onClick={() => setToast(null)}>{toast}</div>
       )}

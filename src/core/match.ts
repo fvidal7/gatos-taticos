@@ -91,6 +91,45 @@ export function isPveRound(round: number): boolean {
   return loadConfig().pve.rounds.includes(round);
 }
 
+/**
+ * Pareamento round-robin (método do círculo), determinístico a partir SÓ do
+ * estado público (ids vivos em ordem de id + número da rodada — zero RNG). Fica
+ * fora do Match de propósito: o cliente online reconstrói o próximo oponente
+ * a partir da MatchView sem pedir nada novo ao servidor (regra nº 1: a regra
+ * nasce no core; a UI só a consome). `aliveIds` deve vir em ordem estável (a
+ * mesma que `alivePlayers()` produz). Com nº ímpar de vivos entra um BYE: quem
+ * cai nele enfrenta o fantasma de um dos outros, alternado por rodada.
+ */
+export function computePairings(aliveIds: number[], round: number): Pairing[] {
+  const alive = aliveIds;
+  if (alive.length === 2) return [{ a: alive[0], b: alive[1], ghost: false }];
+
+  const seats = alive.length % 2 === 0 ? alive.slice() : [...alive, BYE];
+  const n = seats.length;
+  // método do círculo: fixa o primeiro, rotaciona o resto por (round - 1)
+  const rest = seats.slice(1);
+  const k = (round - 1) % (n - 1);
+  const rotated = [...rest.slice(k), ...rest.slice(0, k)];
+  const order = [seats[0], ...rotated];
+
+  const out: Pairing[] = [];
+  for (let i = 0; i < n / 2; i++) {
+    const a = order[i];
+    const b = order[n - 1 - i];
+    if (a === BYE || b === BYE) {
+      const solo = a === BYE ? b : a;
+      const others = alive.filter((id) => id !== solo);
+      const owner = others[(round - 1) % others.length]; // rotação do dono do fantasma
+      out.push({ a: solo, b: owner, ghost: true });
+    } else {
+      out.push({ a, b, ghost: false });
+    }
+  }
+  // ordem estável: pelo menor id da dupla
+  out.sort((x, y) => Math.min(x.a, x.b) - Math.min(y.a, y.b));
+  return out;
+}
+
 /** Leva de creeps da rodada PvE; lança se a rodada não tiver leva configurada. */
 function waveFor(round: number): { nome: string; board: UnitPlacement[] } {
   const wave = loadConfig().pve.waves.find((w) => w.round === round);
@@ -433,34 +472,7 @@ export class Match {
   // BYE enfrenta o fantasma de um dos outros dois, alternado por rodada.
 
   pairings(): Pairing[] {
-    const alive = this.alivePlayers().map((p) => p.id);
-    const round = this.state.round;
-    if (alive.length === 2) return [{ a: alive[0], b: alive[1], ghost: false }];
-
-    const seats = alive.length % 2 === 0 ? alive.slice() : [...alive, BYE];
-    const n = seats.length;
-    // método do círculo: fixa o primeiro, rotaciona o resto por (round - 1)
-    const rest = seats.slice(1);
-    const k = (round - 1) % (n - 1);
-    const rotated = [...rest.slice(k), ...rest.slice(0, k)];
-    const order = [seats[0], ...rotated];
-
-    const out: Pairing[] = [];
-    for (let i = 0; i < n / 2; i++) {
-      const a = order[i];
-      const b = order[n - 1 - i];
-      if (a === BYE || b === BYE) {
-        const solo = a === BYE ? b : a;
-        const others = alive.filter((id) => id !== solo);
-        const owner = others[(round - 1) % others.length]; // rotação do dono do fantasma
-        out.push({ a: solo, b: owner, ghost: true });
-      } else {
-        out.push({ a, b, ghost: false });
-      }
-    }
-    // ordem estável: pelo menor id da dupla
-    out.sort((x, y) => Math.min(x.a, x.b) - Math.min(y.a, y.b));
-    return out;
+    return computePairings(this.alivePlayers().map((p) => p.id), this.state.round);
   }
 
   // ── Resolução da rodada ────────────────────────────────────────────────────
