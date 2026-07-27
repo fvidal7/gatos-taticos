@@ -14,12 +14,14 @@
 import { initFromDisk } from './node-data.js';
 import { createMatch, type Match } from '../core/match.js';
 import { botByProfile, traitTolerantBot } from '../core/bot.js';
+import { seedBase } from './seeds.js';
 import type { BotFn } from '../core/match.js';
 
 initFromDisk();
 
 const N = Number(process.argv[2] ?? 2000);
-const SEED_BASE = Number(process.argv[3] ?? 0);
+const SEED_ARG = Number(process.argv[3] ?? 0);
+const SEED_BASE = seedBase(SEED_ARG); // ver src/cli/seeds.ts: bases cruas se sobrepõem
 const LAMBDAS = [0.1, 0.5, 1, 2, 3, 5];
 
 interface Seat {
@@ -50,7 +52,7 @@ function run(seatBots: BotFn[]): Seat[] {
 const pct = (s: Seat) => (s.first / s.n) * 100;
 const avg = (s: Seat) => s.placeSum / s.n;
 
-console.log(`Experimento de tolerância a trait — ${N} partidas/λ, seed base ${SEED_BASE}`);
+console.log(`Experimento de tolerância a trait — ${N} partidas/λ, seed base ${SEED_ARG}`);
 console.log('Campo: [bot-λ, flex, rolador, guloso].  λ→0 = rolador; λ pequeno ≈ flex.\n');
 console.log('   λ    bot-λ 1º   flex 1º(ref)   Δ(bot−flex)   bot col.méd   flex col.méd');
 console.log('  ' + '─'.repeat(72));

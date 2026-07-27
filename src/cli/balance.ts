@@ -35,13 +35,15 @@ import { createMatch } from '../core/match.js';
 import { profileFor, variedBot } from '../core/bot.js';
 import { loadTraits, loadUnits, unitById } from '../core/data.js';
 import { randomBoard } from './gen.js';
+import { seedBase } from './seeds.js';
 import type { Side, UnitPlacement } from '../core/types.js';
 
 initFromDisk();
 
 const N_BATTLES = Number(process.argv[2] ?? 10_000);
 const N_MATCHES = Number(process.argv[3] ?? 1_000);
-const SEED_BASE = Number(process.argv[4] ?? 1);
+const SEED_ARG = Number(process.argv[4] ?? 1);
+const SEED_BASE = seedBase(SEED_ARG); // ver src/cli/seeds.ts: bases cruas se sobrepõem
 const BOARD_SIZE = 6;
 
 // ── Acumuladores ─────────────────────────────────────────────────────────────
@@ -156,7 +158,7 @@ const traitLabel = (key: string): string => {
 
 console.log(`═══ MERGE ARENA — relatório de balanceamento (Fase 3) ═══`);
 console.log(
-  `Batalhas: ${N_BATTLES} (${draws} empates, ${(dtBattles / 1000).toFixed(1)}s) · Partidas: ${N_MATCHES} (${(dtMatches / 1000).toFixed(1)}s, média ${(roundsSum / N_MATCHES).toFixed(1)} rodadas) · seed-base ${SEED_BASE}`,
+  `Batalhas: ${N_BATTLES} (${draws} empates, ${(dtBattles / 1000).toFixed(1)}s) · Partidas: ${N_MATCHES} (${(dtMatches / 1000).toFixed(1)}s, média ${(roundsSum / N_MATCHES).toFixed(1)} rodadas) · seed-base ${SEED_ARG}`,
 );
 
 console.log(`\n── 1. Batalha isolada (baseline 50% · critério GDD: 40–60%) ──`);

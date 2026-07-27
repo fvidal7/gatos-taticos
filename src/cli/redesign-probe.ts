@@ -20,6 +20,7 @@ import { initGameData, loadUnits, loadTraits, loadConfig, type GameData } from '
 import { createMatch, type Match } from '../core/match.js';
 import { variedBot, profileFor, botByProfile, traitTolerantBot } from '../core/bot.js';
 import { resolveTraits } from '../core/traits.js';
+import { seedBase } from './seeds.js';
 import type { BotFn } from '../core/match.js';
 import type { UnitDef, TraitDef, UnitPlacement } from '../core/types.js';
 
@@ -31,7 +32,8 @@ const BASE: GameData = {
 };
 
 const N = Number(process.argv[2] ?? 1500);
-const SEED = Number(process.argv[3] ?? 0);
+const SEED_ARG = Number(process.argv[3] ?? 0);
+const SEED = seedBase(SEED_ARG); // ver src/cli/seeds.ts: bases cruas se sobrepõem
 const LAMBDAS = [0.1, 1, 2];
 
 // ── Construtores de variante ────────────────────────────────────────────────
@@ -236,7 +238,7 @@ function feelGauge(): string {
   return `dano ${pctOf(dmg?.value)} · HP ${pctOf(hp?.value)}`;
 }
 
-console.log(`Sonda de redesign — ${N} partidas/medida, seed base ${SEED}\n`);
+console.log(`Sonda de redesign — ${N} partidas/medida, seed base ${SEED_ARG}\n`);
 const pct = (f: number, tot: number) => ((f / tot) * 100).toFixed(1);
 
 for (const { nome, data } of CONDITIONS) {

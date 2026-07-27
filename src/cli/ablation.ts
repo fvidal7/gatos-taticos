@@ -32,12 +32,14 @@ import { initGameData, loadConfig, loadTraits, loadUnits } from '../core/data.js
 import { simulateBattle } from '../core/battle.js';
 import { resolveTraits } from '../core/traits.js';
 import { createRng, type Rng } from '../core/rng.js';
+import { seedBase } from './seeds.js';
 import type { BattleResult, UnitDef, UnitPlacement } from '../core/types.js';
 
 initFromDisk();
 
 const N_PAIRS = Number(process.argv[2] ?? 2_000);
-const SEED_BASE = Number(process.argv[3] ?? 1);
+const SEED_ARG = Number(process.argv[3] ?? 1);
+const SEED_BASE = seedBase(SEED_ARG); // ver src/cli/seeds.ts: bases cruas se sobrepõem
 const BOARD_SIZE = 6;
 
 // Snapshot dos dados originais. initGameData nunca é chamado com um objeto
@@ -238,7 +240,7 @@ const pp = (x: number): string => `${x >= 0 ? '+' : ''}${x.toFixed(1)} pp`.padSt
 
 console.log(`═══ GATOS TÁTICOS — ablação causal de traits (Fase 3) ═══`);
 console.log(
-  `${N_PAIRS} pares por trait/threshold · ${battles} batalhas (${dt.toFixed(1)}s) · seed-base ${SEED_BASE}`,
+  `${N_PAIRS} pares por trait/threshold · ${battles} batalhas (${dt.toFixed(1)}s) · seed-base ${SEED_ARG}`,
 );
 console.log(
   `\nMesmo tabuleiro, mesmo oponente, com e sem o bônus. O "efeito" é causal:\n` +
