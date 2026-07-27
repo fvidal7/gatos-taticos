@@ -1,8 +1,58 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.18 · **Data:** 20/07/2026 · **Status:** Fases 1 e 2 implementadas e validadas; tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 em andamento (✓3 + buff aplicado); **Fase 4 (multiplayer) — modelo de identidade PROPOSTO (§10), aguardando martelo**
+**Versão:** 0.19 · **Data:** 27/07/2026 · **Status:** Fases 1, 2 e 4 implementadas e validadas (multiplayer no ar); tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 em andamento — **diagnóstico refeito com o instrumento corrigido, e o conserto proposto é ✓4 = habilidade + matriz ALVO de custos (§3.10, PROPOSTA)**
 
 > **Nota de manutenção (v0.18):** o cabeçalho e o changelog do topo estavam congelados na v0.12, enquanto o corpo já avançou até v0.17 (§3.8 modificadores v0.16, §3.9 R1 PvE v0.17, streak v0.13 em §3.3) — mudanças que entraram como conteúdo mas não ganharam bloco de changelog aqui. Esta v0.18 apenas retoma o cabeçalho e adiciona a §10; **não reconstruí retroativamente os blocos v0.13–v0.17** (a rastreabilidade deles está no `CLAUDE.md`). Reconciliar isso é um item de limpeza à parte.
+
+**Mudanças da v0.19 — o instrumento tinha uma 4ª armadilha, e com ela consertada o diagnóstico da Fase 3 MUDA.** Nenhuma regra de jogo foi alterada nesta versão; mudou o que sabemos sobre elas.
+
+1. **A 4ª armadilha de método: seed-base sem passo.** Todo CLI de medição varria `i` de 0 a N−1 somando à seed-base crua (`createMatch(SEED_BASE + const + i)`). Duas bases consecutivas compartilham portanto **N−1 das N amostras**: rodar "5 seeds × 1500" media a MESMA amostra cinco vezes, com 4 partidas novas — e a coincidência entre "seeds" se lia como robustez. Corrigido em `src/cli/seeds.ts` (`SEED_STRIDE = 10_000_000`), usado por `balance`, `ablation`, `trait-tolerance`, `redesign-probe` e `capstone-probe`. Tem a mesma forma das outras três: o instrumento parecia saudável enquanto media a coisa errada.
+
+2. **Re-medição (3 seeds de fato independentes × 1500 partidas / 2000 pares).** Duas afirmações centrais deste documento não sobrevivem:
+
+   | | novo (3 seeds) | documentado antes |
+   |---|---|---|
+   | flex 1º | **43,6%** | 38,3% |
+   | rolador 1º | **37,9%** | 34,1% |
+   | guloso 1º | **22,7%** | 25,5% |
+   | streaker 1º | **19,9%** | ~20% (confirmado) |
+   | economista 1º | **16,1%** | 14,6% |
+   | colecionador 1º | **9,5%** | 12,3% |
+   | fusão 1★→2★ (causal) | **+8,8 a +9,2 pp** | +11,7 pp |
+   | trait ✓3 mediano (causal) | **+10,3 a +11,8 pp** | +9,4 pp |
+
+   - **O teste 2 do §7 está PIOR do que se registrava:** o spread flex/colecionador era 3,1× e é **4,6×**.
+   - **"Uma fusão vale mais que um trait inteiro" (achado central da v0.7) CAI.** Nas três seeds, o ✓3 mediano supera a fusão 1★→2★. Depois do buff da v0.11, **a magnitude do bônus de trait já é suficiente** — o eixo continua morto por outro motivo.
+
+3. **Etapa 0 — a sonda do capstone (`npm run capstone-probe`, novo).** O `balance` não podia responder se um ✓4 seria alcançável: só o colecionador tenta traits, e ele espalha cobertura em vez de comprometer com um. A sonda põe um **caçador de capstone** (comprometido com UM trait desde a R1) no assento 0, com o controle correto — *o mesmo bot com o compromisso desligado*, mesmos knobs de reroll, mesmas seeds (comparar com o flex do assento 1 mediria o assento). O controle reproduz o flex (30,8% vs 30,5%), o que valida a régua. Resultado em 3 seeds:
+
+   | | seed 1 | seed 2 | seed 3 |
+   |---|---|---|---|
+   | ✓4 alcançado, gasto normal | 3,8% | 3,6% | 3,4% |
+   | ✓4 alcançado, rolando atrás dele | 19,9% | 18,6% | 18,3% |
+   | preço de comprometer, gasto normal | −9,0 pp | −8,6 pp | −8,0 pp |
+   | preço de comprometer, rolando | **+8,9 pp** | **+5,5 pp** | **+8,1 pp** |
+
+4. **O diagnóstico novo: o gargalo é o CUSTO DE MONTAGEM, não a magnitude.** Decompondo com o controle isolado: rolar **sem** comprometer vale ~0 (30,3% vs 30,8%); comprometer **sem** rolar custa −8 a −9 pp; os dois **juntos** pagam +5,5 a +8,9 pp. É uma conjunção — mesma forma do achado da v0.10, num eixo que este documento ainda não nomeava: **consistência de montagem**. E ela concilia o que parecia contradição: a ablação (+10,4 pp no ✓3) mede o mesmo tabuleiro com e sem o bônus, ou seja, **não cobra o preço de montar aquele tabuleiro**. O bônus é maior que uma fusão; o preço de montagem come o bônus inteiro e mais um pouco.
+
+5. **A prova do custo de montagem: a ativação do ✓3 é função monotônica da soma de custos dos membros.**
+
+   | trait | membros (custo) | soma | ativação ✓3 |
+   |---|---|---|---|
+   | Arranhador | 1+2+3+2 | 8 | 21,2% |
+   | Gato de Rua | 1+1+2+4 | 8 | 15,2% |
+   | Caçador | 2+1+2+4 | 9 | 15,0% |
+   | Gato Burguês | 3+3+2+1 | 9 | 9,4% |
+   | Gato Selvagem | 2+4+1+3 | 10 | 6,5% |
+   | Bola de Pelo | 1+4+3+3 | 11 | 2,1% |
+   | Dorminhoco | 4+3+1+3 | 11 | 2,2% |
+   | Gato Místico | 2+3+4+3 | 12 | 2,6% |
+
+   Não é o efeito de cada trait que decide quem é jogado — é o preço da entrada. Metade do elenco de traits é inalcançável por construção.
+
+6. **Descartadas nesta versão, com número:** **limite de campo 7** no late game (sobe o ✓4 de 3,8% para 5,4% e deixa o preço igual ou pior — alavanca fraca); e a **forma "3 distintas + 1 fundida"** como capstone (31,3% contra 33,0% do ✓3 puro: quem tem ✓3 já tem uma fundida em quase todos os casos, então ela não pede nada a mais). O lado bom desta última: trait e fusão **já convivem** hoje, então a premissa de que "num campo de 6 as duas são excludentes" (§8) é mais fraca do que este documento assumia.
+
+7. **O conserto proposto (§3.10, PROPOSTA — nada implementado):** **✓4 = habilidade** (a forma travada no §8 decisão 0, mantida) **+ matriz ALVO de custos** — seis movimentos que preservam a distribuição do elenco e derrubam a amplitude de custo de trait de 8–12 para 9–10, tornando os quatro traits caros colecionáveis. A matriz entra por uma **razão nova** (atingibilidade do capstone), não pela razão que a v0.12 descartou (equidade, que não movia o meta).
 
 **Mudanças da v0.18 — modelo de IDENTIDADE proposto como a costura da Fase 4 (§10), ainda não implementado.** Decisão de arquitetura ao abrir o multiplayer: **nem sala-por-seed pura (descartável) nem contas-completas-antes-de-testar (front-loada o risco errado)**. Separam-se três coisas hoje tratadas como uma — **netcode** (risco alto, independe de identidade), **identidade** (risco baixo, problema resolvido) e **social/cosmético** (depende de identidade). O conserto: **desenhar a costura de identidade agora (Fase 4) e implementá-la com convidado (guest), adiando contas reais (Fase 5)**. O netcode nunca vê "conta" — vê um `accountId` opaco + `displayName`; o assento (0–3) é por-partida, nunca identidade. Assim v1 (convidado) e v2 (conta real) compartilham sala/matchmaking/batalha idênticos, e cosmético/amigo já penduram no `accountId` que existe desde o dia 1 — sem construir nada descartável e sem o passivo (LGPD/senha) de guardar credencial num jogo pré-alpha. Nada de código; §10 é proposta aguardando aprovação, conforme a regra "mudança de design passa pelo GDD".
 
@@ -323,6 +373,108 @@ A **R1 é PvE**: cada jogador enfrenta a mesma **leva de creeps** (monstros neut
 
 ---
 
+### 3.10 Capstone ✓4 = habilidade, e a matriz ALVO de custos (v0.19 — **PROPOSTA**)
+
+> **Status: proposta de design, aguardando martelo do Felipe. Nada implementado.** Esta seção é a "passada de design antes do código" que o §8 decisão 0 exige. Ela responde ao diagnóstico da v0.19 (topo): a magnitude do bônus já basta; o que mata o eixo de trait é o **custo de montagem**.
+
+#### 3.10.1 As duas peças, e por que são inseparáveis
+
+O conserto tem duas metades que resolvem problemas diferentes e **não funcionam sozinhas** — a mesma lição que a v0.10 pagou:
+
+- **A matriz ALVO** conserta *quem consegue montar*. Sem ela, 4 dos 8 traits ativam ✓3 em ~2% e um capstone neles é conteúdo morto por construção, qualquer que seja o efeito.
+- **A habilidade ✓4** conserta *por que valer a pena montar*. Sem ela, baratear membros só serve ao flex, que colhe trait de graça — foi exatamente isso que a v0.12 mediu ao descartar a matriz por equidade.
+
+Juntas: a matriz torna o compromisso **possível**, a habilidade o torna **compensador**. Medida do preço a bater: comprometer custa **−8 a −9 pp** de 1º lugar hoje, então a habilidade precisa valer no mínimo isso — ordem de grandeza de uma fusão (+9 pp).
+
+#### 3.10.2 Matriz ALVO — seis movimentos, distribuição preservada
+
+Não é a equalização completa da v0.12 (descartada). É o **movimento alvo** que a própria v0.12 apontou como alternativa: mexer só no necessário para os traits caros virarem colecionáveis.
+
+| | Arranhador | Bola de Pelo | Caçador | Dorminhoco | soma |
+|---|---|---|---|---|---|
+| **Gato de Rua** | Caramelo 1 | Frajolinha 1 | Telhudo 2**→3** | Jerred 4 | 8→**9** |
+| **Gato Selvagem** | Zé Matin 2**→3** | Chibiu 4 | Bengal 1 | Savannah 3**→2** | 10→**9** |
+| **Gato Burguês** | Pinsher 3 | Persa 3 | Siamês 2**→3** | Neko 1 | 9→**10** |
+| **Gato Místico** | Sombra 2 | Fantasma 3**→2** | Najia 4 | Ragdoll 3**→2** | 12→**10** |
+| **soma** | 8→**9** | 11→**10** | 9→**10** | 11→**9** | |
+
+**Amplitude de custo por trait: 8–12 → 9–10.** As três unidades que descem (Savannah, Fantasma, Ragdoll) são exatamente as que travam Místico/Dorminhoco/Bola de Pelo; as três que sobem (Telhudo, Zé Matin, Siamês) compensam nos traits que hoje ativam demais (Arranhador 21,2%).
+
+**Por que seis e não três.** Descer três unidades sozinho mudaria a distribuição do elenco de 4×c1/4×c2/5×c3/3×c4 para 4/7/2/3, invalidando `shopOdds` e `poolCopies`, que são calibrados por custo. Com os três movimentos compensatórios a distribuição fica **idêntica** — as odds da loja e o pool seguem válidos sem retoque. O custo real desta escolha é que ela deixa de ser cirúrgica: mexe em 6 das 16 unidades.
+
+**Stats andam junto com o custo** (senão Fantasma a custo 2 com HP 1350 quebra a curva de poder). Reescala pela mediana de tier, a mesma máquina já validada no `redesign-probe`:
+
+| unidade | de | para | HP | ATK |
+|---|---|---|---|---|
+| Savannah | c3 | c2 | 750 → 422 | 95 → 76 |
+| Fantasma | c3 | c2 | 1350 → 760 | 58 → 46 |
+| Ragdoll | c3 | c2 | 950 → 535 | 85 → 68 |
+| Telhudo | c2 | c3 | 500 → 888 | 60 → 75 |
+| Zé Matin | c2 | c3 | 520 → 924 | 58 → 72 |
+| Siamês | c2 | c3 | 550 → 977 | 65 → 81 |
+
+**Pendências que esta matriz abre** (a v0.12 já as tinha caracterizado): reconciliar tema (`GDD-tema-gatos.md` — Savannah e Ragdoll são raças caras indo a custo 2) e a **regra de arte nº 5** (complexidade visual sinaliza raridade) — nenhuma exige arte nova, mas exige decisão consciente. Nenhum sprite é invalidado.
+
+#### 3.10.3 O sistema de habilidades — o mínimo que serve
+
+Este é o sistema que o MVP adiou ("sem habilidades ativas", §3.4). A forma escolhida é a **mais barata que entrega mecânica de verdade**, e obedece às regras invioláveis: nasce no core, é data-driven, é determinística.
+
+**Uma habilidade é `{ gatilho, efeitos[] }` declarada no threshold ✓4 do `traits.json`.** Não há mana, nem barra, nem ativação manual — o gatilho é um evento do combate que já existe ou que a v0.19 acrescenta. Isso mantém a promessa do §3 ("o jogador vence na fase de preparação; a batalha revela o resultado") e evita construir um sistema de recursos por unidade.
+
+**Gatilhos (os únicos que as 8 habilidades pedem):**
+
+| gatilho | quando dispara |
+|---|---|
+| `onBattleStart` | no tick 0, depois dos spawns |
+| `onKill` | a unidade portadora matou alguém |
+| `onDeath` | a portadora morreu |
+| `onAllyDeath` | morreu um aliado **do mesmo trait** |
+| `onWake` | a portadora acordou (Dorminhoco) |
+
+**Efeitos novos no motor** (todos parametrizados por dado, todos determinísticos):
+
+| efeito | o que faz |
+|---|---|
+| `stun(ticks)` | alvo não age por N ticks (reusa a máquina de `sleepTicks`, sem a proteção de dano) |
+| `aoeDamage(raio, dano)` | dano em hexes a distância ≤ raio (ordem de aplicação por `idx`, nunca por Set) |
+| `healPct(pct)` | cura % do HP máximo |
+| `reviveOnce(pct)` | ao morrer, volta uma vez com % do HP; consome a carga |
+| `markTarget` | força a seleção de alvo para o inimigo de maior ATK vivo (desempate por `idx`) |
+| `hasteBurst(mult, ticks)` | multiplica velocidade de ataque/movimento por N ticks |
+
+**Determinismo (regra nº 5):** toda cadeia de gatilhos é resolvida no fim do tick em que ocorreu, na ordem crescente de `idx` da unidade que disparou; um gatilho disparado por um efeito entra na mesma fila e é processado no tick seguinte, o que **impede recursão infinita** por construção (ex.: `onDeath` que mata alguém). Sem isso, a ordem de morte em cadeia dependeria da ordem de iteração — a armadilha que a regra nº 5 nomeia. `npm run determinism` é obrigatório após esta mudança.
+
+**Eventos novos para a UI** (regra nº 1 — a UI só renderiza): `ability { idx, traitId, alvos[] }`, `stun { idx, until }`, `revive { idx, hp }`. O `BattleEvent[]` continua sendo o único contrato.
+
+#### 3.10.4 As oito habilidades
+
+Uma por trait, disparada com **4 membros distintos em campo**. O princípio do `GDD-tema-gatos.md` manda: *nunca apenas +stat flat*.
+
+| Trait | Habilidade | Gatilho | Efeito |
+|---|---|---|---|
+| **Gato de Rua** | *Briga de Beco* | `onAllyDeath` | Os Gatos de Rua vivos curam 12% do HP máximo e ganham `hasteBurst(1,3 · 40 ticks)`. O bando fica mais perigoso conforme apanha — e converte o roubo de vida do ✓3 num motor de comeback. |
+| **Gato Selvagem** | *Zoomies* | `onKill` | O abate zera o cooldown de ataque e concede `hasteBurst(2,0 · 20 ticks)`. Premia o Selvagem que **quebra a linha**: quem mata, mata de novo. |
+| **Gato Burguês** | *Herança* | virada de rodada | +3 elixir **e 1 reroll grátis** por rodada. É o único capstone que não toca a batalha, de propósito — é o trait econômico, e o reroll grátis ataca justamente a montagem (§3.10.1). |
+| **Gato Místico** | *Bênção de Bastet* | `onDeath` (1×/batalha, no time todo) | A **primeira** morte aliada da batalha é anulada: `reviveOnce(50%)`. Uma vida extra por batalha, o payoff mais legível do conjunto. |
+| **Arranhador** | *Emboscada* | `onBattleStart` | Já saltam para a retaguarda (✓2/✓3); o capstone faz o **primeiro ataque de cada Arranhador** ignorar escudo e aplicar `stun(15 ticks)`. Transforma o salto de "chegar lá" em "abrir a partida". |
+| **Bola de Pelo** | *Bola de Pelo!* | `onDeath` | Explode: `aoeDamage(1 · 120)` nos hexes adjacentes, e os atingidos perdem 30% de velocidade de ataque por 30 ticks. A mecânica-assinatura já prometida no tema. |
+| **Caçador** | *Bote* | `onBattleStart` + ao morrer o alvo | `markTarget`: todos os Caçadores focam o inimigo de maior ATK, com dano ×2 contra ele. Morrendo o alvo, marcam o próximo. Muda **seleção de alvo** — a decisão mais tática do motor. |
+| **Dorminhoco** | *Sonho Pesado* | `onWake` | Acordar solta `aoeDamage(1 · 80)` + `stun(10 ticks)` em volta e **acorda os outros Dorminhocos na hora** (cadeia). O trait mais forte do jogo hoje ganha timing em vez de número. |
+
+**Calibração:** os valores acima são chutes de partida, não decisões. O alvo é a habilidade ✓4 valer **≥ +9 pp** na ablação (o preço de comprometer) sem que nenhuma unidade estoure 60% isolado nem o streaker caia de ~20%.
+
+#### 3.10.5 Sequência de implementação e critério de parada
+
+1. **Matriz ALVO** (`units.json`, 6 unidades + stats) — barata e reversível. Medir: ativação do ✓3 sobe nos quatro traits caros? amplitude fecha? nenhuma unidade fora de 40–60%?
+2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes.
+3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**.
+4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3).
+5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar).
+
+**Critério de parada (o teste 2 do §7):** nenhum perfil de bot com mais de 2× a taxa de 1º lugar de outro. Hoje **4,6×** (flex 43,6% / colecionador 9,5%). Alvo intermediário honesto: colecionador acima de ~20% *sem* derrubar o flex abaixo de ~35% — ou seja, subir o piso, não nivelar por baixo.
+
+---
+
 ## 4. Estrutura da partida
 
 - **4 jogadores por partida.** No MVP: 1 humano + 3 bots.
@@ -334,7 +486,7 @@ A **R1 é PvE**: cada jogador enfrenta a mesma **leva de creeps** (monstros neut
   - **colecionador** — pontua ofertas e escala o time pela cobertura de thresholds de trait;
   - **flex** — compra/funde como o rolador e usa trait só como desempate ao escalar ("as traits saem das unidades fortes que deu para comprar");
   - **streaker (v0.13)** — lose-streak-econ: guarda elixir e mantém o board fraco de propósito para acumular juros + bônus de derrota, e faz o *spike* (larga tudo como o rolador) quando o HP fica arriscado (≤ 5) ou na rodada 6. É o análogo do economista para o **eixo de streak** — existe para medir o arquétipo (§8.0).
-  - **Achados de design** (fusão domina o meta; juros fracos para o arquétipo econômico) foram aprofundados na Fase 3 — ver §3.4, §8. Winrates por perfil atuais: flex/rolador ~38% · guloso/**streaker ~24%** · economista ~14% · colecionador ~12% (`npm run balance`, 3 seeds-base × 1500). O streaker validou que **streak sustenta um arquétipo econômico viável** (§3.3, §8.0).
+  - **Achados de design** (fusão domina o meta; juros fracos para o arquétipo econômico) foram aprofundados na Fase 3 — ver §3.4, §8. Winrates por perfil atuais (**re-medidos na v0.19** com seeds de fato independentes): flex 43,6% · rolador 37,9% · guloso 22,7% · **streaker 19,9%** · economista 16,1% · colecionador 9,5% (`npm run balance`, 3 seeds-base × 1500). O streaker validou que **streak sustenta um arquétipo econômico viável** (§3.3, §8.0).
 
 ---
 
@@ -392,8 +544,8 @@ Decisões de UX da v0.3 (conforme implementação):
 |---|---|---|---|
 | 1. Sim headless | `/core` + `/data` rodando batalhas no Node | 1000 batalhas com mesma seed produzem resultado idêntico; testes de trait passando | ✅ concluída |
 | 2. Protótipo jogável | UI React completa, partida vs 3 bots | Partida inteira jogável no celular, início ao fim, sem crash | ✅ concluída (13/07/2026) |
-| 3. Balanceamento | simulação em massa + **ablação causal** | ver critério revisado abaixo | em andamento — unidades ✅, traits ⚠ |
-| 4. Multiplayer | Colyseus, salas de 4, servidor simula; **costura de identidade + convidado (§10)** | 4 clientes reais completam uma partida sincronizada | — |
+| 3. Balanceamento | simulação em massa + **ablação causal** + sonda de capstone | ver critério revisado abaixo | em andamento — unidades ✅, magnitude de trait ✅ (v0.19), **custo de montagem ⚠ (§3.10)** |
+| 4. Multiplayer | Colyseus, salas de 4, servidor simula; **costura de identidade + convidado (§10)** | 4 clientes reais completam uma partida sincronizada | ✅ concluída (20/07/2026) — servidor e cliente no ar |
 | 5. Meta | contas reais (upgrade do convidado, §10), progressão, "Rulers", cosméticos, amigos | fora do escopo deste documento | — |
 
 **Critério da Fase 3 (revisado na v0.6).** O critério original — "nenhuma unidade/trait com winrate isolado > 60%" — vale para **unidades**, cujo winrate isolado é medido sem viés, e nelas já está **atendido**. Para **traits**, aquela medida estima o custo dos membros e não o bônus (§3.4), então foi substituída por três testes:
@@ -401,13 +553,16 @@ Decisões de UX da v0.3 (conforme implementação):
 | # | Teste | Instrumento | Estado |
 |---|---|---|---|
 | 1 | Winrate isolado de cada unidade em 40–60% | `npm run balance` | ✅ atendido (16/16) |
-| 2 | **Perseguir traits compete com fundir**: nenhum perfil de bot com >2× a taxa de 1º lugar de outro | `npm run balance` (perfis) | ⚠ flex 38,3% vs colecionador 12,3% (3,1×) — v0.8 |
-| 3 | Efeito causal de um trait ≈ o das fusões que as mesmas unidades comprariam | `npm run ablation` (traits + fusão) | ⚠ ✓4 mediano +9,6 pp vs ~+23 pp necessários |
-| 4 | Breakpoints numa faixa de ativação em que perseguí-los custa algo | `npm run balance` (coluna ativação) | ⚠ 7 de 16 em <1% |
+| 2 | **Perseguir traits compete com fundir**: nenhum perfil de bot com >2× a taxa de 1º lugar de outro | `npm run balance` (perfis) | ⚠ flex 43,6% vs colecionador 9,5% (**4,6×**) — v0.19 |
+| 3 | Efeito causal de um trait ≈ o das fusões que as mesmas unidades comprariam | `npm run ablation` (traits + fusão) | ✅ **atendido na v0.19**: ✓3 mediano +10,3 a +11,8 pp vs fusão 1★→2★ +8,8 a +9,2 |
+| 4 | Breakpoints numa faixa de ativação em que perseguí-los custa algo | `npm run balance` (coluna ativação) | ⚠ 0 mortos, mas amplitude de 10× entre traits (2,1% a 21,2%) — é custo de membro, §3.10 |
+| 5 | **Comprometer-se com um trait não pode custar mais do que rende** (novo, v0.19) | `npm run capstone-probe` | ⚠ −8 a −9 pp com gasto normal |
 
 **Correção da v0.7 — o benchmark de um trait é a fusão, não os outros traits.** O critério da v0.6 ("nenhum trait com efeito causal > 2× a mediana do seu threshold") repetia, mais sutilmente, o erro que a v0.6 corrigiu: media traits contra traits, ignorando a alternativa real do jogador. Ele apontava o Dorminhoco — e mandaria nerfar o **único** trait que compete com fundir, deixando o meta ainda mais morto e o relatório verde (§3.4). Um critério que aprova o jogo ficando pior está errado, não o jogo.
 
 O teste 2 é o que de fato bloqueia a fase: é a forma mensurável da pergunta (b) do §9. Ele não se resolve com calibração — thresholds 2/3 foram testados e não o moveram (§3.4), e a matriz de custos endereça equidade, não relevância. É decisão de design (§8).
+
+**Revisão da v0.19 — o teste 3 passou a ser atendido, e isso reorienta a fase.** Com o instrumento corrigido, o efeito causal do ✓3 (+10,3 a +11,8 pp) **supera** o da fusão 1★→2★ (+8,8 a +9,2): o critério que a v0.7 escreveu como o alvo do balanceamento está cumprido, e mesmo assim o teste 2 piorou (3,1× → 4,6×). Isso é informação, não contradição: **a magnitude do bônus deixou de ser a variável explicativa.** O teste 5 é a variável que restou — comprometer-se custa −8 a −9 pp *antes* de qualquer bônus entrar na conta, porque montar a comp obriga a comprar pior. Daí a proposta do §3.10 atacar o preço da entrada (matriz ALVO) junto com o prêmio da saída (habilidade ✓4), e não mais só o prêmio.
 
 **Fora do escopo do MVP:** habilidades ativas por unidade (v0.2), **trait econômico** estilo Goblin do Merge Tactics — ex. "Mercador: 2/4 em campo geram +1/+2 elixir por rodada" — candidato forte para a segunda leva de conteúdo (v0.2), itens/equipamentos, Modifiers por partida, Rulers, PvE/creeps, progressão entre partidas, monetização.
 
@@ -415,9 +570,11 @@ O teste 2 é o que de fato bloqueia a fase: é a forma mensurável da pergunta (
 
 ## 8. Questões em aberto
 
+> **Reordenação da v0.19 — a raiz mudou de lugar.** Da v0.7 até aqui esta lista dizia que a raiz era *"a irrelevância estratégica dos traits diante da fusão"*: o bônus era pequeno demais para valer o compromisso. Com o instrumento corrigido (topo), **o bônus não é mais o menor** — o ✓3 mediano vale mais que uma fusão 1★→2★. A raiz é o **custo de montagem**: comprometer-se cobra −8 a −9 pp *antes* do bônus entrar, porque perseguir membros obriga a comprar pior, e nos quatro traits caros a comp quase nunca fecha (ativação ~2%). O conserto proposto está no **§3.10** e ataca as duas pontas: matriz ALVO (preço da entrada) + habilidade ✓4 (prêmio da saída). A decisão 1 (matriz), rebaixada na v0.11 e descartada na v0.12, **volta à mesa por uma razão diferente da que a derrubou** — atingibilidade, não equidade.
+
 **Abertas (bloqueiam a Fase 3).** A v0.7 reordenou esta lista: a raiz é **a irrelevância estratégica dos traits diante da fusão** (decisão 0). As decisões 1 e 2, que a v0.6 tratava como o caminho, resolvem equidade e ativação — problemas reais, mas nenhum dos dois move o meta (§3.4, teste do ✓3). Elas continuam válidas; deixaram de ser prioritárias.
 
-**Nota lateral — streaks abriram o eixo ECONÔMICO (v0.13), não o de trait.** O bônus de renda por streak (§3.3) criou um arquétipo econômico viável: o bot `streaker` (lose-streak-econ) fica em ~24% de 1º lugar, ~a média, quase o dobro do teto econômico anterior e o **melhor arquétipo não-fusão do roster**. Mas isso é **ortogonal** à decisão 0: o teste 2 (abaixo) é limitado pelo *pior* perfil, e o pior segue sendo o **colecionador (~12%, eixo de trait)**, que o streak não toca. Ou seja, streak conserta um dos três eixos prometidos (§9b) — o econômico — e **reduz o problema a um só**: o de trait. A decisão 0 continua sendo a raiz.
+**Nota lateral — streaks abriram o eixo ECONÔMICO (v0.13), não o de trait.** O bônus de renda por streak (§3.3) criou um arquétipo econômico viável: o bot `streaker` (lose-streak-econ) fica em **19,9%** de 1º lugar (re-medido na v0.19; ~24% era a medida antiga), acima do economista e o **melhor arquétipo não-fusão do roster**. Mas isso é **ortogonal** à decisão 0: o teste 2 (abaixo) é limitado pelo *pior* perfil, e o pior segue sendo o **colecionador (9,5%, eixo de trait)**, que o streak não toca. Ou seja, streak conserta um dos três eixos prometidos (§9b) — o econômico — e **reduz o problema a um só**: o de trait. A decisão 0 continua sendo a raiz.
 
 0. **Fazer traits competirem com fundir (a raiz).** Uma fusão vale +11,7 pp com 2 unidades; um ✓4 vale +9,6 pp com 4 (§3.4). Enquanto isso valer, trait **como meta** não existe — quem persegue thresholds (colecionador) ganha 12,3%, o pior do roster. Trait **de graça** já vale +4 pp (flex 38,3% vs rolador 34,1%, mesma compra, trait só desempatando), então o alvo não é "fazer o trait valer alguma coisa" — é **fazer valer o preço que ele cobra**.
 
