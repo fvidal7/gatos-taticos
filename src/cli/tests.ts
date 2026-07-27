@@ -572,17 +572,20 @@ test('venda: custo 1 e 1★ tem piso de 1 (não vende por 0); demais inalterados
 test('venda: devolve investido − 1 e devolve as cópias ao pool (1★ e 2★)', () => {
   const m = humanMatch();
   const p = m.state.players[0];
-  const before = m.state.pool['telhado']; // custo 2
+  // custo lido do units.json: o teste vale a REGRA (investido − 1), não o preço
+  // do Telhudo — mover unidades de tier não pode quebrar teste de economia.
+  const custo = unitById('telhado').custo;
+  const before = m.state.pool['telhado'];
   const u1 = giveUnit(m, p, 'telhado');
   m.state.pool['telhado'] -= 1;
   p.elixir = 0;
-  assert.equal(m.sell(0, u1.uid), 1); // 2×1 − 1
-  assert.equal(p.elixir, 1);
+  assert.equal(m.sell(0, u1.uid), custo - 1); // custo×1 − 1
+  assert.equal(p.elixir, custo - 1);
   assert.equal(m.state.pool['telhado'], before);
 
   const u2 = giveUnit(m, p, 'telhado', 2); // investimento 2 cópias
   m.state.pool['telhado'] -= 2;
-  assert.equal(m.sell(0, u2.uid), 3); // 2×2 − 1
+  assert.equal(m.sell(0, u2.uid), custo * 2 - 1); // custo×2 − 1
   assert.equal(m.state.pool['telhado'], before);
 });
 
@@ -972,7 +975,8 @@ test('colecionador: prefere a oferta que ativa threshold de trait', () => {
   giveUnit(m, p, 'frajola'); // rua + bola de pelo (1 distinto em cada)
   m.state.pool['frajola'] -= 1;
   p.shop = ['gato_do_mato', 'telhado', null]; // gato-do-mato abre traits novos (score 2) vs telhado ativa Rua ✓2 (score 4)
-  p.elixir = 2; // só dá para UMA compra
+  // elixir para exatamente UMA compra, seja qual for o tier das duas
+  p.elixir = Math.max(unitById('gato_do_mato').custo, unitById('telhado').custo);
   botByProfile.colecionador(m, 0);
   const owned = [...p.bench, ...p.board.map((b) => b.unit)].map((u) => u.unitId);
   assert.ok(owned.includes('telhado'), 'colecionador deveria escolher telhado (ativa Gatos de Rua ✓2)');

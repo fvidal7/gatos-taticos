@@ -386,34 +386,42 @@ O conserto tem duas metades que resolvem problemas diferentes e **não funcionam
 
 Juntas: a matriz torna o compromisso **possível**, a habilidade o torna **compensador**. Medida do preço a bater: comprometer custa **−8 a −9 pp** de 1º lugar hoje, então a habilidade precisa valer no mínimo isso — ordem de grandeza de uma fusão (+9 pp).
 
-#### 3.10.2 Matriz ALVO — seis movimentos, distribuição preservada
+#### 3.10.2 Matriz ALVO — quatro movimentos, distribuição preservada (medida)
 
 Não é a equalização completa da v0.12 (descartada). É o **movimento alvo** que a própria v0.12 apontou como alternativa: mexer só no necessário para os traits caros virarem colecionáveis.
 
-| | Arranhador | Bola de Pelo | Caçador | Dorminhoco | soma |
-|---|---|---|---|---|---|
-| **Gato de Rua** | Caramelo 1 | Frajolinha 1 | Telhudo 2**→3** | Jerred 4 | 8→**9** |
-| **Gato Selvagem** | Zé Matin 2**→3** | Chibiu 4 | Bengal 1 | Savannah 3**→2** | 10→**9** |
-| **Gato Burguês** | Pinsher 3 | Persa 3 | Siamês 2**→3** | Neko 1 | 9→**10** |
-| **Gato Místico** | Sombra 2 | Fantasma 3**→2** | Najia 4 | Ragdoll 3**→2** | 12→**10** |
-| **soma** | 8→**9** | 11→**10** | 9→**10** | 11→**9** | |
+**A métrica certa é a soma das 3 unidades mais baratas do trait, não das 4.** O ✓3 pede três distintas de quatro, então o membro mais caro costuma ser irrelevante — a primeira tentativa desta seção somava os quatro e por isso escolheu movimentos errados (ver 3.10.6).
 
-**Amplitude de custo por trait: 8–12 → 9–10.** As três unidades que descem (Savannah, Fantasma, Ragdoll) são exatamente as que travam Místico/Dorminhoco/Bola de Pelo; as três que sobem (Telhudo, Zé Matin, Siamês) compensam nos traits que hoje ativam demais (Arranhador 21,2%).
+| | Arranhador | Bola de Pelo | Caçador | Dorminhoco |
+|---|---|---|---|---|
+| **Gato de Rua** | Caramelo 1 | Frajolinha 1 | Telhudo 2**→3** | Jerred 4 |
+| **Gato Selvagem** | Zé Matin 2 | Chibiu 4 | Bengal 1 | Savannah 3 |
+| **Gato Burguês** | Pinsher 3 | Persa 3 | Siamês 2 | Neko 1 |
+| **Gato Místico** | Sombra 2**→3** | Fantasma 3**→2** | Najia 4 | Ragdoll 3**→2** |
 
-**Por que seis e não três.** Descer três unidades sozinho mudaria a distribuição do elenco de 4×c1/4×c2/5×c3/3×c4 para 4/7/2/3, invalidando `shopOdds` e `poolCopies`, que são calibrados por custo. Com os três movimentos compensatórios a distribuição fica **idêntica** — as odds da loja e o pool seguem válidos sem retoque. O custo real desta escolha é que ela deixa de ser cirúrgica: mexe em 6 das 16 unidades.
+Custo das 3 mais baratas, por trait:
+
+| trait | antes | depois | | trait | antes | depois |
+|---|---|---|---|---|---|---|
+| Gato de Rua | 4 | 5 | | Gato Místico | **8** | **7** |
+| Arranhador | 5 | 6 | | Bola de Pelo | **7** | **6** |
+| Caçador | 5 | 6 | | Dorminhoco | **7** | **6** |
+| Gato Selvagem | 6 | 6 | | Gato Burguês | 6 | 6 |
+
+**Amplitude 4–8 → 5–7, com seis dos oito traits em exatamente 6.** Os quatro traits que ativavam demais esfriam; os três travados destravam.
+
+**Por que exatamente estes quatro movimentos.** Só duas descidas bastam (Fantasma e Ragdoll destravam Místico, Bola de Pelo **e** Dorminhoco de uma vez — Ragdoll é membro de dois deles). As duas subidas compensatórias mantêm a distribuição do elenco em 4×c1/4×c2/5×c3/3×c4, então `shopOdds` e `poolCopies`, que são calibrados por custo, **seguem válidos sem retoque**. E das quatro unidades c2 promovíveis, só uma é **gratuita**: promover Telhudo encarece Gato de Rua (4→5) e Caçador (5→6) sem passar de 6. Qualquer segunda promoção joga alguma trait para 7 — Zé Matin manda o Selvagem, Siamês manda o Burguês, Sombra manda o Místico. **Sombra é a menos cara das três**: o Místico sai de 8 e vai para 7, ou seja, ainda melhora. É por isso que a trait que "sobra" em 7 é justamente a que estava pior.
 
 **Stats andam junto com o custo** (senão Fantasma a custo 2 com HP 1350 quebra a curva de poder). Reescala pela mediana de tier, a mesma máquina já validada no `redesign-probe`:
 
 | unidade | de | para | HP | ATK |
 |---|---|---|---|---|
-| Savannah | c3 | c2 | 750 → 422 | 95 → 76 |
 | Fantasma | c3 | c2 | 1350 → 760 | 58 → 46 |
 | Ragdoll | c3 | c2 | 950 → 535 | 85 → 68 |
 | Telhudo | c2 | c3 | 500 → 888 | 60 → 75 |
-| Zé Matin | c2 | c3 | 520 → 924 | 58 → 72 |
-| Siamês | c2 | c3 | 550 → 977 | 65 → 81 |
+| Sombra | c2 | c3 | 560 → 994 | 72 → 90 |
 
-**Pendências que esta matriz abre** (a v0.12 já as tinha caracterizado): reconciliar tema (`GDD-tema-gatos.md` — Savannah e Ragdoll são raças caras indo a custo 2) e a **regra de arte nº 5** (complexidade visual sinaliza raridade) — nenhuma exige arte nova, mas exige decisão consciente. Nenhum sprite é invalidado.
+**Pendências que esta matriz abre** (a v0.12 já as tinha caracterizado): reconciliar tema (`GDD-tema-gatos.md` — Ragdoll é raça cara indo a custo 2) e a **regra de arte nº 5** (complexidade visual sinaliza raridade) — nenhuma exige arte nova, mas exige decisão consciente. Nenhum sprite é invalidado.
 
 #### 3.10.3 O sistema de habilidades — o mínimo que serve
 
@@ -465,13 +473,32 @@ Uma por trait, disparada com **4 membros distintos em campo**. O princípio do `
 
 #### 3.10.5 Sequência de implementação e critério de parada
 
-1. **Matriz ALVO** (`units.json`, 6 unidades + stats) — barata e reversível. Medir: ativação do ✓3 sobe nos quatro traits caros? amplitude fecha? nenhuma unidade fora de 40–60%?
+1. **Matriz ALVO** (`units.json`, 4 unidades + stats) — barata e reversível. **✅ APLICADA E MEDIDA (v0.19, ver 3.10.6).**
 2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes.
 3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**.
 4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3).
 5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar).
 
 **Critério de parada (o teste 2 do §7):** nenhum perfil de bot com mais de 2× a taxa de 1º lugar de outro. Hoje **4,6×** (flex 43,6% / colecionador 9,5%). Alvo intermediário honesto: colecionador acima de ~20% *sem* derrubar o flex abaixo de ~35% — ou seja, subir o piso, não nivelar por baixo.
+
+#### 3.10.6 Passo 1 aplicado — o que a matriz entregou (3 seeds × 1500 partidas)
+
+**Ativação do ✓3 — amplitude de 10× para 1,8×:**
+
+| trait | antes | depois | | trait | antes | depois |
+|---|---|---|---|---|---|---|
+| Arranhador | 21,2% | 10,9% | | Gato Místico | **2,6%** | **6,6%** |
+| Gato de Rua | 15,2% | 6,2% | | Bola de Pelo | **2,1%** | **6,4%** |
+| Caçador | 15,0% | 6,6% | | Dorminhoco | **2,2%** | **6,2%** |
+| Gato Burguês | 9,4% | 10,0% | | Gato Selvagem | 6,5% | 6,3% |
+
+Os três traits travados destravaram (~3× de ativação), os que ativavam por acidente esfriaram, e **os oito ficaram entre 6,2% e 10,9%** — dentro da faixa que a v0.7 definiu como saudável ("nem 0,7%, nem 39%: a faixa em que perseguir o trait custa algo"). Nenhuma unidade fora de 40–60% na batalha isolada; determinismo mantido; **streaker de 19,9% para 23,3%** (a régua recorrente não foi punida).
+
+**O preço de comprometer caiu, e a equidade do capstone melhorou muito** (`capstone-probe`): preço mediano **−9,0 → −6,8 pp**; e a razão entre o trait mais e o menos alcançável no ✓4 saiu de **65×** (Arranhador 19,5% vs Místico 0,3%) para **~5×** (7,2% vs 1,5%).
+
+**O que a matriz NÃO fez, como previsto:** o meta não se moveu — colecionador 9,5% → 9,3%, flex 43,6% → 39,7%, spread 4,6× → 4,3×. É exatamente o que a §3.10.1 antecipou e o que a v0.12 já havia medido: **equalizar custo serve ao colhedor de graça, não ao comprometido.** A matriz é condição necessária (sem ela metade das habilidades nasceria morta), não suficiente. O segundo eixo depende do passo 3.
+
+**Nota de método — a primeira versão desta matriz estava errada, e a medição a pegou.** A tentativa inicial somava o custo dos **quatro** membros e movia seis unidades; promovia Telhudo e Siamês, ambos Caçadores, e derrubou o Caçador de 15,0% para 2,1% enquanto consertava os outros três. O erro foi de métrica: o ✓3 pede **três** distintas, então o membro mais caro raramente entra na conta e a soma dos quatro engana. Com a soma das três mais baratas, o conjunto certo tem quatro movimentos em vez de seis. Vale como lembrete de que a régua de uma mudança precisa ter a mesma forma da regra que ela mexe.
 
 ---
 
