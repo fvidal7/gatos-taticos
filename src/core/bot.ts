@@ -366,6 +366,79 @@ export function traitTolerantBot(lambda: number): BotFn {
 }
 
 /**
+ * Titulares do caçador de capstone: os membros DISTINTOS do trait alvo primeiro
+ * (o mais valioso de cada unitId), depois preenche por valor bruto. É o oposto
+ * do flex — aqui o trait manda e o valor só ordena dentro do compromisso.
+ */
+const teamByCapstone =
+  (traitId: string): TeamSelector =>
+  (units, limit) => {
+    const byValue = (a: UnitInstance, b: UnitInstance) => unitValue(b) - unitValue(a) || a.uid - b.uid;
+    const membros = [...units]
+      .filter((u) => unitById(u.unitId).traits.includes(traitId))
+      .sort((a, b) => a.uid - b.uid); // ordem estável antes do Map (determinismo)
+    // uma instância por unitId (a de maior valor): distintas é o que conta no threshold
+    const melhorPorId = new Map<string, UnitInstance>();
+    for (const u of membros) {
+      const atual = melhorPorId.get(u.unitId);
+      if (!atual || unitValue(u) > unitValue(atual)) melhorPorId.set(u.unitId, u);
+    }
+    const escolhidos = [...melhorPorId.values()].sort(byValue).slice(0, limit);
+    const uids = new Set(escolhidos.map((u) => u.uid));
+    const resto = units.filter((u) => !uids.has(u.uid)).sort(byValue);
+    return [...escolhidos, ...resto].slice(0, limit);
+  };
+
+/**
+ * Caçador de capstone (Etapa 0 da v0.19): comprometido com UM trait desde a
+ * rodada 1 — prioriza membros dele na loja, rola atrás dos que faltam e escala
+ * pondo os distintos em campo. Existe para medir a ATINGIBILIDADE de um
+ * breakpoint de 4 distintas com alguém realmente tentando: o colecionador
+ * espalha cobertura por todos os traits e por isso não responde essa pergunta
+ * (é a lição do streaker — sem um bot que joga PARA o eixo, a régua não o vê).
+ * Fora do PROFILES de propósito.
+ */
+export function capstoneHunterBot(traitId: string, rerollAgressivo = false): BotFn {
+  const selectTeam = teamByCapstone(traitId);
+  const ehMembro = (unitId: string) => unitById(unitId).traits.includes(traitId);
+  return (match, playerId) => {
+    const bots = loadConfig().bots;
+    const p = match.player(playerId);
+    // Por padrão gasta EXATAMENTE como o flex (mesmos knobs de reroll do
+    // rolador): assim a diferença caçador − flex isola o compromisso com o
+    // trait, não a rolagem. `rerollAgressivo` afrouxa isso de propósito, só
+    // para medir o TETO de atingibilidade de quem rola atrás dos membros.
+    buyPhase(match, playerId, {
+      reserve: () => 0,
+      maxRerolls: rerollAgressivo ? bots.gulosoMaxRerolls : bots.roladorMaxRerolls,
+      rerollFloor: rerollAgressivo ? 2 : bots.roladorReservaMin,
+      choose: (options, rerollsLeft) => {
+        const distintasAlvo = new Set(
+          allUnits(p).map((u) => u.unitId).filter(ehMembro),
+        );
+        const score = (o: Offer): number => {
+          const membro = ehMembro(o.unitId);
+          if (membro && o.par) return 5; // fusão E trait: nunca passar
+          if (membro && !distintasAlvo.has(o.unitId)) return 4; // avança o breakpoint
+          if (o.par) return 3; // fusão de graça continua valendo
+          if (membro) return 2; // cópia do alvo sem par imediato
+          return 1;
+        };
+        const sorted = [...options].sort(
+          (a, b) => score(b) - score(a) || b.custo - a.custo || a.slot - b.slot,
+        );
+        const melhor = sorted[0];
+        // nada que sirva ao compromisso e ainda falta membro: rola atrás dele
+        if (score(melhor) <= 1 && rerollsLeft > 0 && distintasAlvo.size < 4) return null;
+        return melhor;
+      },
+    });
+    mergeAllPairs(match, playerId);
+    positionPhase(match, playerId, selectTeam);
+  };
+}
+
+/**
  * Colecionador: maximiza traits ativos — pontua ofertas e escala o time pela
  * cobertura de unidades DISTINTAS rumo aos thresholds (lidos de traits.json).
  */
