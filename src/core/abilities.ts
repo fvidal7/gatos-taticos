@@ -186,6 +186,19 @@ function applyEffects(
         }
         break;
       }
+      case 'critNextAttack': {
+        // GARANTE n cargas, não soma: com escopo de bando, os N portadores
+        // disparam a mesma habilidade e somar daria N críticos a cada um. Mesma
+        // razão do `max` em stun e hasteBurst — efeito idempotente por disparo.
+        const n = e.hits ?? 1;
+        const alvos = e.scope === 'self' ? [actor] : carriers(world, actor.side, traitId);
+        for (const alvo of alvos) {
+          alvo.critCharges = Math.max(alvo.critCharges, n);
+          alvo.critMult = e.mult;
+          marca(alvo);
+        }
+        break;
+      }
       case 'reviveOnce': {
         if (actor.alive) break; // só faz sentido sobre quem acabou de morrer
         const cell = reviveCell(world, actor.cell);
@@ -197,6 +210,16 @@ function applyEffects(
         world.occupy(cell, actor.idx);
         world.events.push({ t: tick, type: 'revive', idx: actor.idx, hp: actor.hp });
         marca(actor);
+        break;
+      }
+      case 'wakeTrait': {
+        for (const alvo of carriers(world, actor.side, traitId)) {
+          // `tick` e não 0: o laço de batalha acorda quem tem sleepUntilTick > 0
+          // e já vencido, então isto agenda o despertar para a próxima passada.
+          if (alvo.sleepUntilTick <= tick) continue; // já acordado
+          alvo.sleepUntilTick = Math.max(1, tick);
+          marca(alvo);
+        }
         break;
       }
       case 'markTarget': {

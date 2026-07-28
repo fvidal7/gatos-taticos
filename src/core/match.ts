@@ -496,6 +496,20 @@ export class Match {
   }
 
   /**
+   * Rerolls grátis vindos de trait (capstone do Burguês, GDD §3.10.4). Mesma
+   * regra do traitIncome: idêntico em todos os portadores, então max e não soma.
+   */
+  private traitFreeRerolls(p: PlayerState): number {
+    if (p.board.length === 0) return 0;
+    const ctx = resolveTraits(this.toPlacements(p));
+    let bonus = 0;
+    for (const b of p.board) {
+      bonus = Math.max(bonus, ctx.effectsFor(b.unit.unitId).freeRerollsPerRound);
+    }
+    return bonus;
+  }
+
+  /**
    * Completa o campo com unidades ALEATÓRIAS do banco quando ele está abaixo do
    * limite (rede de segurança ao iniciar a batalha). Determinístico via o RNG
    * do match. Cada unidade vai para a célula livre condizente com seu alcance:
@@ -694,7 +708,8 @@ export class Match {
     for (const p of this.alivePlayers()) {
       const interest = Math.min(Math.floor(p.elixir / cfg.economy.interestPer), cfg.economy.interestCap);
       p.elixir += cfg.economy.baseIncome + interest + this.traitIncome(p) + streakBonus(Math.abs(p.streak));
-      p.freeRerollsLeft = this.state.modifier.freeRerolls ?? 0; // recarrega os grátis (v0.16)
+      // recarrega os grátis: modificador da partida (v0.16) + trait (v0.19)
+      p.freeRerollsLeft = (this.state.modifier.freeRerolls ?? 0) + this.traitFreeRerolls(p);
       if (!p.shopLocked) this.rerollShop(p); // loja travada persiste (segue reservada)
     }
     this.state.phase = 'prep';

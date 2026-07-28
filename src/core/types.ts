@@ -25,9 +25,13 @@ export type TraitEffectType =
   | 'shieldPct'
   | 'lifesteal'
   | 'backlineSpawn'
-  // efeito de ECONOMIA DE PARTIDA (GDD v0.4): aplicado pelo match na virada
-  // de rodada aos portadores em campo; ignorado pela batalha.
+  // efeitos de ECONOMIA DE PARTIDA (GDD v0.4): aplicados pelo match na virada
+  // de rodada aos portadores em campo; ignorados pela batalha.
   | 'incomePerRound'
+  // rerolls grátis por rodada (capstone do Burguês, GDD §3.10.4 v0.19): é o
+  // único capstone que não passa pela máquina de habilidades, porque o gatilho
+  // dele é a virada de rodada e não um evento de combate.
+  | 'freeRerollsPerRound'
   // DORMINHOCO (GDD v0.5): a unidade começa dormindo por `sleepTicks` ticks
   // (protegida, sem agir) e ao acordar multiplica ATK e vel. de ataque por
   // `wakeMult`.
@@ -64,8 +68,16 @@ export type AbilityEffect =
   // trait no mesmo lado; 'self', só quem disparou.
   | { type: 'healPct'; pct: number; scope?: AbilityScope }
   | { type: 'hasteBurst'; mult: number; ticks: number; scope?: AbilityScope }
+  // Arma N acertos CRÍTICOS: o próximo ataque de cada alvo multiplica o dano
+  // por `mult` e consome uma carga. Não é dano na hora — é dano guardado para
+  // o momento em que a unidade escolher bater.
+  | { type: 'critNextAttack'; mult: number; hits?: number; scope?: AbilityScope }
   // Sempre sobre quem disparou: ressuscita na hora, com pct do HP máximo.
   | { type: 'reviveOnce'; pct: number }
+  // Acorda na hora os portadores do trait que ainda dormem (Dorminhoco). O
+  // despertar deles dispara o próprio onWake — é assim que a cadeia anda, uma
+  // resolução por vez.
+  | { type: 'wakeTrait' }
   // Portadores do trait passam a focar o inimigo de maior ATK vivo.
   | { type: 'markTarget'; damageMult?: number };
 
@@ -157,6 +169,9 @@ export interface CombatUnit {
   /** hasteBurst ativo: multiplica ataque e movimento até hasteUntilTick */
   hasteMult: number;
   hasteUntilTick: number;
+  /** critNextAttack: cargas de crítico guardadas e o multiplicador delas */
+  critCharges: number;
+  critMult: number;
   /** markTarget: >0 = foca o inimigo de maior ATK, com este mult. de dano */
   markMult: number;
   /** alvo escolhido pela marcação neste tick (só para aplicar markMult) */
@@ -169,7 +184,8 @@ export type BattleEvent =
   // teleportado); a UI anima o salto de fromCell→cell. Ausente = não teleportou.
   | { t: number; type: 'spawn'; idx: number; side: Side; unitId: string; stars: number; cell: Cell; hp: number; shield: number; sleepUntilTick: number; fromCell?: Cell }
   | { t: number; type: 'move'; idx: number; from: Cell; to: Cell }
-  | { t: number; type: 'attack'; idx: number; target: number; dmg: number; targetHp: number; targetShield: number }
+  // crit = o golpe consumiu uma carga de critNextAttack (a UI destaca)
+  | { t: number; type: 'attack'; idx: number; target: number; dmg: number; targetHp: number; targetShield: number; crit?: true }
   | { t: number; type: 'heal'; idx: number; amount: number; hp: number }
   | { t: number; type: 'wake'; idx: number } // Dorminhoco acordou (GDD v0.5)
   // Habilidade de capstone disparou (GDD §3.10.3). `alvos` são os idx afetados;

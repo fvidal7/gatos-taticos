@@ -1040,15 +1040,22 @@ test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓3, banco não 
   m.playRound();
   assert.equal(p.elixir, cfg.economy.baseIncome + 1);
 
-  // ≥3 distintos em campo → +2 (✓3; aqui os 4 burgueses, todos ativam o tier)
+  // exatamente 3 distintos em campo → +2 (✓3). Com 4 seria o capstone, abaixo.
   const u3 = giveUnit(m, p, 'persa');
-  const u4 = giveUnit(m, p, 'maneki');
   m.place(0, u3.uid, { col: 2, row: 0 });
-  m.place(0, u4.uid, { col: 3, row: 0 });
   p.elixir = 0;
   p.streak = 0;
   m.playRound();
   assert.equal(p.elixir, cfg.economy.baseIncome + 2);
+
+  // os 4 distintos → capstone Herança (GDD §3.10.4): +3 elixir E 1 reroll grátis
+  const u4 = giveUnit(m, p, 'maneki');
+  m.place(0, u4.uid, { col: 3, row: 0 });
+  p.elixir = 0;
+  p.streak = 0;
+  m.playRound();
+  assert.equal(p.elixir, cfg.economy.baseIncome + 3);
+  assert.equal(p.freeRerollsLeft, 1, 'Herança dá 1 reroll grátis por rodada');
 
   // burgueses só no banco não geram bônus. Campo cheio de não-burgueses para
   // o auto-preenchimento não mover os burgueses do banco.
@@ -1246,6 +1253,36 @@ test('habilidade: markTarget foca o inimigo de maior ATK e multiplica o dano nel
   // não valor absoluto (calibração-livre)
   assert.equal(primeiro(semBonus).target, forte);
   assert.equal(primeiro(marcado).dmg, primeiro(semBonus).dmg * 2);
+});
+
+test('habilidade: critNextAttack guarda o crítico para o PRIMEIRO golpe, e só ele', () => {
+  // Arranhadores saltam para a retaguarda e abrem com um crítico: o valor vem
+  // do timing (o salto), não de um stat permanente.
+  const boardA = [at('gato_sombra', 2, 0), at('madame', 1, 0)]; // arranhador ✓2
+  const boardB = [at('persa', 2, 0), at('maine_coon', 1, 0)];
+  const rodar = (mult: number) =>
+    comHabilidades(
+      [{ traitId: 'arranhador', count: 2, ability: { trigger: 'onBattleStart', effects: [{ type: 'critNextAttack', mult }] } }],
+      () => simulateBattle({ boardA, boardB }),
+    );
+  const critico = rodar(3);
+  const controle = rodar(1); // mesma habilidade, sem bônus: isola o multiplicador
+
+  const idx = (r: typeof critico, unitId: string) =>
+    (r.events.find((e) => e.type === 'spawn' && e.unitId === unitId) as { idx: number }).idx;
+  const sombra = idx(critico, 'gato_sombra');
+
+  const golpes = (r: typeof critico) => soDoTipo(r.events, 'attack').filter((e) => e.idx === sombra);
+  assert.ok(golpes(critico).length >= 2, 'a batalha tem mais de um golpe do arranhador');
+
+  // exatamente um golpe marcado como crítico, e é o primeiro
+  const marcados = golpes(critico).filter((e) => e.crit);
+  assert.equal(marcados.length, 1, 'uma carga, um crítico');
+  assert.equal(marcados[0].t, golpes(critico)[0].t, 'o crítico é o primeiro golpe');
+
+  // ×3 no primeiro, igual ao controle no segundo
+  assert.equal(golpes(critico)[0].dmg, golpes(controle)[0].dmg * 3);
+  assert.equal(golpes(critico)[1].dmg, golpes(controle)[1].dmg);
 });
 
 test('habilidade: stun impede agir mas NÃO protege do dano (ao contrário do sono)', () => {

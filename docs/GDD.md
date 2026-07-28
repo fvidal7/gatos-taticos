@@ -487,20 +487,32 @@ Este é o sistema que o MVP adiou ("sem habilidades ativas", §3.4). A forma esc
 
 **Eventos novos para a UI** (regra nº 1 — a UI só renderiza): `ability { idx, traitId, alvos[] }`, `stun { idx, until }`, `revive { idx, hp }`. O `BattleEvent[]` continua sendo o único contrato.
 
-#### 3.10.4 As oito habilidades
+#### 3.10.4 As oito habilidades — **IMPLEMENTADAS e calibradas (v0.19)**
 
-Uma por trait, disparada com **4 membros distintos em campo**. O princípio do `GDD-tema-gatos.md` manda: *nunca apenas +stat flat*.
+Uma por trait, disparada com **4 membros distintos em campo**; o ✓4 repete os efeitos de stat do ✓3 (o threshold maior substitui o menor, §3.4) e acrescenta a habilidade — chegar ao capstone nunca pode custar bônus. O princípio do `GDD-tema-gatos.md` manda: *nunca apenas +stat flat*.
 
-| Trait | Habilidade | Gatilho | Efeito |
-|---|---|---|---|
-| **Gato de Rua** | *Briga de Beco* | `onAllyDeath` | Os Gatos de Rua vivos curam 12% do HP máximo e ganham `hasteBurst(1,3 · 40 ticks)`. O bando fica mais perigoso conforme apanha — e converte o roubo de vida do ✓3 num motor de comeback. |
-| **Gato Selvagem** | *Zoomies* | `onKill` | O abate zera o cooldown de ataque e concede `hasteBurst(2,0 · 20 ticks)`. Premia o Selvagem que **quebra a linha**: quem mata, mata de novo. |
-| **Gato Burguês** | *Herança* | virada de rodada | +3 elixir **e 1 reroll grátis** por rodada. É o único capstone que não toca a batalha, de propósito — é o trait econômico, e o reroll grátis ataca justamente a montagem (§3.10.1). |
-| **Gato Místico** | *Bênção de Bastet* | `onDeath` (1×/batalha, no time todo) | A **primeira** morte aliada da batalha é anulada: `reviveOnce(50%)`. Uma vida extra por batalha, o payoff mais legível do conjunto. |
-| **Arranhador** | *Emboscada* | `onBattleStart` | Já saltam para a retaguarda (✓2/✓3); o capstone faz o **primeiro ataque de cada Arranhador** ignorar escudo e aplicar `stun(15 ticks)`. Transforma o salto de "chegar lá" em "abrir a partida". |
-| **Bola de Pelo** | *Bola de Pelo!* | `onDeath` | Explode: `aoeDamage(1 · 120)` nos hexes adjacentes, e os atingidos perdem 30% de velocidade de ataque por 30 ticks. A mecânica-assinatura já prometida no tema. |
-| **Caçador** | *Bote* | `onBattleStart` + ao morrer o alvo | `markTarget`: todos os Caçadores focam o inimigo de maior ATK, com dano ×2 contra ele. Morrendo o alvo, marcam o próximo. Muda **seleção de alvo** — a decisão mais tática do motor. |
-| **Dorminhoco** | *Sonho Pesado* | `onWake` | Acordar solta `aoeDamage(1 · 80)` + `stun(10 ticks)` em volta e **acorda os outros Dorminhocos na hora** (cadeia). O trait mais forte do jogo hoje ganha timing em vez de número. |
+A coluna **valor** é o efeito causal da habilidade sozinha (`npm run ablation`: ✓4 menos o ✓3 do mesmo trait, mesmo tabuleiro com e sem o bônus). Referência: uma fusão 1★→2★ vale **+8,4 pp**.
+
+| Trait | Habilidade | Gatilho | Efeito | valor |
+|---|---|---|---|---|
+| **Caçador** | *Bote* | `onBattleStart` | `markTarget(1,4)`: todos os Caçadores focam o inimigo de maior ATK vivo, com +40% de dano nele. Morrendo o alvo, marcam o próximo. Muda **seleção de alvo** — a decisão mais tática do motor. | +16,0 pp |
+| **Arranhador** | *Emboscada* | `onBattleStart` | `critNextAttack(×3)`: o primeiro golpe de cada Arranhador **depois do salto** é crítico. Transforma o salto de "chegar lá" em "abrir a partida". | +13,6 pp |
+| **Gato de Rua** | *Briga de Beco* | `onAllyDeath` | Cada baixa do bando cura os vivos em 12% do HP máximo e dá `hasteBurst(1,3 · 40 ticks)`. Fica mais perigoso conforme apanha — converte o roubo de vida do ✓3 num motor de comeback. | +9,5 pp |
+| **Gato Místico** | *Bênção de Bastet* | `onDeath` (1×/batalha, no lado todo) | A **primeira** baixa da batalha é anulada: `reviveOnce(50%)`. O payoff mais legível do conjunto. | +7,8 pp |
+| **Bola de Pelo** | *Bola de Pelo!* | `onDeath` | Explode: `aoeDamage(120 · raio 1)` + `stun(8 ticks)` em volta. A mecânica-assinatura já prometida no tema. | +7,1 pp |
+| **Dorminhoco** | *Sonho Pesado* | `onWake` | Acordar solta `aoeDamage(80 · raio 1)` + `stun(10 ticks)` e **acorda os outros Dorminhocos na hora** (`wakeTrait`, cadeia). Timing em vez de número. | +6,3 pp |
+| **Gato Selvagem** | *Zoomies* | `onKill` | O abate dá `hasteBurst(2,0 · 20 ticks)` a quem matou. Premia o Selvagem que **quebra a linha**: quem mata, mata de novo. | +4,7 pp |
+| **Gato Burguês** | *Herança* | virada de rodada | +3 elixir **e 1 reroll grátis** por rodada. Único capstone que não toca a batalha, de propósito — é o trait econômico, e o reroll grátis ataca justamente a montagem (§3.10.1). | 0 (economia) |
+
+**Três desvios da proposta original, e por quê:**
+
+- **Emboscada virou crítico, não stun.** "Primeiro ataque de cada Arranhador" não é um dos cinco gatilhos — é modificador de ataque, e exigiria um gatilho novo. Como **crítico**, `onBattleStart` só *arma* uma carga que o ataque consome: gatilho existente, efeito novo (`critNextAttack`), máquina intacta. *(Ideia do Felipe; a versão com stun teria custado um gatilho a mais.)*
+- **Bola de Pelo perdeu a lentidão, ganhou stun curto.** A lentidão pedia um debuff de área que nenhum outro efeito usaria; `stun(8)` entrega o mesmo "quem estava perto perdeu o tempo" com efeito que já existe.
+- **Herança não passa pela máquina.** O gatilho dela é a virada de rodada, que vive no `Match`. Virou efeito de trait (`freeRerollsPerRound`, no molde do `incomePerRound` de v0.4), não habilidade. Consequência boa: o Burguês **continua sendo o controle negativo da ablação** — mede +0,0 pp porque a batalha ignora economia por construção, e é assim que se sabe que o método não está furado.
+
+**Calibração — o Bote nasceu com dano ×2 e foi cortado para ×1,4.** A ablação mediu +25,4 pp de valor marginal, 2,7× a segunda maior habilidade; com ×1,4 caiu para +16,0 pp e a faixa das oito ficou em **4,7–16,0 pp** (espalhamento 3,4×, comparável aos 3,0× que o ✓3 já tem). O nerf saiu do instrumento **causal** de propósito: o observacional mandou nerfar o trait errado duas vezes na história deste documento (v0.6 e v0.7).
+
+**Onde o conjunto ficou, contra a fusão:** ✓4 mediano **+16,9 pp** afetando 4 unidades, contra +8,4 pp de uma fusão afetando 1. O capstone vale ~2 fusões — mas **por unidade afetada** (+4,2 pp) ainda perde para fundir (+8,4 pp). É o lugar certo: o capstone recompensa o compromisso sem apagar a fantasia de fundir.
 
 **Calibração:** os valores acima são chutes de partida, não decisões. O alvo é a habilidade ✓4 valer **≥ +9 pp** na ablação (o preço de comprometer) sem que nenhuma unidade estoure 60% isolado nem o streaker caia de ~20%.
 
@@ -509,7 +521,7 @@ Uma por trait, disparada com **4 membros distintos em campo**. O princípio do `
 0. **Travar a forma do capstone** — ✓4 = 4 distintas, raro por design. **✅ DECIDIDO (3.10.0).**
 1. **Matriz ALVO** (`units.json`, 4 unidades + stats) — barata e reversível. **✅ APLICADA E MEDIDA (v0.19, ver 3.10.6).** Entregou equidade de ✓3 (10× → 1,8×); **não** entrega atingibilidade de ✓4, que é gate estrutural (3.10.0).
 2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes. **✅ FEITO (v0.19).** Máquina inerte enquanto o `traits.json` não declarar habilidade — verificado: o `balance` não mudou um dígito.
-3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**. Calibrar sabendo que o efeito é **raro**: ele será visto por quem comprometeu, não pelo campo médio, então o alvo é ser decisivo para o portador sem virar swing de partida (o erro que a v0.11 já corrigiu uma vez).
+3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**. **✅ FEITO (v0.19, ver 3.10.4).** Efeito causal de +4,7 a +16,0 pp; preço de comprometer caiu de −6,8 para **−5,3 pp** e a linha comprometida-que-rola subiu de +16,9 para **+19,1 pp**. O meta ainda não se moveu (colecionador 9,2%) — **e não podia**: nenhum bot do roster persegue capstone, que é exatamente o passo 4.
 4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3).
 5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar).
 

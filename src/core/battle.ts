@@ -178,6 +178,8 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
         stunUntilTick: 0,
         hasteMult: 1,
         hasteUntilTick: 0,
+        critCharges: 0,
+        critMult: 1,
         markMult: 0,
         markedIdx: null,
       };
@@ -363,8 +365,12 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
           const sleepFactor = target.sleepUntilTick > tick ? cfg.battle.sleepDamageTakenMult : 1;
           // bônus de dano contra o alvo MARCADO (markTarget, GDD §3.10.3)
           const markFactor = u.markedIdx !== null && target.idx === u.markedIdx ? u.markMult : 1;
+          // carga de crítico (critNextAttack): consumida no golpe, não no tempo
+          const crit = u.critCharges > 0;
+          if (crit) u.critCharges--;
+          const critFactor = crit ? u.critMult : 1;
           const raw =
-            u.atk * u.damageDealtMult * target.damageTakenMult * sleepFactor * markFactor;
+            u.atk * u.damageDealtMult * target.damageTakenMult * sleepFactor * markFactor * critFactor;
           const dmg = Math.max(1, Math.round(raw));
           let remaining = dmg;
           if (target.shield > 0) {
@@ -376,6 +382,7 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
           events.push({
             t: tick, type: 'attack', idx: u.idx, target: target.idx,
             dmg, targetHp: Math.max(0, target.hp), targetShield: target.shield,
+            ...(crit ? { crit: true as const } : {}),
           });
 
           if (u.lifesteal > 0) {

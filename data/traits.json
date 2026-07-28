@@ -5,7 +5,20 @@
     "cor": "#9aa7b0",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "lifesteal", "value": 0.15 }], "desc": "Roubo de vida 15%" },
-      { "count": 3, "effects": [{ "type": "lifesteal", "value": 0.45 }], "desc": "Roubo de vida 45%" }
+      { "count": 3, "effects": [{ "type": "lifesteal", "value": 0.45 }], "desc": "Roubo de vida 45%" },
+      {
+        "count": 4,
+        "effects": [{ "type": "lifesteal", "value": 0.45 }],
+        "ability": {
+          "trigger": "onAllyDeath",
+          "effects": [
+            { "type": "healPct", "pct": 0.12 },
+            { "type": "hasteBurst", "mult": 1.3, "ticks": 40 }
+          ],
+          "desc": "Briga de Beco: cada baixa cura 12% e acelera o bando"
+        },
+        "desc": "Roubo de vida 45% · Briga de Beco"
+      }
     ]
   },
   {
@@ -14,7 +27,17 @@
     "cor": "#e0a458",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "attackSpeedMult", "value": 1.25 }], "desc": "+25% velocidade de ataque" },
-      { "count": 3, "effects": [{ "type": "attackSpeedMult", "value": 1.4 }], "desc": "+40% velocidade de ataque" }
+      { "count": 3, "effects": [{ "type": "attackSpeedMult", "value": 1.4 }], "desc": "+40% velocidade de ataque" },
+      {
+        "count": 4,
+        "effects": [{ "type": "attackSpeedMult", "value": 1.4 }],
+        "ability": {
+          "trigger": "onKill",
+          "effects": [{ "type": "hasteBurst", "mult": 2.0, "ticks": 20, "scope": "self" }],
+          "desc": "Zoomies: quem abate ataca em dobro por 2s"
+        },
+        "desc": "+40% velocidade de ataque · Zoomies"
+      }
     ]
   },
   {
@@ -23,7 +46,15 @@
     "cor": "#c39bd4",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "incomePerRound", "value": 1 }], "desc": "+1 elixir por rodada" },
-      { "count": 3, "effects": [{ "type": "incomePerRound", "value": 2 }], "desc": "+2 elixir por rodada" }
+      { "count": 3, "effects": [{ "type": "incomePerRound", "value": 2 }], "desc": "+2 elixir por rodada" },
+      {
+        "count": 4,
+        "effects": [
+          { "type": "incomePerRound", "value": 3 },
+          { "type": "freeRerollsPerRound", "value": 1 }
+        ],
+        "desc": "Herança: +3 elixir e 1 reroll grátis por rodada"
+      }
     ]
   },
   {
@@ -39,6 +70,19 @@
           { "type": "damageDealtMult", "value": 1.5 }
         ],
         "desc": "Saltam para a retaguarda e +50% de dano"
+      },
+      {
+        "count": 4,
+        "effects": [
+          { "type": "backlineSpawn" },
+          { "type": "damageDealtMult", "value": 1.5 }
+        ],
+        "ability": {
+          "trigger": "onBattleStart",
+          "effects": [{ "type": "critNextAttack", "mult": 3, "scope": "self" }],
+          "desc": "Emboscada: o primeiro golpe depois do salto é crítico (×3)"
+        },
+        "desc": "Saltam para a retaguarda, +50% de dano · Emboscada"
       }
     ]
   },
@@ -48,7 +92,20 @@
     "cor": "#8fb0d8",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "hpMult", "value": 1.2 }], "desc": "+20% de HP máximo" },
-      { "count": 3, "effects": [{ "type": "hpMult", "value": 1.55 }], "desc": "+55% de HP máximo" }
+      { "count": 3, "effects": [{ "type": "hpMult", "value": 1.55 }], "desc": "+55% de HP máximo" },
+      {
+        "count": 4,
+        "effects": [{ "type": "hpMult", "value": 1.55 }],
+        "ability": {
+          "trigger": "onDeath",
+          "effects": [
+            { "type": "aoeDamage", "damage": 120, "radius": 1 },
+            { "type": "stun", "ticks": 8, "radius": 1 }
+          ],
+          "desc": "Bola de Pelo!: explode ao morrer, atordoando quem estiver perto"
+        },
+        "desc": "+55% de HP máximo · Bola de Pelo!"
+      }
     ]
   },
   {
@@ -57,7 +114,17 @@
     "cor": "#93c9a0",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "damageDealtMult", "value": 1.15 }], "desc": "+15% de dano" },
-      { "count": 3, "effects": [{ "type": "damageDealtMult", "value": 1.6 }], "desc": "+60% de dano" }
+      { "count": 3, "effects": [{ "type": "damageDealtMult", "value": 1.6 }], "desc": "+60% de dano" },
+      {
+        "count": 4,
+        "effects": [{ "type": "damageDealtMult", "value": 1.6 }],
+        "ability": {
+          "trigger": "onBattleStart",
+          "effects": [{ "type": "markTarget", "damageMult": 1.4 }],
+          "desc": "Bote: todos focam o inimigo de maior ataque, com +40% de dano nele"
+        },
+        "desc": "+60% de dano · Bote"
+      }
     ]
   },
   {
@@ -66,7 +133,18 @@
     "cor": "#5bc0be",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "shieldPct", "value": 0.2 }], "desc": "Escudo inicial de 20% do HP" },
-      { "count": 3, "effects": [{ "type": "shieldPct", "value": 0.45 }], "desc": "Escudo inicial de 45% do HP" }
+      { "count": 3, "effects": [{ "type": "shieldPct", "value": 0.45 }], "desc": "Escudo inicial de 45% do HP" },
+      {
+        "count": 4,
+        "effects": [{ "type": "shieldPct", "value": 0.45 }],
+        "ability": {
+          "trigger": "onDeath",
+          "oncePerBattle": true,
+          "effects": [{ "type": "reviveOnce", "pct": 0.5 }],
+          "desc": "Bênção de Bastet: a primeira baixa da batalha volta com metade do HP"
+        },
+        "desc": "Escudo de 45% do HP · Bênção de Bastet"
+      }
     ]
   },
   {
@@ -75,7 +153,21 @@
     "cor": "#b0a8d9",
     "thresholds": [
       { "count": 2, "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.25 }], "desc": "Dormem 3s protegidos e acordam com +25% de ataque e velocidade" },
-      { "count": 3, "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.3 }], "desc": "Dormem 3s protegidos e acordam com +30% de ataque e velocidade" }
+      { "count": 3, "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.3 }], "desc": "Dormem 3s protegidos e acordam com +30% de ataque e velocidade" },
+      {
+        "count": 4,
+        "effects": [{ "type": "sleepTicks", "value": 30 }, { "type": "wakeMult", "value": 1.3 }],
+        "ability": {
+          "trigger": "onWake",
+          "effects": [
+            { "type": "aoeDamage", "damage": 80, "radius": 1 },
+            { "type": "stun", "ticks": 10, "radius": 1 },
+            { "type": "wakeTrait" }
+          ],
+          "desc": "Sonho Pesado: acordar explode em volta e acorda os outros na hora"
+        },
+        "desc": "Dormem 3s protegidos, acordam com +30% · Sonho Pesado"
+      }
     ]
   }
 ]
