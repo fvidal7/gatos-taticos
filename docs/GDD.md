@@ -373,24 +373,51 @@ A **R1 é PvE**: cada jogador enfrenta a mesma **leva de creeps** (monstros neut
 
 ---
 
-### 3.10 Capstone ✓4 = habilidade, e a matriz ALVO de custos (v0.19 — **PROPOSTA**)
+### 3.10 Capstone ✓4 = habilidade, e a matriz ALVO de custos (v0.19)
 
-> **Status: proposta de design, aguardando martelo do Felipe. Nada implementado.** Esta seção é a "passada de design antes do código" que o §8 decisão 0 exige. Ela responde ao diagnóstico da v0.19 (topo): a magnitude do bônus já basta; o que mata o eixo de trait é o **custo de montagem**.
+> **Status: forma do capstone TRAVADA (decisão do Felipe, 27/07/2026, ver 3.10.0); matriz aplicada (3.10.6); sistema de habilidades ainda não implementado.** Esta seção é a "passada de design antes do código" que o §8 decisão 0 exige. Ela responde ao diagnóstico da v0.19 (topo): a magnitude do bônus já basta; o que mata o eixo de trait é o **custo de montagem**.
+
+#### 3.10.0 O capstone é RARO por design — e o gate é o membro custo 4
+
+Medindo a atingibilidade **no ✓4** (e não no ✓3, que é o breakpoint que hoje existe no `traits.json`), os oito traits se separam por um critério só, com limpeza total:
+
+| trait | tem membro custo 4? | ✓4 com gasto normal |
+|---|---|---|
+| Arranhador | **não** | 7,0% |
+| Gato Burguês | **não** | 6,8% |
+| Gato Místico | sim (Najia) | 3,0% |
+| Gato de Rua | sim (Jerred) | 2,0% |
+| Bola de Pelo | sim (Chibiu) | 2,0% |
+| Caçador | sim (Najia) | 1,8% |
+| Gato Selvagem | sim (Chibiu) | 1,5% |
+| Dorminhoco | sim (Jerred) | 1,3% |
+
+**A atingibilidade do ✓4 não é governada pela soma de custos — é governada por o trait conter ou não uma unidade custo 4.** Como o elenco tem 3 unidades c4 e cada uma pertence a 2 traits, exatamente 6 dos 8 traits estão travados por construção, e **nenhum rearranjo de `units.json` que preserve a distribuição do elenco muda isso** (medido em quatro matrizes distintas: mediana do ✓4 entre 2,0% e 3,8% em todas).
+
+**Decisão: aceitar o capstone como raro** (o caminho A das três alternativas avaliadas; B era mudar a regra de contagem para estrelas, C era uma alavanca de montagem na loja). Justificativa por dado, na régua que o próprio projeto já usa:
+
+- a régua de **conteúdo morto** é ativação <1% (§3.4). Os ✓4 ficam em **1,3–7,0%** com gasto normal — raros, mas acima da linha;
+- para quem **de fato compromete e rola** — o arquétipo que o capstone existe para premiar — sobem para **15–38%**. É uma perseguição real, não uma loteria;
+- o membro c4 de cada trait vira, de propósito, a **unidade-chase** daquele trait. Isso dá ao c4 um papel que ele não tinha e casa com a fantasia ("o gato lendário que fecha a comp").
+
+**Dívida aceita e registrada:** Arranhador e Gato Burguês não têm membro c4, então seus capstones são **~3× mais fáceis** que os outros seis. É desigualdade real, assumida conscientemente em troca de custo zero de implementação. Se ela incomodar em playtest, o conserto conhecido é mover um membro de cada um desses dois para c4 (e compensar), com o reescalonamento de stats de sempre — não exige código.
 
 #### 3.10.1 As duas peças, e por que são inseparáveis
 
 O conserto tem duas metades que resolvem problemas diferentes e **não funcionam sozinhas** — a mesma lição que a v0.10 pagou:
 
-- **A matriz ALVO** conserta *quem consegue montar*. Sem ela, 4 dos 8 traits ativam ✓3 em ~2% e um capstone neles é conteúdo morto por construção, qualquer que seja o efeito.
+- **A matriz ALVO** conserta *quem consegue montar* — **no ✓3**. Sem ela, 4 dos 8 traits ativam ✓3 em ~2% e o tier intermediário é conteúdo morto por construção, qualquer que seja o efeito. *(Correção da v0.19: a redação anterior atribuía à matriz o conserto do capstone. Ela não faz isso — ver 3.10.0. Serve ao ✓3, que com thresholds 2/3/4 é um tier real.)*
 - **A habilidade ✓4** conserta *por que valer a pena montar*. Sem ela, baratear membros só serve ao flex, que colhe trait de graça — foi exatamente isso que a v0.12 mediu ao descartar a matriz por equidade.
 
-Juntas: a matriz torna o compromisso **possível**, a habilidade o torna **compensador**. Medida do preço a bater: comprometer custa **−8 a −9 pp** de 1º lugar hoje, então a habilidade precisa valer no mínimo isso — ordem de grandeza de uma fusão (+9 pp).
+Juntas: a matriz torna o caminho até o capstone **transitável**, a habilidade o torna **compensador**. Medida do preço a bater: comprometer custa **−6,8 pp** de 1º lugar depois da matriz (−9,0 antes), então a habilidade precisa valer no mínimo isso — ordem de grandeza de uma fusão (+9 pp).
 
 #### 3.10.2 Matriz ALVO — quatro movimentos, distribuição preservada (medida)
 
 Não é a equalização completa da v0.12 (descartada). É o **movimento alvo** que a própria v0.12 apontou como alternativa: mexer só no necessário para os traits caros virarem colecionáveis.
 
-**A métrica certa é a soma das 3 unidades mais baratas do trait, não das 4.** O ✓3 pede três distintas de quatro, então o membro mais caro costuma ser irrelevante — a primeira tentativa desta seção somava os quatro e por isso escolheu movimentos errados (ver 3.10.6).
+**Esta matriz endereça o ✓3, não o capstone** (3.10.0). Isso não a torna opcional: com thresholds 2/3/4 o ✓3 é o tier que o jogador atravessa a caminho do ✓4, e antes dela metade dos traits nem esse caminho tinha.
+
+**Para o ✓3, a métrica é a soma das 3 unidades mais baratas do trait, não das 4** — ele pede três distintas de quatro, então o membro mais caro costuma ser irrelevante. A primeira tentativa desta seção somava os quatro e por isso escolheu movimentos errados (ver 3.10.6). O inverso também vale e é o achado da 3.10.0: **para o ✓4 a métrica é o membro mais caro**, porque lá o quarto membro é obrigatório. Duas métricas diferentes para dois breakpoints diferentes — usar a de um para decidir o outro foi o erro que a 3.10.0 corrige.
 
 | | Arranhador | Bola de Pelo | Caçador | Dorminhoco |
 |---|---|---|---|---|
@@ -473,9 +500,10 @@ Uma por trait, disparada com **4 membros distintos em campo**. O princípio do `
 
 #### 3.10.5 Sequência de implementação e critério de parada
 
-1. **Matriz ALVO** (`units.json`, 4 unidades + stats) — barata e reversível. **✅ APLICADA E MEDIDA (v0.19, ver 3.10.6).**
+0. **Travar a forma do capstone** — ✓4 = 4 distintas, raro por design. **✅ DECIDIDO (3.10.0).**
+1. **Matriz ALVO** (`units.json`, 4 unidades + stats) — barata e reversível. **✅ APLICADA E MEDIDA (v0.19, ver 3.10.6).** Entregou equidade de ✓3 (10× → 1,8×); **não** entrega atingibilidade de ✓4, que é gate estrutural (3.10.0).
 2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes.
-3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**.
+3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**. Calibrar sabendo que o efeito é **raro**: ele será visto por quem comprometeu, não pelo campo médio, então o alvo é ser decisivo para o portador sem virar swing de partida (o erro que a v0.11 já corrigiu uma vez).
 4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3).
 5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar).
 
