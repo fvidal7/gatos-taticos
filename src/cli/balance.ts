@@ -209,11 +209,42 @@ if (mortos.length > 0) {
   );
 }
 
+// Teste 2 do §7 na redação da v0.19: o critério é sobre EIXOS, medidos pelo bot
+// que joga MELHOR cada um. Guloso (baseline ingênuo) e colecionador (espalha
+// cobertura pelos oito traits, comprando unidades ruins de traits que nunca
+// fecha) jogam mal por construção: seguem no roster pela variedade de oponente,
+// mas medir o critério contra eles é medir contra um espantalho.
+const EIXO_DE: Record<string, string> = {
+  capstone: 'trait',
+  flex: 'fusão',
+  streaker: 'economia',
+};
+
 console.log(`\nperfil de bot       amostras  coloc.média  1º lugar`);
 for (const [key, t] of [...matchProfile].sort((a, b) => a[1].placementSum / a[1].n - b[1].placementSum / b[1].n)) {
+  const eixo = EIXO_DE[key] ? `  ← eixo ${EIXO_DE[key]}` : '';
   console.log(
-    `${key.padEnd(18)}  ${String(t.n).padStart(8)}  ${(t.placementSum / t.n).toFixed(2).padStart(11)}  ${pct(t.wins / t.n)}`,
+    `${key.padEnd(18)}  ${String(t.n).padStart(8)}  ${(t.placementSum / t.n).toFixed(2).padStart(11)}  ${pct(t.wins / t.n)}${eixo}`,
   );
+}
+
+const taxaEixo = (perfil: string): number | null => {
+  const t = matchProfile.get(perfil);
+  return t && t.n > 0 ? (t.wins / t.n) * 100 : null;
+};
+const eixos = Object.entries(EIXO_DE)
+  .map(([perfil, eixo]) => ({ eixo, taxa: taxaEixo(perfil) }))
+  .filter((e): e is { eixo: string; taxa: number } => e.taxa !== null);
+
+if (eixos.length === Object.keys(EIXO_DE).length) {
+  const alto = Math.max(...eixos.map((e) => e.taxa));
+  const baixo = Math.min(...eixos.map((e) => e.taxa));
+  const razao = alto / baixo;
+  console.log(
+    `\nTeste 2 (§7) — eixos:  ${eixos.map((e) => `${e.eixo} ${e.taxa.toFixed(1)}%`).join('  ·  ')}` +
+      `   → ${razao.toFixed(2)}×  ${razao <= 2 ? 'ATENDIDO ✓' : 'reprovado ⚠ (limite 2×)'}`,
+  );
+  console.log('  guloso e colecionador são INSTRUMENTOS (jogam mal por construção) e ficam fora.');
 }
 
 // O critério do GDD §7 (40–60% em batalha isolada) é aplicável às UNIDADES,

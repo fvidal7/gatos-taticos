@@ -1024,38 +1024,46 @@ test('flex: mesmo valor total que o rolador, mas trait desempata a escalação',
   );
 });
 
-test('burguês (incomePerRound): +1 na virada com ✓2, +2 com ✓3, banco não conta', () => {
+test('burguês: renda e reroll grátis seguem o threshold ativo, banco não conta', () => {
   const cfg = loadConfig();
+  // Valores lidos do traits.json: o teste vale a REGRA (o threshold ativo manda,
+  // o maior substitui o menor), não os números — que a Fase 3 ainda mexe.
+  const burgues = traitById('burgues');
+  const valorDe = (count: number, tipo: string) =>
+    (burgues.thresholds.find((t) => t.count === count)!.effects.find((e) => e.type === tipo)
+      ?.value ?? 0);
+  const tiers = burgues.thresholds.map((t) => t.count).sort((a, b) => a - b);
+  const menor = tiers[0];
+  const maior = tiers[tiers.length - 1];
+
   const m = humanMatch();
   m.state.round = 7; // boardLimit 6 comporta os 4 burgueses
   const p = m.state.players[0];
+  const BURGUESES = ['madame', 'siames', 'persa', 'maneki'];
 
-  // 2 burgueses distintos EM CAMPO → +1
-  const u1 = giveUnit(m, p, 'madame');
-  const u2 = giveUnit(m, p, 'siames');
-  m.place(0, u1.uid, { col: 0, row: 0 });
-  m.place(0, u2.uid, { col: 1, row: 0 });
-  p.elixir = 0;
-  p.streak = 0; // isola a renda de trait do bônus de streak (GDD v0.13)
-  m.playRound();
-  assert.equal(p.elixir, cfg.economy.baseIncome + 1);
-
-  // exatamente 3 distintos em campo → +2 (✓3). Com 4 seria o capstone, abaixo.
-  const u3 = giveUnit(m, p, 'persa');
-  m.place(0, u3.uid, { col: 2, row: 0 });
-  p.elixir = 0;
-  p.streak = 0;
-  m.playRound();
-  assert.equal(p.elixir, cfg.economy.baseIncome + 2);
-
-  // os 4 distintos → capstone Herança (GDD §3.10.4): +3 elixir E 1 reroll grátis
-  const u4 = giveUnit(m, p, 'maneki');
-  m.place(0, u4.uid, { col: 3, row: 0 });
-  p.elixir = 0;
-  p.streak = 0;
-  m.playRound();
-  assert.equal(p.elixir, cfg.economy.baseIncome + 3);
-  assert.equal(p.freeRerollsLeft, 1, 'Herança dá 1 reroll grátis por rodada');
+  // sobe de um em um: cada vez que cruza um threshold, a renda passa a ser a dele
+  const colocados: number[] = [];
+  for (let i = 0; i < BURGUESES.length; i++) {
+    const u = giveUnit(m, p, BURGUESES[i]);
+    m.place(0, u.uid, { col: i, row: 0 });
+    colocados.push(u.uid);
+    const distintos = colocados.length;
+    if (distintos < menor) continue;
+    const ativo = distintos >= maior ? maior : menor;
+    p.elixir = 0;
+    p.streak = 0; // isola a renda de trait do bônus de streak (GDD v0.13)
+    m.playRound();
+    assert.equal(
+      p.elixir,
+      cfg.economy.baseIncome + valorDe(ativo, 'incomePerRound'),
+      `${distintos} burgueses distintos → renda do ✓${ativo}`,
+    );
+    assert.equal(
+      p.freeRerollsLeft,
+      valorDe(ativo, 'freeRerollsPerRound'),
+      `${distintos} burgueses distintos → rerolls grátis do ✓${ativo}`,
+    );
+  }
 
   // burgueses só no banco não geram bônus. Campo cheio de não-burgueses para
   // o auto-preenchimento não mover os burgueses do banco.
@@ -1170,7 +1178,8 @@ test('view: MatchView faz round-trip por JSON sem perda', () => {
 interface Injecao {
   traitId: string;
   count: number;
-  ability: TraitAbility;
+  /** ausente = REMOVE a habilidade daquele threshold */
+  ability?: TraitAbility;
 }
 
 function comHabilidades<T>(injecoes: Injecao[], fn: () => T): T {
@@ -1180,7 +1189,8 @@ function comHabilidades<T>(injecoes: Injecao[], fn: () => T): T {
     const trait = copia.traits.find((t) => t.id === inj.traitId)!;
     const th = trait.thresholds.find((x) => x.count === inj.count)!;
     th.effects = [];
-    th.ability = inj.ability;
+    if (inj.ability) th.ability = inj.ability;
+    else delete th.ability;
   }
   initGameData(copia);
   try {
@@ -1204,21 +1214,36 @@ const EXPLODE: TraitAbility = {
 };
 
 test('habilidade: só o threshold ATIVO dispara (a do menor não sobrevive)', () => {
-  // ability no ✓2 de rua, mas o tabuleiro tem 3 rua distintos → ✓3 é o ativo,
-  // e o ✓3 não declara habilidade nenhuma.
-  const board = [at('frajola', 0, 0), at('telhado', 1, 0), at('vira_lata', 2, 0)];
-  const semAbility = comHabilidades(
-    [{ traitId: 'rua', count: 2, ability: { trigger: 'onBattleStart', effects: [{ type: 'markTarget' }] } }],
-    () => simulateBattle({ boardA: board, boardB: [at('persa', 2, 0)] }),
-  );
-  assert.equal(semAbility.events.filter((e) => e.type === 'ability').length, 0);
+  // Independente da ESTRUTURA de thresholds (2/4 hoje, 2/3/4 antes): habilidade
+  // só no tier de baixo, tier de cima sem nenhuma. Cruzar para cima tem de
+  // APAGAR a mecânica — é a regra "o maior substitui o menor" (§3.4), e é
+  // justamente por ela que o traits.json repete a habilidade nos dois tiers.
+  const tiers = traitById('rua').thresholds.map((t) => t.count).sort((a, b) => a - b);
+  const menor = tiers[0];
+  const maior = tiers[tiers.length - 1];
+  const RUAS = ['frajola', 'telhado', 'vira_lata', 'noruegues']; // os 4 gatos de rua
 
-  // o mesmo tabuleiro com a habilidade no ✓3 dispara
-  const comAbility = comHabilidades(
-    [{ traitId: 'rua', count: 3, ability: { trigger: 'onBattleStart', effects: [{ type: 'markTarget' }] } }],
-    () => simulateBattle({ boardA: board, boardB: [at('persa', 2, 0)] }),
+  const injecao: Injecao[] = [
+    { traitId: 'rua', count: menor, ability: { trigger: 'onBattleStart', effects: [{ type: 'markTarget' }] } },
+    { traitId: 'rua', count: maior }, // sem habilidade
+  ];
+  const rodar = (n: number) =>
+    comHabilidades(injecao, () =>
+      simulateBattle({
+        boardA: RUAS.slice(0, n).map((id, i) => at(id, i, 0)),
+        boardB: [at('persa', 2, 0)],
+      }),
+    );
+
+  assert.ok(
+    rodar(menor).events.some((e) => e.type === 'ability' && e.traitId === 'rua'),
+    `✓${menor} dispara a habilidade`,
   );
-  assert.ok(comAbility.events.some((e) => e.type === 'ability' && e.traitId === 'rua'));
+  assert.equal(
+    rodar(maior).events.filter((e) => e.type === 'ability').length,
+    0,
+    `✓${maior} substitui o ✓${menor} e não tem habilidade`,
+  );
 });
 
 test('habilidade: markTarget foca o inimigo de maior ATK e multiplica o dano nele', () => {
@@ -1287,7 +1312,10 @@ test('habilidade: critNextAttack guarda o crítico para o PRIMEIRO golpe, e só 
 
 test('habilidade: stun impede agir mas NÃO protege do dano (ao contrário do sono)', () => {
   const boardA = [at('gato_sombra', 0, 0), at('madame', 1, 0)]; // arranhador ✓2
-  const boardB = [at('frajola', 0, 0), at('persa', 1, 0)]; // não são arranhadores
+  // Lado B sem NENHUM trait ativo (Neko e Bengal não compartilham trait): se B
+  // ativasse Bola de Pelo, a explosão dela também atordoa e a asserção deixaria
+  // de ser sobre o stun sob teste.
+  const boardB = [at('maneki', 0, 0), at('bengal', 1, 0)];
   const r = comHabilidades(
     [{ traitId: 'arranhador', count: 2, ability: { trigger: 'onBattleStart', effects: [{ type: 'stun', ticks: 50, radius: 20 }] } }],
     () => simulateBattle({ boardA, boardB }),

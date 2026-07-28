@@ -487,11 +487,13 @@ Este é o sistema que o MVP adiou ("sem habilidades ativas", §3.4). A forma esc
 
 **Eventos novos para a UI** (regra nº 1 — a UI só renderiza): `ability { idx, traitId, alvos[] }`, `stun { idx, until }`, `revive { idx, hp }`. O `BattleEvent[]` continua sendo o único contrato.
 
-#### 3.10.4 As oito habilidades — **IMPLEMENTADAS e calibradas (v0.19)**
+#### 3.10.4 As oito habilidades — **IMPLEMENTADAS; a mecânica mora no ✓2 (v0.19)**
 
-Uma por trait, disparada com **4 membros distintos em campo**; o ✓4 repete os efeitos de stat do ✓3 (o threshold maior substitui o menor, §3.4) e acrescenta a habilidade — chegar ao capstone nunca pode custar bônus. O princípio do `GDD-tema-gatos.md` manda: *nunca apenas +stat flat*.
+> **Mudança de tier (28/07/2026), medida antes de aplicada — ver 3.10.8.** As habilidades nasceram no ✓4 e **desceram para o ✓2**; os thresholds voltaram a **2/4**, com o ✓4 sendo o mesmo efeito com stats melhores. Motivo: no ✓4 elas apareciam em **3,9%** dos tabuleiros — oito mecânicas construídas e praticamente invisíveis. No ✓2 aparecem em **92%**.
 
-A coluna **valor** é o efeito causal da habilidade sozinha (`npm run ablation`: ✓4 menos o ✓3 do mesmo trait, mesmo tabuleiro com e sem o bônus). Referência: uma fusão 1★→2★ vale **+8,4 pp**.
+Uma por trait; **o ✓4 REPETE a habilidade do ✓2** (o threshold maior substitui o menor, §3.4) e melhora só os stats — sem repetir, cruzar para 4 distintas *tiraria* a mecânica que 2 já davam. O princípio do `GDD-tema-gatos.md` manda: *nunca apenas +stat flat*.
+
+A coluna **valor** é o efeito causal medido quando a habilidade estava no ✓4 (`npm run ablation`: ✓4 menos o ✓3 do mesmo trait). Serve como ordem de grandeza relativa entre as oito; os números do arranjo atual estão em 3.10.8.
 
 | Trait | Habilidade | Gatilho | Efeito | valor |
 |---|---|---|---|---|
@@ -566,6 +568,31 @@ A força do perfil é a **política** — comprometer com um trait e rolar atrá
 > **A régua de um eixo tem de jogar a MELHOR versão daquele eixo, não a caricatura dele.** É a mesma família das outras cinco: o instrumento parecia saudável enquanto media a coisa errada.
 
 **O que isso deixa em aberto (decisão de design, não de calibração):** o teste 2 do §7 agora lê **7,4×** (capstone 49,6% / colecionador 6,7%), pior que os 4,3× de antes. Mas o piso é um bot que joga mal de propósito. As saídas honestas são três, e nenhuma é obviamente certa: (a) tratar o colecionador como o strawman que ele é e reescrever o teste 2 sobre arquétipos *viáveis*; (b) aceitar que comprometer+rolar é forte demais e olhar o ✓3, cujo buff (v0.11, ×2,0) foi calibrado quando o ✓3 era **inatingível** e que a matriz da v0.19 tornou fácil; (c) aceitar o spread, com o capstone como o arquétipo difícil e recompensador. Reescrever o critério porque ele falhou é exatamente o tipo de movimento que este documento já registrou como perigoso (v0.7), então fica **em aberto para o Felipe**.
+
+#### 3.10.8 A mecânica desceu para o ✓2 — thresholds 2/4 (medido antes de aplicado)
+
+Pergunta do Felipe: *"e se tirássemos o ✓3 e voltássemos para 2/4, com as habilidades no ✓2 e o ✓4 sendo só stats melhores?"* Três arranjos medidos em memória (`npm run threshold-probe`, 3 seeds × 1200 partidas), com a régua de eixos da redação nova do teste 2:
+
+| arranjo | trait | fusão | economia | razão | **habilidade visível** |
+|---|---|---|---|---|---|
+| **A.** 2/3/4, habilidade no ✓4 (era) | 49,2% | 33,0% | 20,1% | 2,4× | **3,9%** |
+| **B.** 2/4, habilidade no ✓2 (**aplicado**) | 45,9% | 36,5% | 17,9% | 2,6× | **91,8%** |
+| **C.** 2/3/4, habilidade no ✓3 | 49,2% | 33,4% | 18,5% | 2,7× | 43,3% |
+
+**Duas leituras.** A primeira: **o critério de eixos não distingue os três** — as faixas por seed se sobrepõem (A 2,1–2,9 · B 2,5–2,8 · C 2,3–3,4) e nenhum passa de 2×. Onde a habilidade mora não move o meta, o que é o mesmo achado que a matriz, os thresholds e o buff já haviam produzido. A segunda: o que muda por um fator de **25** é a visibilidade da mecânica, e essa é a decisão de verdade.
+
+**O argumento que a medição derrubou.** A objeção contra descer para o ✓2 era que o ✓2 é o splash grátis e alimentaria o flex (v0.11: *"✓2 intacto de propósito"*). Ele alimenta mesmo — fusão sobe de 33,0 para 36,5 — mas o trait **cai junto** (49,2 → 45,9) e o saldo no critério é nulo; o gap trait/fusão até encolhe de 1,49× para 1,26×. A previsão de balanceamento estava errada.
+
+**O argumento que sobreviveu, invertido.** Nos três arranjos algum tier fica morto (o ✓4 ativa 0,5–0,6%). Em A o tier morto é **onde a mecânica mora**; em B é o de stat. *Se um tier vai ser morto, é melhor que seja o numérico* — e isso é razão a favor de B, não contra.
+
+**Recalibração: medida e desnecessária.** As magnitudes foram calibradas para um tier raro e passaram a disparar em 92% dos tabuleiros, então a expectativa era ter de cortá-las. Não foi o caso (3 seeds × 1500, `balance` + `ablation`):
+
+- **✓2 causal: +3,1 a +9,6 pp** (mediano +6,8, afetando 2 unidades = +3,4/unidade). Uma fusão vale +8,3 pp afetando 1 — ou seja, **por unidade afetada fundir ainda vale 2,4× ativar um ✓2**. A fantasia central segue intacta.
+- **Traits acima de 60% na batalha isolada caíram de 4 para 2** (Caçador ✓4 e um segundo que varia por seed) — e os dois são o artefato conhecido do ✓4, que exige 4 distintas incluindo a c4.
+- **Critério de unidades: ATENDIDO** nas 3 seeds.
+- Efeito colateral bom: o **colecionador subiu de 6,7% para 9,4%** — espalhar cobertura passou a render alguma mecânica, então o strawman ficou um pouco menos strawman.
+
+**Eixos no arranjo aplicado (3 seeds × 1500):** trait 45,8% · fusão 35,4% · economia 19,3% → **2,37×**, contra 2,47× antes. Melhora marginal; o teste 2 **segue reprovado**, e o piso continua sendo o eixo econômico.
 
 **Nota de método — a primeira versão desta matriz estava errada, e a medição a pegou.** A tentativa inicial somava o custo dos **quatro** membros e movia seis unidades; promovia Telhudo e Siamês, ambos Caçadores, e derrubou o Caçador de 15,0% para 2,1% enquanto consertava os outros três. O erro foi de métrica: o ✓3 pede **três** distintas, então o membro mais caro raramente entra na conta e a soma dos quatro engana. Com a soma das três mais baratas, o conjunto certo tem quatro movimentos em vez de seis. Vale como lembrete de que a régua de uma mudança precisa ter a mesma forma da regra que ela mexe.
 
@@ -649,7 +676,7 @@ Decisões de UX da v0.3 (conforme implementação):
 | # | Teste | Instrumento | Estado |
 |---|---|---|---|
 | 1 | Winrate isolado de cada unidade em 40–60% | `npm run balance` | ✅ atendido (16/16) |
-| 2 | **Perseguir traits compete com fundir**: nenhum perfil de bot com >2× a taxa de 1º lugar de outro | `npm run balance` (perfis) | ⚠ flex 43,6% vs colecionador 9,5% (**4,6×**) — v0.19 |
+| 2 | **Mais de um EIXO viável**: nenhum eixo com >2× a taxa de 1º lugar de outro, medido pelo bot que joga MELHOR cada eixo (redação nova abaixo) | `npm run balance` (perfis) | ⚠ trait 45,8% · fusão 35,4% · economia 19,3% → **2,37×** (v0.19) |
 | 3 | Efeito causal de um trait ≈ o das fusões que as mesmas unidades comprariam | `npm run ablation` (traits + fusão) | ✅ **atendido na v0.19**: ✓3 mediano +10,3 a +11,8 pp vs fusão 1★→2★ +8,8 a +9,2 |
 | 4 | Breakpoints numa faixa de ativação em que perseguí-los custa algo | `npm run balance` (coluna ativação) | ⚠ 0 mortos, mas amplitude de 10× entre traits (2,1% a 21,2%) — é custo de membro, §3.10 |
 | 5 | **Comprometer-se com um trait não pode custar mais do que rende** (novo, v0.19) | `npm run capstone-probe` | ⚠ −8 a −9 pp com gasto normal |
@@ -657,6 +684,22 @@ Decisões de UX da v0.3 (conforme implementação):
 **Correção da v0.7 — o benchmark de um trait é a fusão, não os outros traits.** O critério da v0.6 ("nenhum trait com efeito causal > 2× a mediana do seu threshold") repetia, mais sutilmente, o erro que a v0.6 corrigiu: media traits contra traits, ignorando a alternativa real do jogador. Ele apontava o Dorminhoco — e mandaria nerfar o **único** trait que compete com fundir, deixando o meta ainda mais morto e o relatório verde (§3.4). Um critério que aprova o jogo ficando pior está errado, não o jogo.
 
 O teste 2 é o que de fato bloqueia a fase: é a forma mensurável da pergunta (b) do §9. Ele não se resolve com calibração — thresholds 2/3 foram testados e não o moveram (§3.4), e a matriz de custos endereça equidade, não relevância. É decisão de design (§8).
+
+**Redação do teste 2 (reescrita na v0.19, decisão do Felipe).** A versão anterior media o spread entre **bots**, e o roster mistura duas coisas: perfis que representam uma estratégia jogada bem, e perfis que existem como instrumento e **jogam mal por construção**. Medir o critério contra estes últimos é medir contra um espantalho — o mesmo erro que a §3.10.7 documenta, só que dentro do critério de aceite. *Não pode haver bot que joga mal de propósito dentro daquilo que o teste se propõe a medir.*
+
+O teste passa a ser sobre **eixos**, cada um representado pelo bot que o joga melhor:
+
+| eixo | representante | por que ele |
+|---|---|---|
+| trait | `capstone` | compromete-se com um trait e rola atrás dos membros — a melhor versão do eixo |
+| fusão | `flex` | funde como o rolador e usa trait como desempate: o jeito que se joga de verdade |
+| economia | `streaker` | lose-streak-econ; o economista é a versão mais fraca do mesmo eixo |
+
+**Critério: nenhum eixo com mais de 2× a taxa de 1º lugar de outro.**
+
+`guloso` (baseline ingênuo) e `colecionador` (espalha cobertura pelos oito traits, comprando unidades ruins de traits que nunca fecha) **continuam no roster** — dão variedade de oponente e o piso ingênuo — mas são **instrumentos, fora do critério**, e o relatório deve dizer isso em vez de deixar implícito.
+
+**Efeito da reescrita:** o número sai de **7,4×** para **2,37×**. Cerca de cinco daqueles pontos eram artefato de medir contra um espantalho; os 2,37 que sobram são desequilíbrio real — o eixo de trait está mesmo à frente, e o piso é o econômico. **O teste segue reprovado, agora por uma razão verdadeira.**
 
 **Revisão da v0.19 — o teste 3 passou a ser atendido, e isso reorienta a fase.** Com o instrumento corrigido, o efeito causal do ✓3 (+10,3 a +11,8 pp) **supera** o da fusão 1★→2★ (+8,8 a +9,2): o critério que a v0.7 escreveu como o alvo do balanceamento está cumprido, e mesmo assim o teste 2 piorou (3,1× → 4,6×). Isso é informação, não contradição: **a magnitude do bônus deixou de ser a variável explicativa.** O teste 5 é a variável que restou — comprometer-se custa −8 a −9 pp *antes* de qualquer bônus entrar na conta, porque montar a comp obriga a comprar pior. Daí a proposta do §3.10 atacar o preço da entrada (matriz ALVO) junto com o prêmio da saída (habilidade ✓4), e não mais só o prêmio.
 
