@@ -522,7 +522,7 @@ A coluna **valor** é o efeito causal da habilidade sozinha (`npm run ablation`:
 1. **Matriz ALVO** (`units.json`, 4 unidades + stats) — barata e reversível. **✅ APLICADA E MEDIDA (v0.19, ver 3.10.6).** Entregou equidade de ✓3 (10× → 1,8×); **não** entrega atingibilidade de ✓4, que é gate estrutural (3.10.0).
 2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes. **✅ FEITO (v0.19).** Máquina inerte enquanto o `traits.json` não declarar habilidade — verificado: o `balance` não mudou um dígito.
 3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**. **✅ FEITO (v0.19, ver 3.10.4).** Efeito causal de +4,7 a +16,0 pp; preço de comprometer caiu de −6,8 para **−5,3 pp** e a linha comprometida-que-rola subiu de +16,9 para **+19,1 pp**. O meta ainda não se moveu (colecionador 9,2%) — **e não podia**: nenhum bot do roster persegue capstone, que é exatamente o passo 4.
-4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3).
+4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3). **✅ FEITO (v0.19, ver 3.10.7) — e o resultado obriga a rever o diagnóstico da fase.**
 5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar).
 
 **Critério de parada (o teste 2 do §7):** nenhum perfil de bot com mais de 2× a taxa de 1º lugar de outro. Hoje **4,6×** (flex 43,6% / colecionador 9,5%). Alvo intermediário honesto: colecionador acima de ~20% *sem* derrubar o flex abaixo de ~35% — ou seja, subir o piso, não nivelar por baixo.
@@ -543,6 +543,29 @@ Os três traits travados destravaram (~3× de ativação), os que ativavam por a
 **O preço de comprometer caiu, e a equidade do capstone melhorou muito** (`capstone-probe`): preço mediano **−9,0 → −6,8 pp**; e a razão entre o trait mais e o menos alcançável no ✓4 saiu de **65×** (Arranhador 19,5% vs Místico 0,3%) para **~5×** (7,2% vs 1,5%).
 
 **O que a matriz NÃO fez, como previsto:** o meta não se moveu — colecionador 9,5% → 9,3%, flex 43,6% → 39,7%, spread 4,6× → 4,3×. É exatamente o que a §3.10.1 antecipou e o que a v0.12 já havia medido: **equalizar custo serve ao colhedor de graça, não ao comprometido.** A matriz é condição necessária (sem ela metade das habilidades nasceria morta), não suficiente. O segundo eixo depende do passo 3.
+
+#### 3.10.7 Passo 4 — o arquétipo medido, e o que o controle revelou
+
+O `capstoneBot` entrou no `PROFILES` (sorteia um trait pela seed e persegue os 4 membros, rolando atrás do que falta). Ele joga a versão **boa** do eixo: comprometer *e* rolar, porque a sonda já havia mostrado que comprometer sem rolar custa ~−5 pp e rolar sem comprometer vale ~0.
+
+**Resultado (3 seeds × 1500 partidas) — o eixo de trait não só vive, como lidera:**
+
+| perfil | 1º lugar | | perfil | 1º lugar |
+|---|---|---|---|---|
+| **capstone** | **49,6%** | | guloso | 20,2% |
+| flex | 33,1% | | economista | 12,7% |
+| rolador | 31,9% | | colecionador | 6,7% |
+| streaker | 20,1% | | | |
+
+**Mas o controle desmonta a explicação óbvia.** Rodando o mesmo roster com o ✓4 **esvaziado** — o breakpoint continua existindo (o bot ainda o persegue), só não dá nada além do ✓3 — o capstone marca **45,9%** contra **46,7%** com as habilidades ligadas. **As oito habilidades valem ~+0,8 pp no arquétipo**, não os 16 pp que a ablação mede por batalha. Bate com a sonda, que viu +2,2 pp na linha comprometida.
+
+A força do perfil é a **política** — comprometer com um trait e rolar atrás dele —, não o capstone. E essa política já era forte antes de qualquer habilidade existir.
+
+**Consequência para o diagnóstico da Fase 3 (a 6ª armadilha de método, e a mais cara).** A premissa da fase — *"perseguir trait é punido; quem persegue thresholds é o pior do roster"* — nunca foi testada por um bot que se compromete com **um** trait. O colecionador, o único perfil "de trait" do roster, **espalha cobertura pelos oito** e por isso compra unidades ruins de traits que nunca fecha: é uma estratégia ruim, não o eixo de trait. Medimos a caricatura do eixo e concluímos que o eixo estava morto.
+
+> **A régua de um eixo tem de jogar a MELHOR versão daquele eixo, não a caricatura dele.** É a mesma família das outras cinco: o instrumento parecia saudável enquanto media a coisa errada.
+
+**O que isso deixa em aberto (decisão de design, não de calibração):** o teste 2 do §7 agora lê **7,4×** (capstone 49,6% / colecionador 6,7%), pior que os 4,3× de antes. Mas o piso é um bot que joga mal de propósito. As saídas honestas são três, e nenhuma é obviamente certa: (a) tratar o colecionador como o strawman que ele é e reescrever o teste 2 sobre arquétipos *viáveis*; (b) aceitar que comprometer+rolar é forte demais e olhar o ✓3, cujo buff (v0.11, ×2,0) foi calibrado quando o ✓3 era **inatingível** e que a matriz da v0.19 tornou fácil; (c) aceitar o spread, com o capstone como o arquétipo difícil e recompensador. Reescrever o critério porque ele falhou é exatamente o tipo de movimento que este documento já registrou como perigoso (v0.7), então fica **em aberto para o Felipe**.
 
 **Nota de método — a primeira versão desta matriz estava errada, e a medição a pegou.** A tentativa inicial somava o custo dos **quatro** membros e movia seis unidades; promovia Telhudo e Siamês, ambos Caçadores, e derrubou o Caçador de 15,0% para 2,1% enquanto consertava os outros três. O erro foi de métrica: o ✓3 pede **três** distintas, então o membro mais caro raramente entra na conta e a soma dos quatro engana. Com a soma das três mais baratas, o conjunto certo tem quatro movimentos em vez de seis. Vale como lembrete de que a régua de uma mudança precisa ter a mesma forma da regra que ela mexe.
 

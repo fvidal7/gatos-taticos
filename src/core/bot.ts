@@ -238,7 +238,14 @@ export function greedyBot(match: Match, playerId: number): void {
 
 // ── Perfis da Frente 2 ───────────────────────────────────────────────────────
 
-export type BotProfile = 'guloso' | 'economista' | 'rolador' | 'colecionador' | 'flex' | 'streaker';
+export type BotProfile =
+  | 'guloso'
+  | 'economista'
+  | 'rolador'
+  | 'colecionador'
+  | 'flex'
+  | 'streaker'
+  | 'capstone';
 export const PROFILES: readonly BotProfile[] = [
   'guloso',
   'economista',
@@ -246,6 +253,7 @@ export const PROFILES: readonly BotProfile[] = [
   'colecionador',
   'flex',
   'streaker',
+  'capstone',
 ];
 
 /**
@@ -396,7 +404,9 @@ const teamByCapstone =
  * breakpoint de 4 distintas com alguém realmente tentando: o colecionador
  * espalha cobertura por todos os traits e por isso não responde essa pergunta
  * (é a lição do streaker — sem um bot que joga PARA o eixo, a régua não o vê).
- * Fora do PROFILES de propósito.
+ *
+ * Exportado com `traitId` explícito para o `capstone-probe`, que mede um trait
+ * por vez; o perfil de roster (`capstoneBot`, abaixo) sorteia o alvo pela seed.
  */
 export function capstoneHunterBot(traitId: string, rerollAgressivo = false): BotFn {
   const selectTeam = teamByCapstone(traitId);
@@ -436,6 +446,35 @@ export function capstoneHunterBot(traitId: string, rerollAgressivo = false): Bot
     mergeAllPairs(match, playerId);
     positionPhase(match, playerId, selectTeam);
   };
+}
+
+// Isola o sorteio do trait-alvo das outras sequências que saem da mesma seed
+// (perfis, loja). Sem separar, o alvo andaria junto com o perfil sorteado.
+const CAPSTONE_RNG_SALT = 0x43415053; // "CAPS"
+
+/**
+ * Capstone: sorteia UM trait pela seed e persegue os 4 membros dele a partida
+ * inteira, rolando atrás do que falta. É o arquétipo que a Fase 3 existe para
+ * criar — o jogador que se compromete com uma comp em vez de colher trait de
+ * graça —, e sem ele no roster o `balance` não consegue dizer se o capstone
+ * pagou (lição do streaker, GDD §3.3).
+ *
+ * ROLA de propósito. A sonda mediu as duas metades separadas: comprometer sem
+ * rolar custa ~−5 pp, rolar sem comprometer vale ~0, e as duas juntas pagam
+ * ~+19 pp (GDD §3.10). Medir a metade que não funciona diria só o que já se
+ * sabe; o perfil de roster tem de ser a MELHOR versão do arquétipo, senão o
+ * teste 2 do §7 responde a pergunta errada.
+ *
+ * O alvo sai só dos traits que têm capstone declarado (`count >= 4` no
+ * traits.json): perseguir um breakpoint que não existe seria conteúdo morto.
+ */
+function capstoneBot(match: Match, playerId: number): void {
+  const comCapstone = loadTraits().filter((t) => t.thresholds.some((th) => th.count >= 4));
+  if (comCapstone.length === 0) return flexBot(match, playerId); // sem capstone no dado: joga flex
+  // seed + playerId (ambos estáveis na partida) → o mesmo alvo em toda rodada
+  const rng = createRng((match.state.seed ^ CAPSTONE_RNG_SALT) + playerId);
+  const alvo = comCapstone[rng.int(comCapstone.length)].id;
+  capstoneHunterBot(alvo, true)(match, playerId);
 }
 
 /**
@@ -564,6 +603,7 @@ export const botByProfile: Record<BotProfile, BotFn> = {
   colecionador: colecionadorBot,
   flex: flexBot,
   streaker: streakerBot,
+  capstone: capstoneBot,
 };
 
 // Isola o sorteio de perfis do RNG da loja: as duas sequências saem da mesma
