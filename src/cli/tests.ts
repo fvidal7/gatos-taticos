@@ -7,14 +7,14 @@ import { createGrid } from '../core/grid.js';
 import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage, baseDamageForRound } from '../core/battle.js';
-import { initGameData, loadConfig, loadUnits, resetDataCache, traitById, unitById } from '../core/data.js';
+import { initGameData, loadConfig, loadTraits, loadUnits, resetDataCache, traitById, unitById, type GameData } from '../core/data.js';
 import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, isPveRound, type Match } from '../core/match.js';
 import { applyAction } from '../core/actions.js';
 import { viewFor } from '../core/view.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
 import { randomBoard } from './gen.js';
-import type { BattleSetup, PlayerState, UnitPlacement } from '../core/types.js';
+import type { BattleEvent, BattleSetup, PlayerState, TraitAbility, UnitPlacement } from '../core/types.js';
 
 initFromDisk();
 
@@ -1152,6 +1152,213 @@ test('view: MatchView faz round-trip por JSON sem perda', () => {
   m.buy(0, 0);
   const v = viewFor(m, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(v)), v);
+});
+
+// ── Habilidades de capstone (GDD §3.10.3) ───────────────────────────────────
+// Nenhuma habilidade existe no traits.json ainda (passo 3), então os testes da
+// MÁQUINA injetam uma. Cada injeção também ZERA os efeitos de stat do
+// threshold: o que está sob teste é a habilidade, e sem isso a asserção
+// dependeria de números de balanceamento que mudam.
+
+interface Injecao {
+  traitId: string;
+  count: number;
+  ability: TraitAbility;
+}
+
+function comHabilidades<T>(injecoes: Injecao[], fn: () => T): T {
+  const original: GameData = { units: loadUnits(), traits: loadTraits(), config: loadConfig() };
+  const copia: GameData = structuredClone(original);
+  for (const inj of injecoes) {
+    const trait = copia.traits.find((t) => t.id === inj.traitId)!;
+    const th = trait.thresholds.find((x) => x.count === inj.count)!;
+    th.effects = [];
+    th.ability = inj.ability;
+  }
+  initGameData(copia);
+  try {
+    return fn();
+  } finally {
+    initGameData(original);
+  }
+}
+
+/** Filtra eventos por tipo ESTREITANDO o tipo (filter sozinho não estreita). */
+const soDoTipo = <K extends BattleEvent['type']>(
+  eventos: BattleEvent[],
+  type: K,
+): Extract<BattleEvent, { type: K }>[] =>
+  eventos.filter((e): e is Extract<BattleEvent, { type: K }> => e.type === type);
+
+/** Explode ao morrer, com alcance que cobre o tabuleiro inteiro. */
+const EXPLODE: TraitAbility = {
+  trigger: 'onDeath',
+  effects: [{ type: 'aoeDamage', damage: 100000, radius: 20 }],
+};
+
+test('habilidade: só o threshold ATIVO dispara (a do menor não sobrevive)', () => {
+  // ability no ✓2 de rua, mas o tabuleiro tem 3 rua distintos → ✓3 é o ativo,
+  // e o ✓3 não declara habilidade nenhuma.
+  const board = [at('frajola', 0, 0), at('telhado', 1, 0), at('vira_lata', 2, 0)];
+  const semAbility = comHabilidades(
+    [{ traitId: 'rua', count: 2, ability: { trigger: 'onBattleStart', effects: [{ type: 'markTarget' }] } }],
+    () => simulateBattle({ boardA: board, boardB: [at('persa', 2, 0)] }),
+  );
+  assert.equal(semAbility.events.filter((e) => e.type === 'ability').length, 0);
+
+  // o mesmo tabuleiro com a habilidade no ✓3 dispara
+  const comAbility = comHabilidades(
+    [{ traitId: 'rua', count: 3, ability: { trigger: 'onBattleStart', effects: [{ type: 'markTarget' }] } }],
+    () => simulateBattle({ boardA: board, boardB: [at('persa', 2, 0)] }),
+  );
+  assert.ok(comAbility.events.some((e) => e.type === 'ability' && e.traitId === 'rua'));
+});
+
+test('habilidade: markTarget foca o inimigo de maior ATK e multiplica o dano nele', () => {
+  // Caçadores (telhado + bengal, ambos alcance 3) contra um alvo FRACO perto e
+  // um FORTE longe: sem marcação atacariam o perto.
+  const boardA = [at('telhado', 2, 0), at('bengal', 1, 0)];
+  const boardB = [at('frajola', 2, 0), at('maine_coon', 2, 1)]; // 40 atk perto · 110 atk longe
+
+  const marcar = (damageMult: number) =>
+    comHabilidades(
+      [{ traitId: 'cacador', count: 2, ability: { trigger: 'onBattleStart', effects: [{ type: 'markTarget', damageMult }] } }],
+      () => simulateBattle({ boardA, boardB }),
+    );
+  const marcado = marcar(2);
+  const semBonus = marcar(1); // marca igual, dano normal — isola o multiplicador
+  const semMarca = comHabilidades(
+    [{ traitId: 'cacador', count: 2, ability: { trigger: 'onWake', effects: [{ type: 'markTarget' }] } }], // gatilho que nunca ocorre aqui
+    () => simulateBattle({ boardA, boardB }),
+  );
+
+  const idxDe = (r: typeof marcado, unitId: string) =>
+    (r.events.find((e) => e.type === 'spawn' && e.unitId === unitId) as { idx: number }).idx;
+  const forte = idxDe(marcado, 'maine_coon');
+  const fraco = idxDe(marcado, 'frajola');
+  const caçador = idxDe(marcado, 'telhado');
+
+  const primeiro = (r: typeof marcado) =>
+    r.events.find((e) => e.type === 'attack' && e.idx === caçador) as { target: number; dmg: number };
+  assert.equal(primeiro(marcado).target, forte, 'com marcação, ataca o de maior ATK');
+  assert.equal(primeiro(semMarca).target, fraco, 'sem marcação, ataca o mais perto');
+  // damageMult 2 sobre o alvo marcado — razão contra a MESMA marcação sem bônus,
+  // não valor absoluto (calibração-livre)
+  assert.equal(primeiro(semBonus).target, forte);
+  assert.equal(primeiro(marcado).dmg, primeiro(semBonus).dmg * 2);
+});
+
+test('habilidade: stun impede agir mas NÃO protege do dano (ao contrário do sono)', () => {
+  const boardA = [at('gato_sombra', 0, 0), at('madame', 1, 0)]; // arranhador ✓2
+  const boardB = [at('frajola', 0, 0), at('persa', 1, 0)]; // não são arranhadores
+  const r = comHabilidades(
+    [{ traitId: 'arranhador', count: 2, ability: { trigger: 'onBattleStart', effects: [{ type: 'stun', ticks: 50, radius: 20 }] } }],
+    () => simulateBattle({ boardA, boardB }),
+  );
+  const ladoB = new Set(
+    r.events.filter((e) => e.type === 'spawn' && e.side === 'B').map((e) => (e as { idx: number }).idx),
+  );
+  // os DOIS arranhadores disparam, então há mais eventos que unidades — o que
+  // importa é que todo inimigo tenha sido atordoado, e ninguém do lado A
+  const atordoados = new Set(r.events.filter((e) => e.type === 'stun').map((e) => e.idx));
+  assert.deepEqual([...atordoados].sort(), [...ladoB].sort());
+  const agiuCedo = r.events.some(
+    (e) => e.t < 50 && (e.type === 'attack' || e.type === 'move') && ladoB.has(e.idx),
+  );
+  assert.ok(!agiuCedo, 'unidade atordoada não ataca nem anda');
+  // e leva dano cheio enquanto isso
+  assert.ok(
+    r.events.some((e) => e.type === 'attack' && e.t < 50 && ladoB.has(e.target)),
+    'atordoada continua sendo alvo',
+  );
+});
+
+test('habilidade: onAllyDeath só acorda o bando do MESMO trait, e não o morto', () => {
+  // rua ✓2 (frajola + telhado) cura o bando quando um rua morre; madame (burguês
+  // + arranhador) está no mesmo lado e não pode ser curada.
+  const boardA = [at('frajola', 0, 0), at('telhado', 1, 0), at('madame', 2, 0)];
+  const boardB = [at('maine_coon', 2, 0), at('noruegues', 1, 0)];
+  // hasteBurst e não healPct de propósito: cura em unidade com HP cheio não
+  // afeta ninguém e a habilidade não emite evento (por design) — o que tornaria
+  // este teste dependente de quem levou dano antes.
+  const r = comHabilidades(
+    [{ traitId: 'rua', count: 2, ability: { trigger: 'onAllyDeath', effects: [{ type: 'hasteBurst', mult: 1.5, ticks: 30 }] } }],
+    () => simulateBattle({ boardA, boardB }),
+  );
+  const idx = (unitId: string) =>
+    (r.events.find((e) => e.type === 'spawn' && e.unitId === unitId) as { idx: number }).idx;
+
+  const ruas = [idx('frajola'), idx('telhado')];
+  const mortesDeRua = r.events.filter((e) => e.type === 'death' && ruas.includes(e.idx));
+  assert.ok(mortesDeRua.length > 0, 'algum gato de rua morre nesta batalha');
+
+  const disparos = soDoTipo(r.events, 'ability').filter((e) => e.traitId === 'rua');
+  assert.ok(disparos.length > 0, 'a morte de um rua acorda o bando');
+  for (const d of disparos) {
+    assert.ok(ruas.includes(d.idx), 'quem responde é portador de rua');
+    assert.ok(!d.alvos.includes(idx('madame')), 'a madame não é do bando');
+    for (const alvo of d.alvos) assert.ok(ruas.includes(alvo), 'só portador de rua é afetado');
+    const morte = mortesDeRua.find((m) => m.t === d.t);
+    assert.ok(morte, 'o disparo coincide com a morte de um rua');
+    assert.ok(!d.alvos.includes(morte!.idx), 'o morto não se beneficia');
+  }
+});
+
+test('habilidade: oncePerBattle vale para o LADO todo, não por unidade', () => {
+  const boardA = [at('gato_sombra', 0, 0), at('gato_fantasma', 1, 0)]; // místico ✓2
+  const boardB = [at('maine_coon', 2, 0), at('noruegues', 1, 0), at('mau', 0, 0)];
+  const r = comHabilidades(
+    [{ traitId: 'mistico', count: 2, ability: { trigger: 'onDeath', oncePerBattle: true, effects: [{ type: 'reviveOnce', pct: 0.5 }] } }],
+    () => simulateBattle({ boardA, boardB }),
+  );
+  const revives = r.events.filter((e) => e.type === 'revive');
+  assert.equal(revives.length, 1, 'uma ressurreição por batalha, no time todo');
+  // e a unidade volta de fato: morre, revive e volta a aparecer viva
+  const revivido = revives[0].idx;
+  assert.ok(
+    r.events.some((e) => e.type === 'death' && e.idx === revivido && e.t <= revives[0].t),
+    'só revive quem morreu',
+  );
+});
+
+test('habilidade: explosão mútua termina — a resolução nunca é recursiva', () => {
+  // Os dois lados explodem ao morrer, com alcance que cobre o tabuleiro. Se um
+  // gatilho disparado DENTRO da resolução entrasse na resolução corrente, morte
+  // geraria morte sem fim; como ele vai para a resolução SEGUINTE, a cadeia
+  // avança um elo por vez e a batalha fecha.
+  const boardA = [at('frajola', 0, 0), at('persa', 1, 0)];
+  const boardB = [at('frajola', 0, 0), at('persa', 1, 0)];
+  const r = comHabilidades(
+    [{ traitId: 'bola_de_pelo', count: 2, ability: EXPLODE }],
+    () => simulateBattle({ boardA, boardB }),
+  );
+
+  const mortes = soDoTipo(r.events, 'death');
+  assert.equal(new Set(mortes.map((m) => m.idx)).size, mortes.length, 'ninguém morre duas vezes');
+  assert.ok(r.ticks <= loadConfig().battle.maxTicks);
+
+  // ao menos uma morte veio da explosão, não de um ataque normal: o matador tem
+  // um evento 'ability' no mesmo tick
+  const explosoes = soDoTipo(r.events, 'ability');
+  assert.ok(
+    mortes.some((m) => explosoes.some((a) => a.t === m.t && a.idx === m.killer)),
+    'a explosão matou alguém (senão o teste não exercita a cadeia)',
+  );
+});
+
+test('habilidade: determinismo — mesma batalha com habilidade dá eventos idênticos', () => {
+  const boardA = [at('gato_sombra', 0, 0), at('madame', 1, 0), at('frajola', 2, 0)];
+  const boardB = [at('persa', 0, 0), at('maine_coon', 1, 0), at('savannah', 2, 0)];
+  const rodar = () =>
+    comHabilidades(
+      [
+        { traitId: 'arranhador', count: 2, ability: { trigger: 'onBattleStart', effects: [{ type: 'stun', ticks: 20, radius: 2 }, { type: 'hasteBurst', mult: 2, ticks: 40 }] } },
+        { traitId: 'bola_de_pelo', count: 2, ability: EXPLODE },
+        { traitId: 'dorminhoco', count: 2, ability: { trigger: 'onWake', effects: [{ type: 'aoeDamage', damage: 300, radius: 1 }] } },
+      ],
+      () => simulateBattle({ boardA, boardB }),
+    );
+  assert.deepEqual(JSON.parse(JSON.stringify(rodar())), JSON.parse(JSON.stringify(rodar())));
 });
 
 // ── Runner ──────────────────────────────────────────────────────────────────

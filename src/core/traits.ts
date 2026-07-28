@@ -4,7 +4,7 @@
 // aplicam apenas às unidades portadoras do trait.
 
 import { loadTraits, unitById } from './data.js';
-import type { ActiveTrait, TraitEffect, UnitPlacement } from './types.js';
+import type { ActiveTrait, TraitAbility, TraitEffect, UnitPlacement } from './types.js';
 
 export interface ResolvedEffects {
   hpMult: number;
@@ -39,6 +39,12 @@ export interface TraitContext {
   active: ActiveTrait[];
   /** Efeitos já resolvidos por unitId (aplicados só aos portadores). */
   effectsFor(unitId: string): ResolvedEffects;
+  /**
+   * Habilidades do threshold ATIVO de cada trait (GDD §3.10.3), na ordem do
+   * traits.json — ordem fixa é o que torna a resolução determinística quando
+   * dois traits respondem ao mesmo gatilho.
+   */
+  abilities: { traitId: string; ability: TraitAbility }[];
 }
 
 export function resolveTraits(board: UnitPlacement[]): TraitContext {
@@ -55,19 +61,23 @@ export function resolveTraits(board: UnitPlacement[]): TraitContext {
   // 2. Resolve threshold ativo por trait (ordem fixa: ordem do traits.json)
   const active: ActiveTrait[] = [];
   const effectsByTrait = new Map<string, TraitEffect[]>();
+  const abilities: { traitId: string; ability: TraitAbility }[] = [];
   for (const trait of loadTraits()) {
     const count = distinct.get(trait.id)?.size ?? 0;
     if (count === 0) continue;
     let activeThreshold: number | null = null;
     let effects: TraitEffect[] = [];
+    let ability: TraitAbility | undefined;
     for (const th of trait.thresholds) {
       if (count >= th.count) {
         activeThreshold = th.count;
         effects = th.effects; // maior threshold atingido substitui o anterior
+        ability = th.ability; // idem: a habilidade do threshold menor não sobrevive
       }
     }
     active.push({ traitId: trait.id, nome: trait.nome, count, activeThreshold });
     if (activeThreshold !== null) effectsByTrait.set(trait.id, effects);
+    if (activeThreshold !== null && ability) abilities.push({ traitId: trait.id, ability });
   }
 
   // 3. Combina efeitos por unidade portadora
@@ -94,5 +104,5 @@ export function resolveTraits(board: UnitPlacement[]): TraitContext {
     return out;
   };
 
-  return { active, effectsFor };
+  return { active, effectsFor, abilities };
 }

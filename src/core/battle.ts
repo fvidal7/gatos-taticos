@@ -15,7 +15,9 @@ import { createGrid, type Grid } from './grid.js';
 import { loadConfig, unitById } from './data.js';
 import { resolveTraits } from './traits.js';
 import { starMultiplier } from './stats.js';
+import { drainTriggers, type AbilityWorld, type PendingTrigger } from './abilities.js';
 import type {
+  AbilityTrigger,
   BattleEvent,
   BattleResult,
   BattleSetup,
@@ -173,6 +175,11 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
         targetIdx: null,
         nextAttackTick: 0,
         nextMoveTick: 0,
+        stunUntilTick: 0,
+        hasteMult: 1,
+        hasteUntilTick: 0,
+        markMult: 0,
+        markedIdx: null,
       };
       units.push(unit);
       occupy(occ, unit.cell, unit.idx);
@@ -209,12 +216,43 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
   const livingOf = (side: Side): CombatUnit[] =>
     units.filter((u) => u.alive && u.side === side);
 
+  /** hasteBurst ativo neste tick (GDD §3.10.3): acelera ataque E movimento. */
+  const hasteOf = (u: CombatUnit, tick: number): number =>
+    tick < u.hasteUntilTick ? u.hasteMult : 1;
+
   const attackCooldownTicks = (u: CombatUnit, tick: number): number => {
     const frenzy = tick >= cfg.battle.frenzyStartTick ? cfg.battle.frenzyAttackSpeedMult : 1;
-    return Math.max(1, Math.round(cfg.battle.ticksPerSecond / (u.attackSpeed * frenzy)));
+    return Math.max(
+      1,
+      Math.round(cfg.battle.ticksPerSecond / (u.attackSpeed * frenzy * hasteOf(u, tick))),
+    );
   };
 
+  const moveIntervalTicks = (u: CombatUnit, tick: number): number =>
+    Math.max(1, Math.round(cfg.battle.moveIntervalTicks / hasteOf(u, tick)));
+
   const acquireTarget = (u: CombatUnit): CombatUnit | null => {
+    // markTarget (GDD §3.10.3): a marcação IGNORA distância e alvo atual — é o
+    // ponto dela, mudar a seleção de alvo do trait inteiro.
+    if (u.markMult > 0) {
+      let marked: CombatUnit | null = null;
+      let bestAtk = -Infinity;
+      for (const e of units) {
+        if (!e.alive || e.side === u.side) continue;
+        if (e.atk > bestAtk) {
+          // `>` estrito com units em ordem de idx = desempate pelo menor idx
+          bestAtk = e.atk;
+          marked = e;
+        }
+      }
+      if (marked) {
+        u.markedIdx = marked.idx;
+        u.targetIdx = marked.idx;
+        return marked;
+      }
+      u.markedIdx = null;
+    }
+
     const current = u.targetIdx !== null ? units[u.targetIdx] : null;
     if (current && current.alive) return current;
     let best: CombatUnit | null = null;
@@ -230,6 +268,61 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
     u.targetIdx = best ? best.idx : null;
     return best;
   };
+
+  // ── Máquina de habilidades (GDD §3.10.3) ──
+  // `pending` é a fila do tick corrente (drenada no fim dele); `nextPending`
+  // recebe o que for disparado DENTRO da drenagem e vira a fila do tick
+  // seguinte — é o que impede recursão infinita numa cadeia de mortes.
+  let pending: PendingTrigger[] = [];
+  let nextPending: PendingTrigger[] = [];
+  let seq = 0;
+  const firedOnce = new Set<string>(); // habilidades oncePerBattle já gastas
+  const enqueue = (kind: AbilityTrigger, srcIdx: number): void => {
+    pending.push({ kind, srcIdx, seq: seq++ });
+  };
+
+  const world: AbilityWorld = {
+    units,
+    grid,
+    events,
+    abilitiesOf: (side) => (side === 'A' ? traitsA.abilities : traitsB.abilities),
+    carries: (unit, traitId) => unitById(unit.unitId).traits.includes(traitId),
+    vacate: (cell) => vacate(occ, cell),
+    occupy: (cell, idx) => occupy(occ, cell, idx),
+    isFree: (cell) => isFree(occ, cell),
+    enqueueNext: (kind, srcIdx) => {
+      nextPending.push({ kind, srcIdx, seq: seq++ });
+    },
+  };
+
+  /**
+   * Drena a fila do tick e promove o que foi disparado dentro dela.
+   *
+   * Consequência assumida: a checagem de fim de batalha acontece no INÍCIO do
+   * tick, então um gatilho gerado por uma habilidade que varre o lado inimigo
+   * nunca chega a ser resolvido — a batalha acaba antes. Na prática: quem morre
+   * de ataque normal ainda ressuscita (a morte foi enfileirada no corpo do tick
+   * e drena no fim dele), mas a última unidade de um lado, morta por uma
+   * explosão durante a drenagem, não. É o preço de a batalha terminar quando um
+   * lado é varrido, e vale registrar porque diferencia dois casos que o jogador
+   * leria como iguais.
+   */
+  const resolveTick = (tick: number): void => {
+    if (pending.length > 0) drainTriggers(world, pending, firedOnce, tick);
+    pending = nextPending;
+    nextPending = [];
+  };
+
+  // onBattleStart: uma vez por portadora (mesmo que ela carregue dois traits
+  // com habilidade — respondersTo devolve as duas), resolvido ANTES do tick 0
+  // para que marcação e abertura valham já no primeiro ataque.
+  for (const u of units) {
+    const abilities = world.abilitiesOf(u.side);
+    if (abilities.some((a) => a.ability.trigger === 'onBattleStart' && world.carries(u, a.traitId))) {
+      enqueue('onBattleStart', u.idx);
+    }
+  }
+  resolveTick(0);
 
   // ── Loop principal ──
   let tick = 0;
@@ -248,10 +341,15 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
           u.attackSpeed *= u.wakeMult;
           u.sleepUntilTick = 0;
           events.push({ t: tick, type: 'wake', idx: u.idx });
+          enqueue('onWake', u.idx);
         } else {
           continue; // ainda dormindo: não age (mas ocupa a célula e pode ser atacado)
         }
       }
+
+      // Atordoada (GDD §3.10.3): não age, mas ocupa célula e leva dano cheio —
+      // é a diferença entre stun e o sono do Dorminhoco, que protege.
+      if (tick < u.stunUntilTick) continue;
 
       const target = acquireTarget(u);
       if (!target) continue; // sem inimigos vivos — o loop externo encerra
@@ -263,7 +361,10 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
         if (tick >= u.nextAttackTick) {
           // alvo dormindo recebe dano reduzido (Dorminhoco — GDD v0.5)
           const sleepFactor = target.sleepUntilTick > tick ? cfg.battle.sleepDamageTakenMult : 1;
-          const raw = u.atk * u.damageDealtMult * target.damageTakenMult * sleepFactor;
+          // bônus de dano contra o alvo MARCADO (markTarget, GDD §3.10.3)
+          const markFactor = u.markedIdx !== null && target.idx === u.markedIdx ? u.markMult : 1;
+          const raw =
+            u.atk * u.damageDealtMult * target.damageTakenMult * sleepFactor * markFactor;
           const dmg = Math.max(1, Math.round(raw));
           let remaining = dmg;
           if (target.shield > 0) {
@@ -290,6 +391,9 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
             target.hp = 0;
             vacate(occ, target.cell);
             events.push({ t: tick, type: 'death', idx: target.idx, killer: u.idx });
+            enqueue('onDeath', target.idx);
+            enqueue('onAllyDeath', target.idx);
+            enqueue('onKill', u.idx);
           }
 
           u.nextAttackTick = tick + attackCooldownTicks(u, tick);
@@ -317,9 +421,13 @@ export function simulateBattle(setup: BattleSetup): BattleResult {
           occupy(occ, u.cell, u.idx);
           events.push({ t: tick, type: 'move', idx: u.idx, from, to: { ...best } });
         }
-        u.nextMoveTick = tick + cfg.battle.moveIntervalTicks;
+        u.nextMoveTick = tick + moveIntervalTicks(u, tick);
       }
     }
+
+    // Fim do tick: só agora os gatilhos acumulados são resolvidos, em ordem de
+    // idx — a garantia nº 1 da regra de determinismo (ver abilities.ts).
+    resolveTick(tick);
   }
 
   const aliveA = livingOf('A');

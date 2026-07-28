@@ -39,9 +39,50 @@ export interface TraitEffect {
   value?: number;
 }
 
+// ── Habilidades de capstone (GDD §3.10.3, v0.19) ────────────────────────────
+// Uma habilidade é { gatilho, efeitos[] } declarada num threshold do trait.
+// Não há mana nem ativação manual: o gatilho é um evento do combate. Quem
+// carrega o trait carrega a habilidade — como qualquer outro efeito de trait.
+
+/** Momento do combate em que a habilidade dispara. */
+export type AbilityTrigger =
+  | 'onBattleStart' // tick 0, depois dos spawns e do teleporte
+  | 'onKill' // a portadora matou alguém
+  | 'onDeath' // a portadora morreu
+  | 'onAllyDeath' // morreu um aliado do MESMO trait
+  | 'onWake'; // a portadora acordou (Dorminhoco)
+
+/** Quem recebe um efeito que não é de área: só a portadora ou o bando todo. */
+export type AbilityScope = 'self' | 'trait';
+
+export type AbilityEffect =
+  // Efeitos de ÁREA: sempre sobre inimigos a distância ≤ radius (padrão 1) da
+  // unidade que disparou.
+  | { type: 'stun'; ticks: number; radius?: number }
+  | { type: 'aoeDamage'; damage: number; radius?: number }
+  // Efeitos de BANDO: scope 'trait' (padrão) atinge os portadores vivos do
+  // trait no mesmo lado; 'self', só quem disparou.
+  | { type: 'healPct'; pct: number; scope?: AbilityScope }
+  | { type: 'hasteBurst'; mult: number; ticks: number; scope?: AbilityScope }
+  // Sempre sobre quem disparou: ressuscita na hora, com pct do HP máximo.
+  | { type: 'reviveOnce'; pct: number }
+  // Portadores do trait passam a focar o inimigo de maior ATK vivo.
+  | { type: 'markTarget'; damageMult?: number };
+
+export interface TraitAbility {
+  trigger: AbilityTrigger;
+  effects: AbilityEffect[];
+  /** dispara no máximo 1× por batalha no lado todo (ex.: uma vida extra) */
+  oncePerBattle?: boolean;
+  /** texto curto para a UI (o core ignora) */
+  desc?: string;
+}
+
 export interface TraitThreshold {
   count: number;
   effects: TraitEffect[];
+  /** habilidade do threshold (GDD §3.10.3); só o threshold ATIVO vale */
+  ability?: TraitAbility;
   /** texto curto do efeito para a UI (o core ignora) */
   desc?: string;
 }
@@ -110,6 +151,16 @@ export interface CombatUnit {
   targetIdx: number | null;
   nextAttackTick: number;
   nextMoveTick: number;
+  // ── Habilidades (GDD §3.10.3, v0.19) ──
+  /** tick até o qual está atordoada; 0 = livre. Não reduz o dano recebido. */
+  stunUntilTick: number;
+  /** hasteBurst ativo: multiplica ataque e movimento até hasteUntilTick */
+  hasteMult: number;
+  hasteUntilTick: number;
+  /** markTarget: >0 = foca o inimigo de maior ATK, com este mult. de dano */
+  markMult: number;
+  /** alvo escolhido pela marcação neste tick (só para aplicar markMult) */
+  markedIdx: number | null;
 }
 
 export type BattleEvent =
@@ -121,6 +172,12 @@ export type BattleEvent =
   | { t: number; type: 'attack'; idx: number; target: number; dmg: number; targetHp: number; targetShield: number }
   | { t: number; type: 'heal'; idx: number; amount: number; hp: number }
   | { t: number; type: 'wake'; idx: number } // Dorminhoco acordou (GDD v0.5)
+  // Habilidade de capstone disparou (GDD §3.10.3). `alvos` são os idx afetados;
+  // o dano/cura que ela causa continua vindo em eventos 'attack'/'heal', para a
+  // UI não precisar recalcular HP a partir da habilidade.
+  | { t: number; type: 'ability'; idx: number; traitId: string; alvos: number[] }
+  | { t: number; type: 'stun'; idx: number; until: number }
+  | { t: number; type: 'revive'; idx: number; hp: number }
   | { t: number; type: 'death'; idx: number; killer: number };
 
 export interface Survivor {

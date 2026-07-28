@@ -477,7 +477,13 @@ Este é o sistema que o MVP adiou ("sem habilidades ativas", §3.4). A forma esc
 | `markTarget` | força a seleção de alvo para o inimigo de maior ATK vivo (desempate por `idx`) |
 | `hasteBurst(mult, ticks)` | multiplica velocidade de ataque/movimento por N ticks |
 
-**Determinismo (regra nº 5):** toda cadeia de gatilhos é resolvida no fim do tick em que ocorreu, na ordem crescente de `idx` da unidade que disparou; um gatilho disparado por um efeito entra na mesma fila e é processado no tick seguinte, o que **impede recursão infinita** por construção (ex.: `onDeath` que mata alguém). Sem isso, a ordem de morte em cadeia dependeria da ordem de iteração — a armadilha que a regra nº 5 nomeia. `npm run determinism` é obrigatório após esta mudança.
+**Determinismo (regra nº 5):** toda cadeia de gatilhos é resolvida no fim do tick em que ocorreu, na ordem crescente de `idx` da unidade que disparou (desempate pela ordem de enfileiramento); um gatilho disparado por um efeito entra na **resolução seguinte**, nunca na corrente, o que **impede recursão infinita** por construção (ex.: `onDeath` que mata alguém). Sem isso, a ordem de morte em cadeia dependeria da ordem de iteração — a armadilha que a regra nº 5 nomeia. `npm run determinism` é obrigatório após esta mudança.
+
+**Implementado no passo 2 (v0.19)** em `src/core/abilities.ts` (fila + os seis efeitos) e `src/core/battle.ts` (pontos de disparo), com sete testes. Três detalhes que só apareceram na construção e valem como regra:
+
+- **`onBattleStart` resolve ANTES do tick 0**, não no fim dele — senão marcação e abertura chegariam depois do primeiro ataque. É a única resolução fora do fim de tick, e por isso o tick 0 tem duas: a invariante que garante o fim da recursão é *por resolução*, não por tick.
+- **Habilidade que não afeta ninguém não emite evento nem gasta carga** — uma cura em quem está com HP cheio simplesmente não aconteceu. Evita que a UI anime o nada e que um `oncePerBattle` se perca à toa.
+- **A batalha acaba quando um lado é varrido, e gatilhos pendentes morrem com ela.** Quem morre de ataque normal ainda ressuscita (a morte é enfileirada no corpo do tick e drena no fim dele); a última unidade de um lado, morta por uma explosão *durante* uma drenagem, não. Assumido de propósito — o alternativo é a batalha continuar depois de acabar —, mas registrado porque são dois casos que o jogador leria como iguais.
 
 **Eventos novos para a UI** (regra nº 1 — a UI só renderiza): `ability { idx, traitId, alvos[] }`, `stun { idx, until }`, `revive { idx, hp }`. O `BattleEvent[]` continua sendo o único contrato.
 
@@ -502,7 +508,7 @@ Uma por trait, disparada com **4 membros distintos em campo**. O princípio do `
 
 0. **Travar a forma do capstone** — ✓4 = 4 distintas, raro por design. **✅ DECIDIDO (3.10.0).**
 1. **Matriz ALVO** (`units.json`, 4 unidades + stats) — barata e reversível. **✅ APLICADA E MEDIDA (v0.19, ver 3.10.6).** Entregou equidade de ✓3 (10× → 1,8×); **não** entrega atingibilidade de ✓4, que é gate estrutural (3.10.0).
-2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes.
+2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes. **✅ FEITO (v0.19).** Máquina inerte enquanto o `traits.json` não declarar habilidade — verificado: o `balance` não mudou um dígito.
 3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**. Calibrar sabendo que o efeito é **raro**: ele será visto por quem comprometeu, não pelo campo médio, então o alvo é ser decisivo para o portador sem virar swing de partida (o erro que a v0.11 já corrigiu uma vez).
 4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3).
 5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar).
