@@ -208,7 +208,7 @@ function applyEffects(
         actor.cell = cell;
         actor.targetIdx = null;
         world.occupy(cell, actor.idx);
-        world.events.push({ t: tick, type: 'revive', idx: actor.idx, hp: actor.hp });
+        world.events.push({ t: tick, type: 'revive', idx: actor.idx, hp: actor.hp, cell: { ...cell } });
         marca(actor);
         break;
       }

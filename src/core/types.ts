@@ -193,7 +193,10 @@ export type BattleEvent =
   // UI não precisar recalcular HP a partir da habilidade.
   | { t: number; type: 'ability'; idx: number; traitId: string; alvos: number[] }
   | { t: number; type: 'stun'; idx: number; until: number }
-  | { t: number; type: 'revive'; idx: number; hp: number }
+  // `cell` porque a ressurreição pode cair numa célula VIZINHA (a original pode
+  // ter sido ocupada entre a morte e a drenagem) — sem ela a UI redesenharia a
+  // unidade no lugar errado.
+  | { t: number; type: 'revive'; idx: number; hp: number; cell: Cell }
   | { t: number; type: 'death'; idx: number; killer: number };
 
 export interface Survivor {

@@ -525,7 +525,7 @@ A coluna **valor** é o efeito causal medido quando a habilidade estava no ✓4 
 2. **Sistema de habilidades no core** — gatilhos, efeitos, eventos, `npm run determinism`. Sem nenhuma habilidade ligada ainda: a máquina primeiro, com testes. **✅ FEITO (v0.19).** Máquina inerte enquanto o `traits.json` não declarar habilidade — verificado: o `balance` não mudou um dígito.
 3. **As oito habilidades** (`traits.json` ✓4) — thresholds passam a **2/3/4**. **✅ FEITO (v0.19, ver 3.10.4).** Efeito causal de +4,7 a +16,0 pp; preço de comprometer caiu de −6,8 para **−5,3 pp** e a linha comprometida-que-rola subiu de +16,9 para **+19,1 pp**. O meta ainda não se moveu (colecionador 9,2%) — **e não podia**: nenhum bot do roster persegue capstone, que é exatamente o passo 4.
 4. **Bot que persegue capstone** — o `capstoneHunterBot` já existe (fora do `PROFILES`); vira perfil de roster para o `balance` medir o arquétipo. *Sem um bot que joga para o eixo, a régua bot-vs-bot não o vê* (lição do streaker, §3.3). **✅ FEITO (v0.19, ver 3.10.7) — e o resultado obriga a rever o diagnóstico da fase.**
-5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar).
+5. **UI** — renderizar `ability`/`stun`/`revive`, offline **e** online (a `OnlineScreen` está em paridade e precisa continuar). **✅ FEITO (v0.19, ver 3.10.9).**
 
 **Critério de parada (o teste 2 do §7):** nenhum perfil de bot com mais de 2× a taxa de 1º lugar de outro. Hoje **4,6×** (flex 43,6% / colecionador 9,5%). Alvo intermediário honesto: colecionador acima de ~20% *sem* derrubar o flex abaixo de ~35% — ou seja, subir o piso, não nivelar por baixo.
 
@@ -595,6 +595,31 @@ Pergunta do Felipe: *"e se tirássemos o ✓3 e voltássemos para 2/4, com as ha
 **Eixos no arranjo aplicado (3 seeds × 1500):** trait 45,8% · fusão 35,4% · economia 19,3% → **2,37×**, contra 2,47× antes. Melhora marginal; o teste 2 **segue reprovado**, e o piso continua sendo o eixo econômico.
 
 **Nota de método — a primeira versão desta matriz estava errada, e a medição a pegou.** A tentativa inicial somava o custo dos **quatro** membros e movia seis unidades; promovia Telhudo e Siamês, ambos Caçadores, e derrubou o Caçador de 15,0% para 2,1% enquanto consertava os outros três. O erro foi de métrica: o ✓3 pede **três** distintas, então o membro mais caro raramente entra na conta e a soma dos quatro engana. Com a soma das três mais baratas, o conjunto certo tem quatro movimentos em vez de seis. Vale como lembrete de que a régua de uma mudança precisa ter a mesma forma da regra que ela mexe.
+
+#### 3.10.9 Passo 5 — as habilidades na tela (offline e online)
+
+Oito mecânicas que disparam em **92%** dos tabuleiros (3.10.8) e não apareciam na tela: o jogador via números mudarem sem saber por quê. O passo 5 fecha isso **sem tocar em regra** — a UI só lê os três eventos que a máquina já emitia (`ability` / `stun` / `revive`) mais o `crit` que vem marcado no `attack`.
+
+O que o playback mostra agora, tudo no `BattleView` (portanto **idêntico offline e online**, que é a paridade que o passo pedia):
+
+| evento | leitura na tela |
+|---|---|
+| `ability` | anel que expande na conjuradora **na cor do trait** + o **nome da habilidade** ("Bote", "Briga de Beco", …) subindo sobre ela; quem a habilidade pegou (`alvos`) pisca na mesma cor |
+| `stun` | unidade em cinza com 💫 girando enquanto durar — visual **distinto do sono** (💤 + esmaecido), porque stun não protege e sono protege |
+| `revive` | clarão dourado e pop de entrada; o replay **desfaz a morte** (viva, com o HP e na célula que o core mandou) |
+| `crit` | número de dano dourado e maior + clarão em quem levou |
+
+Três decisões que valem registro:
+
+- **O nome sai uma vez por trait/lado/disparo.** Um `onAllyDeath` de Gato de Rua faz os 3 portadores vivos responderem: sem deduplicar, o mesmo nome seria escrito três vezes em cima do outro. Os anéis saem todos (são a *contagem* do efeito); o rótulo, um só.
+- **O evento `revive` ganhou `cell`.** A `reviveOnce` pode ressuscitar numa célula **vizinha** (a original pode ter sido ocupada entre a morte e a drenagem, um tick depois) — sem o campo, a UI redesenharia a unidade no lugar errado. É o tipo de lacuna que a regra nº 1 manda fechar no core, não adivinhar na UI.
+- **A habilidade também ficou legível ANTES da batalha**: o `TraitDetails` passou a mostrar a descrição da habilidade sob o threshold. O `desc` do threshold só a *nomeia*; quem está decidindo a compra precisa do payoff.
+
+**Bug pego no caminho (latente desde que as habilidades entraram no ar):** a chave de React dos números flutuantes era `(tick, atacante, alvo)`, que deixou de ser única quando uma unidade passou a poder acertar o mesmo alvo por ataque normal **e** por AoE no mesmo tick. Agora a chave é o índice do evento — estável entre ticks, que é do que a animação one-shot (CSS no mount) depende.
+
+**Verificação.** Offline, com um confronto montado para cobrir os 5 gatilhos: as 6 habilidades de combate escreveram o nome na tela (Emboscada, Sonho Pesado, Briga de Beco, Bola de Pelo!, Bênção de Bastet, Zoomies), com anel, brilho nos alvos, 💫, halo de ressurreição e crítico dourado — e o rótulo medido **dentro** do tabuleiro em todas as amostras. Online, contra o servidor local: os eventos do fio (7 `ability` + 1 `stun` na minha batalha) bateram um a um com o que o DOM desenhou.
+
+> **Armadilha de ambiente, não de código (custou a maior parte da verificação):** em DEV o cliente **não** fala com o `npm run server` local — o `.env.local` gerado pelo `vercel` CLI traz `VITE_SERVER_URL` apontando para a Railway, e `.env.local` vence em dev. A Railway roda um deploy **anterior** ao ✓2 (ela reportava `activeThreshold: 3`), então nenhuma habilidade disparava e parecia bug de UI. Ver `docs/deploy-multiplayer.md`.
 
 ---
 

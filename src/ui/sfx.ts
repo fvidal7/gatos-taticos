@@ -119,6 +119,19 @@ export const sfx = {
   death(): void {
     tone({ freq: 170, slideTo: 85, dur: 0.11, type: 'square', gain: 0.045 });
   },
+  /** habilidade de trait disparou — brilho curto ascendente (GDD §3.10.4) */
+  ability(): void {
+    arp([659, 988], 0.05, { dur: 0.15, type: 'triangle', gain: 0.07 });
+  },
+  /** golpe crítico (Emboscada) — estalo seco e agudo */
+  crit(): void {
+    tone({ freq: 1050, slideTo: 320, dur: 0.09, type: 'square', gain: 0.055 });
+  },
+  /** Bênção de Bastet — subida cintilante, o único "desfaz a morte" do jogo */
+  revive(): void {
+    arp([523, 784, 1046, 1318], 0.06, { dur: 0.32, type: 'sine', gain: 0.09 });
+    vibrate([12, 30, 22]);
+  },
   /** fim da batalha — vitória (arpejo) / derrota (tom caindo) */
   win(): void {
     arp([523, 659, 784, 1046], 0.07, { dur: 0.28, type: 'triangle', gain: 0.12 });

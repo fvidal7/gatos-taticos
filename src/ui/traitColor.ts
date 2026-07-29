@@ -10,3 +10,20 @@ export function traitColor(traitId: string): string {
 export function traitName(traitId: string): string {
   return traitById(traitId).nome;
 }
+
+/**
+ * Descrição da habilidade do trait (GDD §3.10.4). Os thresholds repetem a mesma
+ * habilidade (o ✓4 é o ✓2 com stats melhores), então basta o primeiro que a
+ * declara. null = trait sem habilidade (Burguês, que é econômico).
+ */
+export function abilityDesc(traitId: string): string | null {
+  return traitById(traitId).thresholds.find((t) => t.ability?.desc)?.ability?.desc ?? null;
+}
+
+/** Só o NOME da habilidade ("Briga de Beco: cura o bando" → "Briga de Beco"). */
+export function abilityName(traitId: string): string {
+  const desc = abilityDesc(traitId);
+  if (!desc) return traitName(traitId);
+  const i = desc.indexOf(':');
+  return i > 0 ? desc.slice(0, i) : desc;
+}

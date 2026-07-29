@@ -76,6 +76,12 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
         room.onMessage(S2C.view, (m: MatchView) => setView(m));
         room.onMessage(S2C.phase, (m: PhaseMsg) => setPhase(m));
         room.onMessage(S2C.round, (m: RoundResult) => {
+          if (import.meta.env.DEV) {
+            // espelho de depuração do que chegou pelo fio (como window.__match
+            // no offline) — a rodada é o único payload que a UI não consegue
+            // reconstruir sozinha
+            (window as unknown as Record<string, unknown>).__round = m;
+          }
           setRound(m);
           setRoundNonce((n) => n + 1);
         });

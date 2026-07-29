@@ -36,6 +36,9 @@ export function TraitDetails({ traitId, count, onClose }: Props) {
           {trait.thresholds.map((th) => (
             <li key={th.count} className={count >= th.count ? 'th-active' : ''}>
               <span className="th-count">({th.count})</span> {th.desc ?? ''}
+              {/* a habilidade (GDD §3.10.4) é a parte que o jogador precisa
+                  entender antes de comprar — o desc do threshold só a nomeia */}
+              {th.ability?.desc && <span className="th-ability">✦ {th.ability.desc}</span>}
             </li>
           ))}
         </ul>
