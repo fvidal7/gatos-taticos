@@ -24,6 +24,7 @@ export const C2S = {
   action: 'action', // { action: MatchAction }
   ready: 'ready', // {} — pulou a preparação
   start: 'start', // {} — host inicia com bots nos assentos vazios
+  rematch: 'rematch', // {} — quero jogar de novo: devolve a sala ao lobby
 } as const;
 
 export interface ActionMsg {
@@ -47,7 +48,19 @@ export interface SeatMsg {
 export interface LobbyState {
   code: string; // roomId — o "código da sala" a compartilhar
   started: boolean;
-  seats: { seatId: number; displayName: string; connected: boolean; isBot: boolean }[];
+  /** Quantas partidas esta sala já começou. 0 = ninguém jogou ainda; o cliente
+   *  usa como chave de remontagem, para o estado de uma partida não vazar na
+   *  seguinte. */
+  matchNonce: number;
+  seats: {
+    seatId: number;
+    displayName: string;
+    connected: boolean;
+    isBot: boolean;
+    /** Já pediu revanche (ou entrou durante o lobby de revanche). Quando todos
+     *  os conectados estão prontos, a próxima partida começa sozinha. */
+    readyForNext: boolean;
+  }[];
 }
 
 export interface PhaseMsg {

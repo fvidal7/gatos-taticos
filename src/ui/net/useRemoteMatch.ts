@@ -40,11 +40,16 @@ export interface RemoteMatch {
   send(action: MatchAction): void;
   ready(): void;
   start(): void;
+  /** "Quero jogar de novo": devolve a sala ao lobby, mantendo o código. */
+  rematch(): void;
   leave(): void;
 }
 
 export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
   const roomRef = useRef<Room | null>(null);
+  // Última partida vista nesta sala; muda ⇒ estado da anterior é lixo (ver o
+  // handler de lobby). Começa em 0 porque a sala nasce sem partida nenhuma.
+  const nonceRef = useRef(0);
   const [status, setStatus] = useState<NetStatus>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [seatId, setSeatId] = useState<number | null>(null);
@@ -72,8 +77,30 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
         roomRef.current = room;
         setStatus('connected');
         room.onMessage(S2C.seat, (m: SeatMsg) => setSeatId(m.seatId));
-        room.onMessage(S2C.lobby, (m: LobbyState) => setLobby(m));
-        room.onMessage(S2C.view, (m: MatchView) => setView(m));
+        room.onMessage(S2C.lobby, (m: LobbyState) => {
+          // espelho de depuração (como __round): é por aqui que se vê o código
+          // da sala, o matchNonce e quem já pediu revanche
+          if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__lobby = m;
+          // Partida nova na MESMA sala: o que sobrou da anterior não vale mais.
+          // Este hook vive na casca e não remonta junto com a tela de partida —
+          // sem zerar aqui, a tela nova nasce lendo o `phase: 'over'` e o último
+          // `round` da partida passada. Custou uma verificação inteira: a tela
+          // registrava a partida ANTERIOR no histórico no instante em que
+          // montava, gastava o registro (que é uma vez só) e a partida nova não
+          // entrava; o replay da última batalha antiga também rearmava sozinho.
+          if (m.matchNonce !== nonceRef.current) {
+            nonceRef.current = m.matchNonce;
+            setView(null);
+            setPhase(null);
+            setRound(null);
+            setRoundNonce(0);
+          }
+          setLobby(m);
+        });
+        room.onMessage(S2C.view, (m: MatchView) => {
+          if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__view = m;
+          setView(m);
+        });
         room.onMessage(S2C.phase, (m: PhaseMsg) => setPhase(m));
         room.onMessage(S2C.round, (m: RoundResult) => {
           if (import.meta.env.DEV) {
@@ -116,10 +143,13 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
   const start = useCallback(() => {
     roomRef.current?.send(C2S.start);
   }, []);
+  const rematch = useCallback(() => {
+    roomRef.current?.send(C2S.rematch);
+  }, []);
   const leave = useCallback(() => {
     roomRef.current?.leave();
     roomRef.current = null;
   }, []);
 
-  return { status, error, seatId, lobby, view, phase, round, roundNonce, reject, rejectNonce, send, ready, start, leave };
+  return { status, error, seatId, lobby, view, phase, round, roundNonce, reject, rejectNonce, send, ready, start, rematch, leave };
 }

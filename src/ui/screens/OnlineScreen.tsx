@@ -91,9 +91,67 @@ function damageByPlayer(round: RoundResult): Record<number, number> {
 
 type UiPhase = 'prep' | 'battle' | 'summary' | 'over';
 
+/**
+ * Casca: conexão, lobby e a decisão de qual dos dois está no ar.
+ *
+ * A partida vive num filho com `key={matchNonce}` de propósito. Ela guarda uma
+ * dúzia de pedaços de estado (playback, loot, dano, comp da última prep) e, ao
+ * jogar de novo NA MESMA SALA, o componente seria reaproveitado com tudo isso
+ * dentro. Zerar campo a campo é a solução que esquece um: o guard `profileStats`
+ * do registro de perfil, por exemplo, faria a 2ª partida não entrar no histórico.
+ * Remontar não tem campo para esquecer.
+ */
 export function OnlineScreen({ intent, onExit }: Props) {
-  const cfg = loadConfig();
   const rm = useRemoteMatch(intent);
+  const matchNonce = rm.lobby?.matchNonce ?? 0;
+  // O servidor devolve a sala ao lobby no PRIMEIRO pedido de revanche, mas quem
+  // ainda está lendo o pódio não pode ser arrancado dele: só vou para o lobby
+  // quando eu mesmo peço. Zera a cada partida nova.
+  const [noLobby, setNoLobby] = useState(false);
+  useEffect(() => {
+    setNoLobby(false);
+  }, [matchNonce]);
+
+  if (rm.status === 'error') {
+    return (
+      <div className="online-screen online-message">
+        <p>Não deu para conectar.</p>
+        <p className="online-error">{rm.error}</p>
+        <button className="btn btn-battle" onClick={onExit}>Voltar</button>
+      </div>
+    );
+  }
+  if (rm.status === 'connecting' || !rm.lobby) {
+    return <div className="online-screen online-message"><p>Conectando…</p></div>;
+  }
+
+  // Já joguei alguma e ainda não pedi revanche = pódio, mesmo com a sala já
+  // devolvida ao lobby por outro jogador.
+  const emPartida = rm.lobby.started || (matchNonce > 0 && !noLobby);
+  if (!emPartida) return <Lobby rm={rm} onExit={onExit} />;
+  return (
+    <RemoteMatch
+      key={matchNonce}
+      rm={rm}
+      onExit={onExit}
+      onRematch={() => {
+        rm.rematch();
+        setNoLobby(true);
+      }}
+    />
+  );
+}
+
+function RemoteMatch({
+  rm,
+  onExit,
+  onRematch,
+}: {
+  rm: ReturnType<typeof useRemoteMatch>;
+  onExit(): void;
+  onRematch(): void;
+}) {
+  const cfg = loadConfig();
   const { view, seatId, phase, round, roundNonce, reject, rejectNonce } = rm;
 
   const [ui, setUi] = useState<UiPhase>('prep');
@@ -133,7 +191,6 @@ export function OnlineScreen({ intent, onExit }: Props) {
   // segue sem mim e `view.round` no fim é a duração dos outros.
   const finalRef = useRef<{ rounds: number; comp: CompUnit[] } | null>(null);
 
-  const started = rm.lobby?.started ?? false;
   const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
 
   // Nova rodada resolvida → toca a MINHA batalha (ou vai direto ao resumo).
@@ -341,22 +398,6 @@ export function OnlineScreen({ intent, onExit }: Props) {
   const dropCell = drag?.target?.kind === 'cell' ? drag.target.cell : null;
   const mergeUid = drag?.target?.kind === 'unit' ? drag.target.uid : null;
 
-  // ── Estados de conexão / lobby ──────────────────────────────────────────────
-  if (rm.status === 'error') {
-    return (
-      <div className="online-screen online-message">
-        <p>Não deu para conectar.</p>
-        <p className="online-error">{rm.error}</p>
-        <button className="btn btn-battle" onClick={onExit}>Voltar</button>
-      </div>
-    );
-  }
-  if (rm.status === 'connecting' || !rm.lobby) {
-    return <div className="online-screen online-message"><p>Conectando…</p></div>;
-  }
-  if (!started) {
-    return <Lobby rm={rm} onExit={onExit} />;
-  }
   if (!me || !view) {
     return <div className="online-screen online-message"><p>Entrando na partida…</p></div>;
   }
@@ -507,7 +548,21 @@ export function OnlineScreen({ intent, onExit }: Props) {
             {profileStats && (
               <ProfileMilestone stats={profileStats} placement={view.players[seatId!]?.placement ?? null} />
             )}
-            <button className="btn btn-battle" onClick={onExit}>Sair</button>
+            {(() => {
+              // Quem já pediu revanche, entre os que continuam na sala. Some
+              // quando estou sozinho: "1 de 1 quer jogar de novo" não informa nada.
+              const naSala = rm.lobby?.seats.filter((s) => s.connected) ?? [];
+              const querem = naSala.filter((s) => s.readyForNext).length;
+              return naSala.length > 1 && querem > 0 ? (
+                <p className="rematch-count">
+                  {querem} de {naSala.length} querem jogar de novo
+                </p>
+              ) : null;
+            })()}
+            <button className="btn btn-battle" onClick={onRematch}>
+              Jogar de novo
+            </button>
+            <button className="btn" onClick={onExit}>Sair</button>
           </div>
         </div>
       )}
@@ -587,13 +642,19 @@ export function OnlineScreen({ intent, onExit }: Props) {
 // ── Lobby (sala por código) ──────────────────────────────────────────────────
 function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit(): void }) {
   const lobby = rm.lobby!;
-  const isHost = rm.seatId === 0;
-  const humans = lobby.seats.filter((s) => s.connected).length;
+  const conectados = lobby.seats.filter((s) => s.connected);
+  const humans = conectados.length;
+  // Host = menor assento conectado (mesma regra do servidor, em lobby.ts): quem
+  // criou a sala pode ter saído, e a sala não pode ficar sem quem inicie.
+  const isHost = conectados.length > 0 && rm.seatId === conectados[0].seatId;
+  // Revanche: a sala já jogou. Aqui se espera quem ainda está no pódio.
+  const revanche = lobby.matchNonce > 0;
+  const faltam = conectados.filter((s) => !s.readyForNext).length;
   return (
     <div className="online-screen online-lobby">
       <div className="online-card">
         <div className="ol-header">
-          <span className="ol-title">Sala</span>
+          <span className="ol-title">{revanche ? 'Próxima partida' : 'Sala'}</span>
           <span className="lobby-count">{humans}/4</span>
         </div>
 
@@ -609,14 +670,21 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
               <span className="online-seat-name">
                 {s.seatId === rm.seatId ? 'Você' : s.connected ? s.displayName : 'aguardando…'}
               </span>
+              {revanche && s.connected && (
+                <span className="online-seat-ready">{s.readyForNext ? '✓' : '⏳'}</span>
+              )}
             </li>
           ))}
         </ul>
 
         <p className="online-hint">
-          {humans < 4
-            ? 'Compartilhe o código. Assentos vazios viram bots ao iniciar.'
-            : 'Sala cheia — vai começar!'}
+          {revanche
+            ? faltam > 0
+              ? `Esperando ${faltam} ${faltam === 1 ? 'jogador' : 'jogadores'} sair do resultado. O código é o mesmo — quem caiu pode voltar.`
+              : 'Todo mundo pronto — vai começar!'
+            : humans < 4
+              ? 'Compartilhe o código. Assentos vazios viram bots ao iniciar.'
+              : 'Sala cheia — vai começar!'}
         </p>
 
         <div className="online-actions">

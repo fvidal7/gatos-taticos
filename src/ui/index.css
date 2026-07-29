@@ -1613,6 +1613,19 @@ button {
   text-align: center;
 }
 
+/* Quantos já pediram revanche, no pódio online. */
+.rematch-count {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* ✓/⏳ por assento no lobby de revanche. */
+.online-seat-ready {
+  margin-left: auto;
+  font-size: 12px;
+}
+
 /* Chip da Home: canto superior, POR CIMA da ilustração do pátio — daí o fundo
    translúcido com blur, para não disputar com a arte. É só o convite; os
    números moram na .stats-screen. Ausente na 1ª sessão. */
