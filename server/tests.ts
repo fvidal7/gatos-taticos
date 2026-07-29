@@ -11,7 +11,7 @@ import { initFromDisk } from '../src/cli/node-data.js';
 import type { MatchView } from '../src/core/view.js';
 import type { RoundResult } from '../src/core/types.js';
 import { Arena, type ArenaHooks, type ArenaPhase, type Clock, type SeatInit, type TimerHandle } from './arena.js';
-import { allReadyForNext, hostSeat } from './lobby.js';
+import { hostSeat } from './lobby.js';
 
 initFromDisk();
 
@@ -86,17 +86,6 @@ test('lobby: host é o menor assento CONECTADO (o criador pode ter saído)', () 
   assert.equal(hostSeat([true, true, false, false]), 0);
   assert.equal(hostSeat([false, true, true, false]), 1); // assento 0 saiu
   assert.equal(hostSeat([false, false, false, false]), null); // sala sem ninguém
-});
-
-test('lobby: revanche começa quando todo CONECTADO está pronto', () => {
-  // desconectado não conta: senão um assento abandonado travaria a sala inteira
-  assert.equal(allReadyForNext([true, true, false, false], [true, true, false, false]), true);
-  assert.equal(allReadyForNext([true, true, false, false], [true, false, false, false]), false);
-  assert.equal(allReadyForNext([true, false, false, false], [true, true, true, true]), true);
-});
-
-test('lobby: sala sem ninguém conectado NÃO começa sozinha', () => {
-  assert.equal(allReadyForNext([false, false, false, false], [true, true, true, true]), false);
 });
 
 const HUMAN: SeatInit = { accountId: 'guest-0', displayName: 'Você' };

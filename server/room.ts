@@ -8,7 +8,7 @@
 
 import { Room, type Client } from 'colyseus';
 import { Arena, type ArenaHooks, type SeatInit } from './arena.js';
-import { allReadyForNext, hostSeat } from './lobby.js';
+import { hostSeat } from './lobby.js';
 import { loadConfig } from '../src/core/data.js';
 import { C2S, S2C, type ActionMsg, type JoinOptions, type LobbyState } from './protocol.js';
 
@@ -66,11 +66,11 @@ export class ArenaRoom extends Room {
       if (this.started && this.arena?.currentPhase !== 'over') return;
       const slot = this.seats[seat];
       if (slot) slot.readyForNext = true;
+      // Volta ao lobby (não reinicia): a próxima partida começa quando o
+      // anfitrião tocar Iniciar (ou a sala encher), igual à primeira. `started`
+      // só é falso se outro jogador já trouxe a sala de volta — aí só rebroadcast.
       if (this.started) this.returnToLobby();
-      else {
-        this.broadcastLobby();
-        this.maybeStartNext();
-      }
+      else this.broadcastLobby();
     });
   }
 
@@ -96,9 +96,9 @@ export class ArenaRoom extends Room {
     this.seatOfSession.set(client.sessionId, seatId);
     client.send(S2C.seat, { seatId });
     this.broadcastLobby();
-    // Auto-início quando a sala enche de humanos.
+    // Auto-início só quando a sala enche de humanos (vale para o lobby inicial e
+    // o de revanche). Fora disso, quem inicia é o anfitrião pelo botão.
     if (this.clients.length >= this.maxClients) this.startMatch();
-    else this.maybeStartNext();
   }
 
   async onLeave(client: Client, consented?: boolean): Promise<void> {
@@ -106,13 +106,11 @@ export class ArenaRoom extends Room {
     if (seatId === undefined) return;
 
     // Fora de partida (lobby inicial ou de revanche): o assento volta a ficar
-    // livre. Pode ter sido o último que faltava — quem sobrou não deve esperar
-    // por quem foi embora.
+    // livre. A próxima partida segue esperando o anfitrião — nada a disparar aqui.
     if (!this.started || !this.arena) {
       this.seats[seatId] = null;
       this.seatOfSession.delete(client.sessionId);
       this.broadcastLobby();
-      this.maybeStartNext();
       return;
     }
 
@@ -142,7 +140,6 @@ export class ArenaRoom extends Room {
       // não sobrevive ao await na prática, só no tipo.)
       this.arena?.setConnected(seatId, true); // reenvia a visão atual e volta ao humano
       this.broadcastLobby();
-      this.maybeStartNext();
     } catch {
       // Reconexão expirou: o bot fica com o assento até o fim.
       const slot = this.seats[seatId];
@@ -163,16 +160,6 @@ export class ArenaRoom extends Room {
     this.arena = null;
     this.unlock(); // quem caiu/saiu pode voltar pelo mesmo código
     this.broadcastLobby();
-    this.maybeStartNext();
-  }
-
-  /** Começa a revanche quando todo mundo que está na sala já voltou. Nunca vale
-   *  para a 1ª partida — ver allReadyForNext em lobby.ts. */
-  private maybeStartNext(): void {
-    if (this.started || this.matchNonce === 0) return;
-    const connected = this.seats.map((s) => !!s?.client);
-    const ready = this.seats.map((s) => !!s?.readyForNext);
-    if (allReadyForNext(connected, ready)) this.startMatch();
   }
 
   /** Assento que pode iniciar a partida (menor conectado). */

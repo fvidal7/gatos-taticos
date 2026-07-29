@@ -18,21 +18,3 @@ export function hostSeat(connected: readonly boolean[]): number | null {
   const i = connected.findIndex((c) => c);
   return i === -1 ? null : i;
 }
-
-/**
- * A próxima partida pode começar sozinha: todo mundo que está na sala já pediu
- * revanche (ou entrou durante a janela e veio para jogar).
- *
- * Só vale para REVANCHE, nunca para a primeira partida: no primeiro lobby o
- * host está sozinho e conectado, e "todos os conectados prontos" seria
- * verdadeiro no instante em que ele cria a sala — a partida começaria com 3
- * bots antes de ele mandar o código para alguém.
- */
-export function allReadyForNext(
-  connected: readonly boolean[],
-  readyForNext: readonly boolean[],
-): boolean {
-  const conectados = connected.filter(Boolean).length;
-  if (conectados === 0) return false;
-  return connected.every((c, i) => !c || readyForNext[i]);
-}

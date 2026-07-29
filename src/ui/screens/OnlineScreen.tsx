@@ -647,9 +647,10 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
   // Host = menor assento conectado (mesma regra do servidor, em lobby.ts): quem
   // criou a sala pode ter saído, e a sala não pode ficar sem quem inicie.
   const isHost = conectados.length > 0 && rm.seatId === conectados[0].seatId;
-  // Revanche: a sala já jogou. Aqui se espera quem ainda está no pódio.
+  // Revanche: a sala já jogou. O lobby volta a ser o ponto de partida; o ✓/⏳
+  // por assento mostra quem já voltou do resultado, mas nada começa sozinho —
+  // quem inicia é o anfitrião (ou a sala enche com 4 humanos).
   const revanche = lobby.matchNonce > 0;
-  const faltam = conectados.filter((s) => !s.readyForNext).length;
   return (
     <div className="online-screen online-lobby">
       <div className="online-card">
@@ -679,9 +680,9 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
 
         <p className="online-hint">
           {revanche
-            ? faltam > 0
-              ? `Esperando ${faltam} ${faltam === 1 ? 'jogador' : 'jogadores'} sair do resultado. O código é o mesmo — quem caiu pode voltar.`
-              : 'Todo mundo pronto — vai começar!'
+            ? isHost
+              ? 'Toque em Iniciar para a próxima. Mesmo código — chame mais gente ou espere quem caiu voltar; assentos vazios viram bots.'
+              : 'Aguardando o anfitrião iniciar a próxima. O código é o mesmo.'
             : humans < 4
               ? 'Compartilhe o código. Assentos vazios viram bots ao iniciar.'
               : 'Sala cheia — vai começar!'}
