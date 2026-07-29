@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { unitById } from '../../core/data.js';
 import { getDisplayName, setDisplayName } from '../identity.js';
+import { ProfileChip } from '../components/Profile.js';
 import type { ConnectIntent } from '../net/useRemoteMatch.js';
 
 interface Props {
   onPlay(seed: number): void;
   onOnline(intent: ConnectIntent): void;
+  onStats(): void;
 }
 
 /**
@@ -16,7 +18,7 @@ interface Props {
  */
 const HERO_UNIT_ID = 'persa';
 
-export function HomeScreen({ onPlay, onOnline }: Props) {
+export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
   const [online, setOnline] = useState(false);
   const [name, setName] = useState(getDisplayName());
   const [code, setCode] = useState('');
@@ -43,6 +45,9 @@ export function HomeScreen({ onPlay, onOnline }: Props) {
         <h1 className="home-title">Gatos Táticos</h1>
         <p className="home-tagline">Autobattler felino · 4 jogadores</p>
       </div>
+      {/* Convite para o histórico: some sozinho na 1ª sessão (sem partidas) e
+          sai da frente quando o painel de online abre. */}
+      {!online && <ProfileChip onOpen={onStats} />}
       {/* herói posicionado sobre o piso vazio do pátio (fundo) — ver .home-hero */}
       <div className="home-hero">
         <img className="home-hero-img" src={`/sprites/${hero.sprite}`} alt="" draggable={false} />

@@ -1,8 +1,10 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.19 · **Data:** 27/07/2026 · **Status:** Fases 1, 2 e 4 implementadas e validadas (multiplayer no ar); tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 em andamento — **diagnóstico refeito com o instrumento corrigido, e o conserto proposto é ✓4 = habilidade + matriz ALVO de custos (§3.10, PROPOSTA)**
+**Versão:** 0.20 · **Data:** 29/07/2026 · **Status:** Fases 1, 2 e 4 implementadas e validadas (multiplayer no ar); tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 em andamento — **diagnóstico refeito com o instrumento corrigido, e o conserto proposto é ✓4 = habilidade + matriz ALVO de custos (§3.10, PROPOSTA)**; **perfil local implementado (§11)**
 
 > **Nota de manutenção (v0.18):** o cabeçalho e o changelog do topo estavam congelados na v0.12, enquanto o corpo já avançou até v0.17 (§3.8 modificadores v0.16, §3.9 R1 PvE v0.17, streak v0.13 em §3.3) — mudanças que entraram como conteúdo mas não ganharam bloco de changelog aqui. Esta v0.18 apenas retoma o cabeçalho e adiciona a §10; **não reconstruí retroativamente os blocos v0.13–v0.17** (a rastreabilidade deles está no `CLAUDE.md`). Reconciliar isso é um item de limpeza à parte.
+
+**Mudanças da v0.20 — persistência entre partidas: a CAMADA 1 (perfil local) está no ar.** Nenhuma regra de jogo mudou; o jogo passou a lembrar do jogador. O desenho inteiro está na **§11**; em uma frase: **o que persiste hoje é estatística descritiva no device, e rating fica reservado ao servidor.** A decisão que faz a sequência valer a pena é a §10.7 — como a conta real da Fase 5 herda o **mesmo `accountId`**, as partidas gravadas hoje já pertencem à conta de amanhã, e o "merge no primeiro login" é upload, não reconciliação de identidade.
 
 **Mudanças da v0.19 — o instrumento tinha uma 4ª armadilha, e com ela consertada o diagnóstico da Fase 3 MUDA.** Nenhuma regra de jogo foi alterada nesta versão; mudou o que sabemos sobre elas.
 
@@ -844,3 +846,64 @@ O servidor de jogo (Colyseus na Railway/Fly/Render, conforme §7) **já é** o f
 - **Apelido:** ✅ **livre, com colisões permitidas** (ok em sala privada); unicidade só se/quando houver contas (Fase 5).
 
 **Atualização v0.8:** a resposta continua "não", mas com um detalhe que o viés de confronto escondia. O melhor perfil hoje é o **flex** (38,3%), que funde como o rolador (34,1%) e usa trait **só como desempate** entre unidades de valor igual — os ~4 pp de diferença são o valor de um trait que não custa nada. A composição vencedora segue sendo uma só (poder bruto + fusão), então (b) não mudou; o que mudou é saber que o problema do trait é **preço**, não efeito. As perguntas (c) e (d) seguem abertas e dependem de playtest humano.
+
+---
+
+## 11. Persistência e pontuação (v0.20)
+
+Até a v0.19 o jogo não lembrava de nada: a sala era a partida (§10) e a partida era o mundo. Não havia motivo para abrir o app duas vezes. Esta seção decide **o que persiste, onde, e o que deliberadamente NÃO persiste ainda**.
+
+A decisão é **em duas camadas, nesta ordem** — e a ordem só é barata por causa da §10.7: a conta real da Fase 5 anexa email/OAuth ao **mesmo `accountId`** do convidado, então nada do que se grava hoje precisa ser reconciliado depois.
+
+### 11.1 Camada 1 — perfil local (IMPLEMENTADA)
+
+Uma **linha por partida terminada**, do ponto de vista de um jogador, guardada no device:
+
+```
+MatchResult = { matchId, accountId, mode, placement, rounds, modifier, comp, at }
+```
+
+- **`mode`** separa `bots` de `online`. As estatísticas dos dois **nunca se somam**: colocação média contra bot e contra humano não são a mesma grandeza, e a média das duas não significa nada. (Mesmo cuidado das armadilhas de método da Fase 3 — um número que mistura duas populações parece saudável e não mede coisa alguma.)
+- **`rounds` é quando a partida acabou PARA ELE**, não a duração total: quem é eliminado na rodada 5 não jogou as 10 rodadas que os bots levaram para decidir o 1º lugar.
+- **`comp`** é fotografada **antes** da batalha. A eliminação devolve as unidades ao pool e zera o board (`match.ts`), então depois não há o que gravar. Guarda `{unitId, stars}`, não só o id: sem a estrela o histórico teria de desenhar tudo como 1★, e num autobattler a carry 3★ costuma ser a história inteira da partida.
+- **`matchId`** (= `modo:seed`) é chave de deduplicação. A gravação é **idempotente**: o app roda em `StrictMode` (efeitos disparam duas vezes em dev) e a tela online pode reentregar a mesma visão numa reconexão.
+
+**Agregação:** `matches`, contagem por colocação, sequência atual e melhor sequência de **top-2** (num campo de 4, o corte positivo é a metade — análogo ao top-4 de 8 do TFT). O agregado é **incremental**, somado a cada partida, e por isso NÃO depende da janela do histórico: o device retém as últimas 50 linhas para exibição, mas "partidas jogadas" e "melhor sequência" continuam corretos depois da 51ª.
+
+**Momento da gravação:** exatamente quando a fase vira `'over'`, nas duas telas. Partida **abandonada** (fechar a aba antes do fim) **não grava** — um 4º lugar que o jogador não jogou é pior que dado nenhum.
+
+Onde mora: `src/core/record.ts` (tipo + agregação pura, sem DOM — mesma prateleira de `view.ts` e `actions.ts`, importável pela UI **e** pelo servidor) e `src/ui/profile.ts` (o adaptador de localStorage, que é o **único pedaço descartável** quando o servidor virar a fonte de verdade).
+
+**Onde aparece:** uma **tela própria** (`StatsScreen`), aberta por um chip discreto no canto da Home — modos em abas, os quatro números, a **distribuição de colocação**, os gatos mais jogados e a lista de partidas com a comp. Mais a linha de marco no pódio, o mesmo componente nas duas telas de partida.
+
+A distribuição existe porque **a média sozinha esconde o jogador**: 2,5 tanto pode ser "sempre 2º e 3º" quanto "metade 1º, metade 4º" — em autobattler, dois jogadores opostos com a mesma média. É a mesma razão pela qual o TFT mostra a distribuição, e não só o *average placement*.
+
+**A tela não pode confiar no histórico.** Ele sobrevive aos dados: este projeto já trocou uma leva inteira de gatos, e `unitById` **lança** em id desconhecido. Uma partida antiga apontando para um gato removido derruba a tela inteira — o filtro tem de ser aplicado **na origem**, uma vez, e não em cada lugar que lê a comp (filtrar só a lista deixa os ids mortos entrarem pelo ranking de unidades, que lê as mesmas comps; foi o que aconteceu na primeira versão).
+
+### 11.2 O que a Camada 1 deliberadamente NÃO faz: rating
+
+**Não existe rating/MMR local.** Pontuação competitiva é autoritativa: nasce no servidor ou não nasce. Um número calculado no cliente é forjável e — pior — divergiria do número do servidor no dia do login, produzindo o "seu rank mudou sozinho" que queima confiança de uma vez. Local guarda **estatística descritiva**; ranking é a Camada 2.
+
+### 11.3 Camada 2 — rating no servidor (PROPOSTA, depende do deploy)
+
+A unidade de pontuação é a **colocação**, não a vitória: num campo de 4, top-2 é positivo e 3º/4º é negativo. Duas formas, em ordem de complexidade:
+
+- tabela soma-zero: 1º +9 / 2º +3 / 3º −3 / 4º −9;
+- **Elo pareado**: cada partida vira 6 duelos (C(4,2)) com K/6 — se auto-calibra e escala melhor.
+
+**A armadilha específica deste jogo: as salas completam com bot** (§10). Rating contra bot é lixo — *a menos* que o bot tenha rating fixo, e aqui existe esse número **medido** (§7: capstone 49,6% · flex 33,1% · rolador 31,9% · streaker 20,1% · … · colecionador 6,7%), o que quase nenhum jogo tem. Ainda assim, **v1 não rateia partida com bot**; a âncora medida é a saída *se* as salas raramente encherem, não o ponto de partida.
+
+Infra: Postgres na Railway (onde o servidor já vai morar, §10.6), duas tabelas — `account` (accountId, apelido, rating, jogos) e `match_result` (a mesma linha da §11.1). **Não usar SQLite em arquivo**: container de PaaS é efêmero e o rank sumiria no primeiro redeploy.
+
+### 11.4 `match_result` como dado de balanceamento — e o aviso
+
+A tabela `match_result` é o primeiro dataset **humano** do projeto: toda a Fase 3 foi medida bot-vs-bot. Mas ele é **OBSERVACIONAL**, e portanto sujeito à **armadilha nº 1** (§3.10): winrate por trait em partida real mede o custo dos membros **e** a escolha do jogador, não o bônus. Serve para *o que as pessoas jogam* — taxa de escolha, ativação real dos breakpoints, distribuição de duração. **Não serve para causalidade**; a ablação continua sendo a régua. Registrado aqui antes de existir para não virar a 7ª armadilha.
+
+### 11.5 Migração para conta real (Fase 5)
+
+No primeiro login, as linhas locais **já têm** o `accountId` que a conta vai herdar (§10.7): o merge é upload, não reconciliação. Por isso cada linha carrega o `accountId` além do envelope — se o id do device mudar (localStorage limpo), as linhas órfãs não sobem como se fossem de outra pessoa.
+
+### 11.6 Decidido vs em aberto
+
+- ✅ **Decidido:** perfil local agora; sem rating local; bots e online separados; abandono não conta; agregado incremental (imune à janela); histórico em **tela própria**, com a Home guardando só o chip de entrada.
+- ⏳ **Em aberto (Felipe):** a forma do rating (tabela vs Elo pareado); se partida com bot entra no rating usando a âncora medida; e se a janela de 50 partidas cresce (os agregados são imunes a ela, mas "gatos mais jogados" e a lista não — os dois dizem "nas últimas N registradas").

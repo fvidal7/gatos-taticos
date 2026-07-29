@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { loadConfig, unitById } from '../../core/data.js';
+import type { CompUnit, ProfileStats } from '../../core/record.js';
+import { recordMatch } from '../profile.js';
 import { variedBot } from '../../core/bot.js';
 import { boardLimit, isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
@@ -18,6 +20,7 @@ import { UnitChip } from '../components/UnitChip.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
+import { ProfileMilestone } from '../components/Profile.js';
 
 type UiPhase =
   | { kind: 'prep' }
@@ -136,6 +139,12 @@ export function MatchScreen({ seed, onExit }: Props) {
   const [revealMod, setRevealMod] = useState(modifier.id !== 'padrao');
   // dica de onboarding atual (uma por rodada, some ao tocar)
   const [tip, setTip] = useState<Tip | null>(null);
+  // Perfil local: agregado JÁ COM esta partida, preenchido no 'over'.
+  const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
+  // Como a partida acabou PARA MIM. Latch na eliminação porque ela devolve as
+  // unidades ao pool e zera o board (match.ts), e porque a partida segue sem
+  // mim: `match.state.round` no fim é a duração dos bots, não a minha.
+  const finalRef = useRef<{ rounds: number; comp: CompUnit[] } | null>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -218,9 +227,27 @@ export function MatchScreen({ seed, onExit }: Props) {
   };
 
   // Stinger de fim de partida: fanfarra em 1º, tom de derrota caso contrário.
+  // É também o único ponto de gravação do perfil: partida abandonada (fechar a
+  // aba antes do fim) não vira um 4º lugar no histórico. A gravação é idempotente
+  // pelo matchId — este efeito roda duas vezes em dev (StrictMode).
   useEffect(() => {
     if (ui.kind !== 'over') return;
     me.placement === 1 ? sfx.victory() : sfx.loss();
+    if (me.placement === null) return;
+    const fim = finalRef.current ?? {
+      rounds: match.state.round,
+      comp: me.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars })),
+    };
+    setProfileStats(
+      recordMatch({
+        mode: 'bots',
+        seed,
+        placement: me.placement,
+        rounds: fim.rounds,
+        modifier: match.state.modifier.id,
+        comp: fim.comp,
+      }),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.kind]);
 
@@ -230,6 +257,9 @@ export function MatchScreen({ seed, onExit }: Props) {
     // rodada dizem mais respeito à batalha que vai tocar.
     const hud = hudOf(match.state.players);
     const roundBefore = match.state.round;
+    // Comp com que entro nesta batalha, guardada para o perfil: se eu for
+    // eliminado aqui, depois do act() o board já foi devolvido ao pool.
+    const compBefore = me.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars }));
     let round: RoundResult | null = null;
     const ok = act(() => {
       round = match.resolveRound(variedBot); // resolve; a loja da rodada segue comprável no playback
@@ -243,6 +273,7 @@ export function MatchScreen({ seed, onExit }: Props) {
     });
     if (!ok || round === null) return;
     const r: RoundResult = round;
+    if (r.eliminated.includes(HUMAN)) finalRef.current = { rounds: r.round, comp: compBefore };
     const mine = r.battles.find(
       (b) => b.pairing.a === HUMAN || (b.pairing.b === HUMAN && !b.pairing.ghost),
     );
@@ -481,6 +512,7 @@ export function MatchScreen({ seed, onExit }: Props) {
                   </li>
                 ))}
             </ul>
+            {profileStats && <ProfileMilestone stats={profileStats} placement={me.placement} />}
             <button className="btn btn-battle" onClick={onExit}>
               Jogar de novo
             </button>

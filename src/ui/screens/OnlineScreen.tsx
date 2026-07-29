@@ -11,7 +11,9 @@ import { computePairings, isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { LootDrop, PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import type { PlayerView } from '../../core/view.js';
+import type { CompUnit, ProfileStats } from '../../core/record.js';
 import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
+import { recordMatch } from '../profile.js';
 import { sfx } from '../sfx.js';
 import { useRemoteMatch, type ConnectIntent } from '../net/useRemoteMatch.js';
 import { PlayersBar, type PlayerHud } from '../components/PlayersBar.js';
@@ -24,6 +26,7 @@ import { UnitChip } from '../components/UnitChip.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
+import { ProfileMilestone } from '../components/Profile.js';
 
 interface Props {
   intent: ConnectIntent;
@@ -120,6 +123,15 @@ export function OnlineScreen({ intent, onExit }: Props) {
   // gato "aterrissa" no banco na entrega. `delivered` esconde o chip 'novo' até lá.
   const [loot, setLoot] = useState<{ drop: LootDrop; won: boolean } | null>(null);
   const [lootDelivered, setLootDelivered] = useState(false);
+  // Perfil local: agregado JÁ COM esta partida, preenchido no 'over'.
+  const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
+  // Tabuleiro com que entrei na última batalha. A visão chega SEMPRE pós-batalha
+  // e a eliminação zera o board (match.ts), então a comp tem de ser fotografada
+  // na preparação — depois não existe mais.
+  const compRef = useRef<CompUnit[]>([]);
+  // Como a partida acabou PARA MIM: latch na rodada que me eliminou, porque ela
+  // segue sem mim e `view.round` no fim é a duração dos outros.
+  const finalRef = useRef<{ rounds: number; comp: CompUnit[] } | null>(null);
 
   const started = rm.lobby?.started ?? false;
   const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
@@ -128,6 +140,9 @@ export function OnlineScreen({ intent, onExit }: Props) {
   useEffect(() => {
     if (!round || roundNonce === 0 || seatId === null) return;
     setPlayRound(round);
+    if (round.eliminated.includes(seatId)) {
+      finalRef.current = { rounds: round.round, comp: compRef.current };
+    }
     const mine = round.battles.find(
       (b) => b.pairing.a === seatId || (b.pairing.b === seatId && !b.pairing.ghost),
     );
@@ -152,6 +167,35 @@ export function OnlineScreen({ intent, onExit }: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
+
+  // Fotografia da comp durante a preparação — ver compRef.
+  useEffect(() => {
+    if (ui === 'prep' && me?.alive) {
+      compRef.current = me.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui, view]);
+
+  // Registro da partida no perfil local. Efeito próprio (e não dentro do 'over'
+  // acima) porque a fase e a visão chegam pelo fio em ordem não garantida: aqui
+  // ele espera a colocação existir. Idempotente pelo matchId — StrictMode dispara
+  // duas vezes em dev, e uma reconexão pode reentregar a mesma visão.
+  useEffect(() => {
+    if (ui !== 'over' || !view || seatId === null || profileStats) return;
+    const placement = view.players[seatId]?.placement;
+    if (placement === null || placement === undefined) return;
+    const fim = finalRef.current ?? { rounds: view.round, comp: compRef.current };
+    setProfileStats(
+      recordMatch({
+        mode: 'online',
+        seed: view.seed,
+        placement,
+        rounds: fim.rounds,
+        modifier: view.modifier.id,
+        comp: fim.comp,
+      }),
+    );
+  }, [ui, view, seatId, profileStats]);
 
   // Recusa do servidor → toast.
   useEffect(() => {
@@ -460,6 +504,9 @@ export function OnlineScreen({ intent, onExit }: Props) {
                   </li>
                 ))}
             </ul>
+            {profileStats && (
+              <ProfileMilestone stats={profileStats} placement={view.players[seatId!]?.placement ?? null} />
+            )}
             <button className="btn btn-battle" onClick={onExit}>Sair</button>
           </div>
         </div>

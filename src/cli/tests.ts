@@ -11,6 +11,10 @@ import { initGameData, loadConfig, loadTraits, loadUnits, resetDataCache, traitB
 import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, isPveRound, type Match } from '../core/match.js';
 import { applyAction } from '../core/actions.js';
 import { viewFor } from '../core/view.js';
+import {
+  accrue, avgPlacement, byMode, emptyStats, matchIdFor, summarize, topCount, topRate,
+  unitFrequency, wins, type MatchResult,
+} from '../core/record.js';
 import { createPool, rollShop } from '../core/shop.js';
 import { botByProfile, greedyBot, profileFor, variedBot, PROFILES } from '../core/bot.js';
 import { randomBoard } from './gen.js';
@@ -1424,6 +1428,105 @@ test('habilidade: determinismo — mesma batalha com habilidade dá eventos idê
       () => simulateBattle({ boardA, boardB }),
     );
   assert.deepEqual(JSON.parse(JSON.stringify(rodar())), JSON.parse(JSON.stringify(rodar())));
+});
+
+// ── Registro de partidas (perfil) ───────────────────────────────────────────
+let seedTeste = 0;
+const res = (placement: number, over: Partial<MatchResult> = {}): MatchResult => ({
+  matchId: matchIdFor('bots', seedTeste++),
+  accountId: 'guest_teste',
+  mode: 'bots',
+  placement,
+  rounds: 9,
+  modifier: 'padrao',
+  comp: [{ unitId: 'persa', stars: 1 }],
+  at: 0,
+  ...over,
+});
+const comp = (...ids: string[]) => ids.map((unitId) => ({ unitId, stars: 1 }));
+
+test('record: média e taxa de top-2 saem da contagem por colocação', () => {
+  const s = summarize([res(1), res(2), res(4), res(1)]);
+  assert.equal(s.matches, 4);
+  assert.deepEqual(s.byPlacement, [2, 1, 0, 1]);
+  assert.equal(wins(s), 2);
+  assert.equal(topCount(s), 3);
+  assert.equal(avgPlacement(s), (1 + 2 + 4 + 1) / 4);
+  assert.equal(topRate(s), 0.75);
+});
+
+test('record: sem partidas não há média (null, e não zero)', () => {
+  const s = emptyStats();
+  assert.equal(avgPlacement(s), null);
+  assert.equal(topRate(s), null);
+  assert.equal(s.matches, 0);
+});
+
+test('record: sequência de top-2 quebra no 3º lugar, e a melhor sobrevive', () => {
+  //           1º  2º  3º  1º  2º   → melhor = 2 (as duas primeiras), atual = 2
+  const s = summarize([res(1), res(2), res(3), res(1), res(2)]);
+  assert.equal(s.currentStreak, 2);
+  assert.equal(s.bestStreak, 2);
+  // e o 4º lugar no fim zera a atual sem tocar na melhor
+  const s2 = accrue(s, res(4));
+  assert.equal(s2.currentStreak, 0);
+  assert.equal(s2.bestStreak, 2);
+});
+
+test('record: agregado é incremental — o total não depende da janela do histórico', () => {
+  // O store guarda só as últimas N linhas, mas acumula o agregado a cada
+  // partida. Somar em duas etapas tem de dar o mesmo que somar tudo de uma vez,
+  // senão "partidas jogadas" travaria no tamanho da janela.
+  const todas = [res(3), res(1), res(2), res(4), res(1), res(1)];
+  const deUmaVez = summarize(todas);
+  const emDuasEtapas = todas.slice(3).reduce(accrue, summarize(todas.slice(0, 3)));
+  assert.deepEqual(emDuasEtapas, deUmaVez);
+});
+
+test('record: colocação inválida é ignorada e não envenena a média', () => {
+  const s = summarize([res(1), res(0), res(9), res(1.5), res(3)]);
+  assert.equal(s.matches, 2); // só o 1º e o 3º
+  assert.equal(avgPlacement(s), 2);
+});
+
+test('record: matchId separa modos com a mesma seed', () => {
+  assert.notEqual(matchIdFor('bots', 4242), matchIdFor('online', 4242));
+  assert.equal(matchIdFor('bots', 4242), matchIdFor('bots', 4242)); // estável
+});
+
+test('record: gatos mais jogados contam PARTIDAS, não casas do tabuleiro', () => {
+  const freq = unitFrequency([
+    // duas cópias do Persa numa partida (1★ + 2★, coexistem) contam como 1
+    res(1, { comp: [{ unitId: 'persa', stars: 1 }, { unitId: 'persa', stars: 2 }, { unitId: 'mau', stars: 1 }] }),
+    res(2, { comp: comp('persa') }),
+    res(3, { comp: comp('mau') }),
+    res(4, { comp: [] }),
+  ]);
+  // 'persa' foi inserido primeiro no Map, mas empate desempata por id: 'mau' vem
+  // antes. A ordem é estável, e não a de inserção.
+  assert.deepEqual(freq, [
+    { unitId: 'mau', count: 2 },
+    { unitId: 'persa', count: 2 },
+  ]);
+});
+
+test('record: gatos mais jogados ordena por frequência antes do desempate', () => {
+  const freq = unitFrequency([
+    res(1, { comp: comp('zzz_ultimo', 'persa') }),
+    res(2, { comp: comp('zzz_ultimo') }),
+  ]);
+  assert.deepEqual(freq, [
+    { unitId: 'zzz_ultimo', count: 2 }, // 2 partidas ganha do id menor com 1
+    { unitId: 'persa', count: 1 },
+  ]);
+});
+
+test('record: byMode preserva a ordem cronológica (a sequência depende dela)', () => {
+  const todas = [res(1), res(3, { mode: 'online' }), res(2), res(4, { mode: 'online' })];
+  const bots = byMode(todas, 'bots');
+  assert.deepEqual(bots.map((r) => r.placement), [1, 2]);
+  assert.equal(summarize(bots).currentStreak, 2);
+  assert.equal(summarize(byMode(todas, 'online')).currentStreak, 0);
 });
 
 // ── Runner ──────────────────────────────────────────────────────────────────
