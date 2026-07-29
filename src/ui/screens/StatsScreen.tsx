@@ -15,6 +15,7 @@ import {
   type MatchMode,
   type MatchResult,
 } from '../../core/record.js';
+import { MAX_NAME, NOME_PADRAO, getDisplayName, setDisplayName } from '../identity.js';
 import { recentResults, statsFor } from '../profile.js';
 import { UnitChip } from '../components/UnitChip.js';
 import { dec1, plural } from '../components/Profile.js';
@@ -59,6 +60,11 @@ export function StatsScreen({ onExit }: { onExit(): void }) {
     porModo.online.matches > porModo.bots.matches ? 'online' : 'bots',
   );
   const stats = porModo[mode];
+  // Apelido: este é o lugar onde o jogador pensa em si mesmo, e até aqui só o
+  // painel de online o pedia — quem joga só contra bots ficava "Convidado" sem
+  // ter onde trocar. O valor exibido é o estado local (o setter faz trim, e
+  // reler o gravado comeria o espaço no meio de "Gato Preto").
+  const [nome, setNome] = useState(getDisplayName());
   const partidas = semGatosMortos(recentResults(mode));
   const freq = unitFrequency(partidas).slice(0, 6);
   const avg = avgPlacement(stats);
@@ -72,6 +78,25 @@ export function StatsScreen({ onExit }: { onExit(): void }) {
         </button>
         <h1 className="stats-title">Histórico</h1>
       </header>
+
+      <div className="stats-ident">
+        <label className="stats-ident-l" htmlFor="stats-nome">
+          Jogando como
+        </label>
+        <input
+          id="stats-nome"
+          className="stats-ident-input"
+          placeholder={NOME_PADRAO}
+          maxLength={MAX_NAME}
+          value={nome}
+          // Grava a cada tecla: é uma string minúscula no localStorage, e salvar
+          // no blur perderia a edição de quem toca "voltar" direto.
+          onChange={(e) => {
+            setNome(e.target.value);
+            setDisplayName(e.target.value);
+          }}
+        />
+      </div>
 
       <div className="stats-tabs">
         {MODOS.map((m) => (

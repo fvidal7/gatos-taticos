@@ -10,6 +10,15 @@
 const ACCOUNT_KEY = 'gatos:accountId';
 const NAME_KEY = 'gatos:displayName';
 
+/** Limite do apelido, compartilhado por todos os campos que o editam (o painel
+ *  online e a tela de histórico) — dois lugares com o mesmo 16 solto divergem. */
+export const MAX_NAME = 16;
+
+/** Como o jogador é chamado quando não escolheu apelido. O servidor usa um
+ *  fallback DIFERENTE de propósito (`Jogador N`, por assento): num lobby de 4,
+ *  quatro "Convidado" não distinguem ninguém, e o número do assento sim. */
+export const NOME_PADRAO = 'Convidado';
+
 function safeGet(key: string): string | null {
   try {
     return localStorage.getItem(key);

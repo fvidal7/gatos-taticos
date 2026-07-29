@@ -4,7 +4,7 @@
 // O chip da Home é só o convite: o número que importa mora na StatsScreen.
 
 import { avgPlacement, wins, type ProfileStats } from '../../core/record.js';
-import { getDisplayName } from '../identity.js';
+import { NOME_PADRAO, getDisplayName } from '../identity.js';
 import { statsFor } from '../profile.js';
 
 /** Decimal com vírgula — o resto da tela é português. */
@@ -50,7 +50,7 @@ export function ProfileChip({ onOpen }: { onOpen(): void }) {
   if (total === 0) return null;
   return (
     <button className="profile-chip" onClick={onOpen}>
-      <span className="pchip-nome">{getDisplayName() || 'Convidado'}</span>
+      <span className="pchip-nome">{getDisplayName() || NOME_PADRAO}</span>
       <span className="pchip-n">{plural(total, 'partida', 'partidas')}</span>
       <span className="pchip-seta" aria-hidden="true">›</span>
     </button>

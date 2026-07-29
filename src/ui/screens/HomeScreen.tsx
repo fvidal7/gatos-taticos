@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { unitById } from '../../core/data.js';
-import { getDisplayName, setDisplayName } from '../identity.js';
+import { MAX_NAME, NOME_PADRAO, getDisplayName, setDisplayName } from '../identity.js';
 import { ProfileChip } from '../components/Profile.js';
 import type { ConnectIntent } from '../net/useRemoteMatch.js';
 
@@ -77,8 +77,8 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
             <input
               id="ol-name"
               className="ol-name-input"
-              placeholder="seu apelido"
-              maxLength={16}
+              placeholder={NOME_PADRAO}
+              maxLength={MAX_NAME}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />

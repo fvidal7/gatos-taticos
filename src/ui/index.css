@@ -1680,6 +1680,39 @@ button {
   font-size: 18px;
 }
 
+.stats-ident {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.stats-ident-l {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.stats-ident-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg-2);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.stats-ident-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.stats-ident-input::placeholder {
+  color: var(--text-dim);
+}
+
 .stats-tabs {
   display: flex;
   gap: 6px;

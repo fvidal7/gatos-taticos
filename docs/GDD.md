@@ -843,7 +843,7 @@ O servidor de jogo (Colyseus na Railway/Fly/Render, conforme §7) **já é** o f
 - **Persistência do guest:** ✅ **só localStorage.** Sem backend/DB na Fase 4; o id do convidado vive no device. Trade-off aceito: limpar o navegador ou trocar de device perde o id — curado na Fase 5 pelo upgrade para conta.
 - **Transporte de estado:** ✅ **Colyseus + broadcast de JSON simples** (estado pequeno; menos complexidade que o Colyseus Schema).
 - **Entrada na v1:** ✅ **só sala por código** — caminho mais curto para testar com gente real; matchmaking público fica para depois.
-- **Apelido:** ✅ **livre, com colisões permitidas** (ok em sala privada); unicidade só se/quando houver contas (Fase 5).
+- **Apelido:** ✅ **livre, com colisões permitidas** (ok em sala privada); unicidade só se/quando houver contas (Fase 5). **Editável em dois lugares (v0.20):** o painel de online e a tela de histórico (§11) — até a v0.20 só o painel de online o pedia, então quem jogava apenas contra bots ficava `Convidado` para sempre, sem onde trocar. O fallback do cliente (`Convidado`) e o do servidor (`Jogador N`, por assento) são **diferentes de propósito**: num lobby de 4, quatro "Convidado" não distinguem ninguém e o número do assento sim.
 
 **Atualização v0.8:** a resposta continua "não", mas com um detalhe que o viés de confronto escondia. O melhor perfil hoje é o **flex** (38,3%), que funde como o rolador (34,1%) e usa trait **só como desempate** entre unidades de valor igual — os ~4 pp de diferença são o valor de um trait que não custa nada. A composição vencedora segue sendo uma só (poder bruto + fusão), então (b) não mudou; o que mudou é saber que o problema do trait é **preço**, não efeito. As perguntas (c) e (d) seguem abertas e dependem de playtest humano.
 
