@@ -332,7 +332,8 @@ button {
   flex-shrink: 0;
 }
 
-.mute-toggle {
+.mute-toggle,
+.tips-toggle {
   flex-shrink: 0;
   font-size: 15px;
   line-height: 1;
@@ -346,8 +347,15 @@ button {
   opacity: 0.85;
 }
 
-.mute-toggle:active {
+.mute-toggle:active,
+.tips-toggle:active {
   transform: scale(0.92);
+}
+
+/* dicas desligadas: a lâmpada "apaga" (mesma linguagem do 🔇) */
+.tips-toggle.tips-off {
+  opacity: 0.4;
+  filter: grayscale(1);
 }
 
 /* ── Modificador de partida (v0.16) ── */
@@ -2560,7 +2568,12 @@ button {
 .tip-coach {
   position: fixed;
   left: 50%;
-  bottom: 150px;
+  /* ACIMA da loja, não sobre ela: com 150px o coach cobria a metade de cima dos
+     cards (custo e nome) — justo o que metade das dicas manda olhar (comprar,
+     ★↑, 🔒, loja na batalha). A loja ocupa 203px do rodapé (medido em 375×667 e
+     375×812), então 211px deixa 8px de folga; a sobreposição que sobra é a do
+     banco, a faixa mais barata de cobrir por 2 segundos. */
+  bottom: 211px;
   transform: translateX(-50%);
   z-index: 48;
   width: min(92vw, 380px);
@@ -2593,12 +2606,22 @@ button {
   color: var(--text);
 }
 
+/* "Entendi" é o que APOSENTA a dica (o resto da caixa só a esconde nesta
+   rodada), então precisa parecer botão e ter alvo de toque próprio. */
 .tip-dismiss {
   flex-shrink: 0;
   align-self: flex-end;
   font-size: 11px;
   font-weight: 800;
   color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 8px;
+  padding: 5px 8px;
+  margin: -2px -2px -2px 0;
+}
+
+.tip-dismiss:active {
+  transform: scale(0.94);
 }
 
 /* ── Scout de oponente (bottom sheet) ── */

@@ -1,5 +1,6 @@
 import { unitById } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
+import { TipsToggle } from './TipCoach.js';
 
 /**
  * O que a barra precisa de cada jogador. Um subconjunto, e não PlayerState
@@ -93,6 +94,9 @@ export function PlayersBar({ players, round, meId, onSelectPlayer, muted, onTogg
           {muted ? '🔇' : '🔊'}
         </button>
       )}
+      {/* Só aparece enquanto houver dica pendente (ou se estiverem desligadas) —
+          ver TipsToggle: espaço na barra é justamente o que falta. */}
+      <TipsToggle />
       <div className="round-badge">R{round}</div>
     </header>
   );

@@ -21,6 +21,7 @@ import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
 import { ProfileMilestone } from '../components/Profile.js';
+import { TipCoach } from '../components/TipCoach.js';
 
 type UiPhase =
   | { kind: 'prep' }
@@ -67,36 +68,6 @@ const hudOf = (players: PlayerState[]): PlayerHud[] =>
     carryUnitId: carryOf(p),
   }));
 
-// ── Onboarding: dicas contextuais, uma por rodada, vistas só uma vez. ────────
-interface Tip {
-  id: string;
-  round: number; // rodada MÍNIMA em que pode aparecer
-  text: string;
-}
-const TIPS: Tip[] = [
-  { id: 'buy', round: 1, text: 'Toque num gato da loja para comprar. Arraste até o campo para comprar e posicionar num gesto.' },
-  { id: 'traits', round: 1, text: 'Traits ativam com gatos distintos. Toque num chip para ver o bônus.' },
-  { id: 'scout', round: 2, text: 'Toque num jogador no topo para espiar o tabuleiro dele. O ⚔️ marca seu próximo oponente.' },
-  { id: 'merge', round: 3, text: 'A 2ª cópia de um gato funde sozinha (★★). O selo ★↑ na loja te avisa.' },
-];
-const TIPS_KEY = 'gatos:tips';
-function seenTips(): Set<string> {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as string[]);
-  } catch {
-    return new Set();
-  }
-}
-function markTipSeen(id: string): void {
-  try {
-    const s = seenTips();
-    s.add(id);
-    localStorage.setItem(TIPS_KEY, JSON.stringify([...s]));
-  } catch {
-    // sem persistência (modo privado etc.); a dica só não repete nesta sessão
-  }
-}
-
 interface Props {
   seed: number;
   onExit(): void;
@@ -137,8 +108,6 @@ export function MatchScreen({ seed, onExit }: Props) {
   // modificador da partida (v0.16): revelado no início e re-exibível pelo chip
   const modifier = match.state.modifier;
   const [revealMod, setRevealMod] = useState(modifier.id !== 'padrao');
-  // dica de onboarding atual (uma por rodada, some ao tocar)
-  const [tip, setTip] = useState<Tip | null>(null);
   // Perfil local: agregado JÁ COM esta partida, preenchido no 'over'.
   const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
   // Como a partida acabou PARA MIM. Latch na eliminação porque ela devolve as
@@ -197,20 +166,6 @@ export function MatchScreen({ seed, onExit }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lootRevealing]);
-
-  // Ao abrir uma prep: mostra a 1ª dica ainda não vista cuja rodada mínima já
-  // passou (uma por rodada — na dispensa some, e a próxima espera a virada).
-  useEffect(() => {
-    if (ui.kind !== 'prep') return;
-    const seen = seenTips();
-    setTip(TIPS.find((t) => t.round <= match.state.round && !seen.has(t.id)) ?? null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ui.kind, match.state.round]);
-
-  const dismissTip = () => {
-    if (tip) markTipSeen(tip.id);
-    setTip(null);
-  };
 
   // Fim do playback: o HP real volta à barra; aqui computamos o dano da rodada
   // (por jogador) para animá-lo sobre os cards e dar o haptic de quem apanhou.
@@ -590,13 +545,7 @@ export function MatchScreen({ seed, onExit }: Props) {
           <span className="modifier-reveal-desc">{modifier.desc}</span>
         </div>
       )}
-      {ui.kind === 'prep' && tip && (
-        <div className="tip-coach" onClick={dismissTip}>
-          <span className="tip-icon">💡</span>
-          <span className="tip-text">{tip.text}</span>
-          <span className="tip-dismiss">Entendi</span>
-        </div>
-      )}
+      <TipCoach round={match.state.round} active={ui.kind === 'prep'} />
       {toast && (
         <div className="toast" onClick={dismissToast}>
           {toast}

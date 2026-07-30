@@ -27,6 +27,7 @@ import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
 import { ProfileMilestone } from '../components/Profile.js';
+import { TipCoach } from '../components/TipCoach.js';
 
 interface Props {
   intent: ConnectIntent;
@@ -645,6 +646,7 @@ function RemoteMatch({
           <span className="modifier-reveal-desc">{view.modifier.desc}</span>
         </div>
       )}
+      <TipCoach round={view.round} active={ui === 'prep'} />
       {toast && (
         <div className="toast" onClick={() => setToast(null)}>{toast}</div>
       )}
