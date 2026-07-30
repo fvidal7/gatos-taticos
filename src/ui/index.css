@@ -1093,6 +1093,35 @@ button {
   flex: 1;
 }
 
+/* ── Ready-up online ("1/2 prontos", só com 2+ humanos) ── */
+
+/* contador dentro do botão Batalhar: quantos dos humanos esperados já apertaram */
+.btn-ready-count {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 22%);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums; /* 1/2 → 2/2 não muda a largura */
+  vertical-align: 1px;
+}
+
+/* eu já apertei: o botão passa a ser ESTADO (desabilitado), então precisa vencer
+   o opacity 0.4 do .btn:disabled — senão a informação fica ilegível justo quando
+   é a única coisa que o jogador tem para olhar */
+.btn-battle-ready:disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ok) 30%, var(--bg-2));
+  border: 1px solid var(--ok);
+  color: var(--ok);
+}
+
+.btn-battle-ready .btn-ready-count {
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+}
+
 /* ocupa o lugar do botão Batalhar durante o playback (loja comprável, mas a
    batalha já está rolando) */
 .shop-battle-hint {

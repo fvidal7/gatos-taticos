@@ -22,6 +22,10 @@ interface Props {
   /** loja travada: mantém as ofertas na próxima rodada (v0.15) */
   locked: boolean;
   onToggleLock(): void;
+  /** Ready-up ONLINE: quantos dos humanos esperados já apertaram Batalhar e se
+   *  EU já apertei. Só faz sentido com 2+ humanos — a offline (e o online com um
+   *  humano só, que resolve na hora) não passa nada e o botão fica como sempre. */
+  readyUp?: { count: number; total: number; mine: boolean } | null;
 }
 
 /** Bônus de renda de traits de economia em campo (Burguês). Espelha
@@ -39,7 +43,7 @@ function traitIncome(player: PlayerState): number {
 /** Loja: 3 ofertas + reroll + elixir + botão/timer de batalha (GDD §6). Fica
  *  comprável também durante a batalha (mode='battle'), mas as ofertas só trocam
  *  quando a próxima preparação começa. */
-export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode, locked, onToggleLock }: Props) {
+export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode, locked, onToggleLock, readyUp }: Props) {
   const cfg = loadConfig();
   const eco = cfg.economy;
   // Cópias 1★ que o jogador já possui de cada unidade: comprar outra funde e
@@ -158,8 +162,26 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
           ↻ {player.freeRerollsLeft > 0 ? 'grátis' : cfg.economy.rerollCost}
         </button>
         {mode === 'prep' ? (
-          <button className="btn btn-battle" onClick={onBattle}>
-            Batalhar · {secondsLeft}s
+          // Já pronto: o botão vira estado, não ação. Desabilitado de propósito —
+          // não há "despronto" no servidor, e um clique sem efeito é pior que um
+          // botão que diz que já foi. O cronômetro fica: mesmo pronto, é ele quem
+          // manda se o outro humano não apertar.
+          <button
+            className={`btn btn-battle${readyUp?.mine ? ' btn-battle-ready' : ''}`}
+            onClick={onBattle}
+            disabled={!!readyUp?.mine}
+            title={
+              readyUp
+                ? `${readyUp.count} de ${readyUp.total} jogadores prontos — a batalha começa quando todos estiverem, ou quando o tempo acabar`
+                : undefined
+            }
+          >
+            {readyUp?.mine ? 'Pronto ✓' : 'Batalhar'} · {secondsLeft}s
+            {readyUp && (
+              <span className="btn-ready-count">
+                {readyUp.count}/{readyUp.total}
+              </span>
+            )}
           </button>
         ) : (
           <span className="shop-battle-hint">em batalha…</span>

@@ -204,6 +204,7 @@ export class ArenaRoom extends Room {
       onRoundResult: (result) => this.broadcast(S2C.round, result),
       onPhase: (phase, round) => this.broadcast(S2C.phase, { phase, round }),
       onReject: (seatId, message) => this.seats[seatId]?.client?.send(S2C.reject, { message }),
+      onReady: (ready, humans) => this.broadcast(S2C.ready, { ready, humans }),
     };
   }
 

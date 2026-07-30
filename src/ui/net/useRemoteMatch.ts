@@ -15,6 +15,7 @@ import {
   type MatchAction,
   type MatchView,
   type PhaseMsg,
+  type ReadyMsg,
   type RejectMsg,
   type RoundResult,
   type SeatMsg,
@@ -37,6 +38,8 @@ export interface RemoteMatch {
   /** última ação recusada pelo servidor; `rejectNonce` muda a cada uma (toast) */
   reject: string | null;
   rejectNonce: number;
+  /** ready-up da prep atual (o "1/2 prontos"); null antes da 1ª preparação */
+  readyUp: ReadyMsg | null;
   send(action: MatchAction): void;
   ready(): void;
   start(): void;
@@ -60,6 +63,7 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
   const [roundNonce, setRoundNonce] = useState(0);
   const [reject, setReject] = useState<string | null>(null);
   const [rejectNonce, setRejectNonce] = useState(0);
+  const [readyUp, setReadyUp] = useState<ReadyMsg | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +98,7 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
             setPhase(null);
             setRound(null);
             setRoundNonce(0);
+            setReadyUp(null);
           }
           setLobby(m);
         });
@@ -112,6 +117,7 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
           setRound(m);
           setRoundNonce((n) => n + 1);
         });
+        room.onMessage(S2C.ready, (m: ReadyMsg) => setReadyUp(m));
         room.onMessage(S2C.reject, (m: RejectMsg) => {
           setReject(m.message);
           setRejectNonce((n) => n + 1);
@@ -151,5 +157,5 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
     roomRef.current = null;
   }, []);
 
-  return { status, error, seatId, lobby, view, phase, round, roundNonce, reject, rejectNonce, send, ready, start, rematch, leave };
+  return { status, error, seatId, lobby, view, phase, round, roundNonce, reject, rejectNonce, readyUp, send, ready, start, rematch, leave };
 }

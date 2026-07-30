@@ -56,9 +56,10 @@ interface Captured {
   rounds: RoundResult[];
   phases: { phase: ArenaPhase; round: number }[];
   rejects: { seatId: number; message: string }[];
+  readys: { ready: number[]; humans: number[] }[]; // ready-up publicado (o "1/2")
 }
 function makeArena(seed: number, seats: SeatInit[], prepSeconds = 30) {
-  const captured: Captured = { views: new Map(), viewCount: 0, rounds: [], phases: [], rejects: [] };
+  const captured: Captured = { views: new Map(), viewCount: 0, rounds: [], phases: [], rejects: [], readys: [] };
   const hooks: ArenaHooks = {
     onView: (seatId, view) => {
       captured.views.set(seatId, view);
@@ -67,6 +68,7 @@ function makeArena(seed: number, seats: SeatInit[], prepSeconds = 30) {
     onRoundResult: (r) => captured.rounds.push(r),
     onPhase: (phase, round) => captured.phases.push({ phase, round }),
     onReject: (seatId, message) => captured.rejects.push({ seatId, message }),
+    onReady: (ready, humans) => captured.readys.push({ ready, humans }),
   };
   const clock = new FakeClock();
   const arena = new Arena({
@@ -203,6 +205,33 @@ test('arena: ação válida na prep aplica e rebroadcasta', () => {
   arena.action(0, { type: 'reroll' }); // custa 1 elixir
   assert.equal(arena.match.state.players[0].elixir, before - 1);
   assert.ok(captured.viewCount > countBefore, 'a ação rebroadcastou as visões');
+});
+
+// ── Ready-up publicado (o contador "1/2 prontos" da prep) ────────────────────
+test('arena: o ready-up é publicado — 0/2 na prep, 1/2 ao apertar', () => {
+  const { arena, captured } = makeArena(77, [HUMAN, { accountId: 'guest-1', displayName: 'P2' }, BOT(2), BOT(3)]);
+  arena.start();
+  assert.deepEqual(captured.readys.at(-1), { ready: [], humans: [0, 1] }, 'a prep nasce 0/2');
+  arena.setReady(0);
+  assert.deepEqual(captured.readys.at(-1), { ready: [0], humans: [0, 1] }, 'um pronto → 1/2');
+  const antes = captured.readys.length;
+  arena.setReady(1);
+  // O 2/2 tem de SAIR antes de a rodada resolver: quem olha vê a conta fechar e
+  // só então a batalha (se emitíssemos depois, o último a apertar nunca veria).
+  assert.deepEqual(captured.readys[antes], { ready: [0, 1], humans: [0, 1] }, '2/2 antes do resolve');
+  assert.equal(captured.rounds.length, 1, 'todos prontos → a rodada resolveu');
+});
+
+test('arena: quem desconecta sai do DENOMINADOR do ready-up', () => {
+  const { arena, captured } = makeArena(78, [HUMAN, { accountId: 'guest-1', displayName: 'P2' }, BOT(2), BOT(3)]);
+  arena.start();
+  arena.setReady(0);
+  assert.deepEqual(captured.readys.at(-1), { ready: [0], humans: [0, 1] });
+  // O assento 1 cai: vira bot, deixa de ser esperado e a rodada resolve (o único
+  // humano restante já estava pronto). O último ready-up publicado é o 1/1.
+  arena.setConnected(1, false);
+  assert.deepEqual(captured.readys.at(-1), { ready: [0], humans: [0] }, '1/1 — o caído não é mais esperado');
+  assert.equal(captured.rounds.length, 1, 'a saída destravou o resolve');
 });
 
 test('arena: desconectar um humano faz o bot assumir o assento', () => {

@@ -12,7 +12,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Client } from 'colyseus.js';
 import { initFromDisk } from '../src/cli/node-data.js';
 import { ArenaRoom } from './room.js';
-import type { LobbyState, MatchView, PhaseMsg, RoundResult, SeatMsg } from './protocol.js';
+import type { LobbyState, MatchView, PhaseMsg, ReadyMsg, RoundResult, SeatMsg } from './protocol.js';
 
 const PORT = 2569;
 
@@ -45,6 +45,7 @@ async function main(): Promise<void> {
     lobby: null as LobbyState | null,
     phases: [] as PhaseMsg[],
     rounds: [] as RoundResult[],
+    readys: [] as ReadyMsg[],
   };
 
   let failure: unknown = null;
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
     room.onMessage('view', (m: MatchView) => (got.view = m));
     room.onMessage('phase', (m: PhaseMsg) => got.phases.push(m));
     room.onMessage('round', (m: RoundResult) => got.rounds.push(m));
+    room.onMessage('ready', (m: ReadyMsg) => got.readys.push(m));
 
     await waitUntil('assento atribuído', () => got.seat !== null);
     assert.equal(got.seat!.seatId, 0, 'primeiro a entrar é o assento 0 (host)');
@@ -67,11 +69,19 @@ async function main(): Promise<void> {
     assert.ok(got.view!.players[0].self && got.view!.players[0].shop !== undefined, 'vê a própria loja');
     assert.equal(got.view!.players[1].shop, undefined, 'não vê a loja do adversário');
 
+    // ready-up pelo fio: a prep abre 0/1 (só um humano; os bots não contam)
+    await waitUntil('ready-up publicado', () => got.readys.length >= 1);
+    assert.deepEqual(got.readys.at(-1), { ready: [], humans: [0] }, 'prep nasce 0/1');
+
     room.send('ready'); // pula a prep → resolve na hora (1 humano)
     await waitUntil('rodada resolvida', () => got.rounds.length >= 1);
     await waitUntil('fase battle', () => got.phases.some((p) => p.phase === 'battle'));
 
     assert.ok(got.rounds[0].battles.length >= 1, 'a rodada tem batalhas');
+    assert.ok(
+      got.readys.some((r) => r.ready.length === 1),
+      'o 1/1 saiu ANTES do resolve (é o que o contador da tela mostra)',
+    );
     console.log(`  ✓ transporte ok — assento ${got.seat!.seatId}, código '${got.lobby?.code}', ` +
       `${got.rounds[0].battles.length} batalha(s) na rodada ${got.rounds[0].round}`);
 

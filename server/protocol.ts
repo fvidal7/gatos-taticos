@@ -39,6 +39,7 @@ export const S2C = {
   round: 'round', // RoundResult (a todos; boards já são públicos)
   phase: 'phase', // PhaseMsg
   reject: 'reject', // RejectMsg — ação recusada pelo core
+  ready: 'ready', // ReadyMsg — quem já pulou a preparação (contador "1/2")
 } as const;
 
 export interface SeatMsg {
@@ -70,6 +71,21 @@ export interface PhaseMsg {
 
 export interface RejectMsg {
   message: string;
+}
+
+/**
+ * Ready-up da preparação: o "1/2 prontos". Estado de ORQUESTRAÇÃO (vive no
+ * Arena, não no Match), então não entra na MatchView — o core não sabe que
+ * ready-up existe.
+ *
+ * `humans` é o denominador de verdade: os assentos que o `resolve` espera, isto
+ * é humanos VIVOS E CONECTADOS. Quem cai vira bot e sai da lista (senão o
+ * contador ficaria preso em 1/2 esperando alguém que já não joga); bots nunca
+ * entram nela.
+ */
+export interface ReadyMsg {
+  ready: number[]; // assentos que já apertaram Batalhar
+  humans: number[]; // assentos esperados nesta preparação
 }
 
 // Reexportados por conveniência de quem importa o protocolo.

@@ -43,6 +43,8 @@ export interface ArenaHooks {
   onPhase(phase: ArenaPhase, round: number): void;
   /** ação recusada pelo core (fase errada, elixir insuficiente…) */
   onReject?(seatId: number, message: string): void;
+  /** ready-up: quem já apertou Batalhar e quem esta prep ainda espera (o "1/2") */
+  onReady?(ready: number[], humans: number[]): void;
 }
 
 export interface ArenaOptions {
@@ -108,6 +110,8 @@ export class Arena {
   setReady(seatId: number): void {
     if (this.phase !== 'prep') return;
     this.ready.add(seatId);
+    // Conta ANTES do resolve: quem está olhando vê o 2/2 e só então a batalha.
+    this.emitReady();
     if (this.allHumansReady()) this.resolve();
   }
 
@@ -123,6 +127,10 @@ export class Arena {
     else if (this.phase === 'prep' && p.alive) {
       this.opts.hooks.onView(seatId, this.view(seatId)); // reenvia o estado ao voltar
     }
+    // Entrar/sair mexe no DENOMINADOR (humanSeats), não só no numerador: sem
+    // reemitir, o contador de quem ficou travaria em "1/2" esperando um assento
+    // que agora é bot.
+    if (this.phase === 'prep') this.emitReady();
     // Uma saída pode ter destravado o resolve (o último humano faltante saiu).
     if (this.phase === 'prep' && this.allHumansReady()) this.resolve();
   }
@@ -134,6 +142,7 @@ export class Arena {
     this.ready.clear();
     this.broadcastViews();
     this.opts.hooks.onPhase('prep', this.match.state.round);
+    this.emitReady(); // zera o contador da prep nova (0/N)
     this.arm(this.opts.prepSeconds * 1000, () => this.resolve());
   }
 
@@ -174,6 +183,13 @@ export class Arena {
   private allHumansReady(): boolean {
     const humans = this.humanSeats();
     return humans.length > 0 && humans.every((id) => this.ready.has(id));
+  }
+
+  /** Publica o ready-up (numerador e denominador). Filtra o numerador pelos
+   *  esperados: um assento pronto que morreu/caiu não pode contar como "3/2". */
+  private emitReady(): void {
+    const humans = this.humanSeats();
+    this.opts.hooks.onReady?.(humans.filter((id) => this.ready.has(id)), humans);
   }
 
   /** Janela de replay: o maior combate da rodada + o resumo, com teto. O cliente

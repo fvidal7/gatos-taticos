@@ -152,7 +152,7 @@ function RemoteMatch({
   onRematch(): void;
 }) {
   const cfg = loadConfig();
-  const { view, seatId, phase, round, roundNonce, reject, rejectNonce } = rm;
+  const { view, seatId, phase, round, roundNonce, reject, rejectNonce, readyUp } = rm;
 
   const [ui, setUi] = useState<UiPhase>('prep');
   const [playRound, setPlayRound] = useState<RoundResult | null>(null);
@@ -417,6 +417,18 @@ function RemoteMatch({
     return { id: pr.a === seatId ? pr.b : pr.a, ghost: pr.ghost };
   })();
 
+  // Ready-up: só aparece com 2+ humanos esperados. Com um humano só (o resto
+  // bots), apertar Batalhar resolve a rodada no mesmo instante — "1/1" seria um
+  // ruído que pisca. O numerador já vem filtrado pelos esperados (Arena).
+  const readyHud =
+    readyUp && readyUp.humans.length >= 2
+      ? {
+          count: readyUp.ready.length,
+          total: readyUp.humans.length,
+          mine: seatId !== null && readyUp.ready.includes(seatId),
+        }
+      : null;
+
   // Durante o playback (antes de terminar), congela o HUD no HP de ANTES da
   // rodada: HP atual + dano da rodada (a view já é pós-batalha), e quem foi
   // eliminado ainda aparece vivo. No fim, volta ao HP real + "−N".
@@ -518,6 +530,7 @@ function RemoteMatch({
             sfx.reroll();
           }}
           onBattle={() => rm.ready()}
+          readyUp={readyHud}
           secondsLeft={secondsLeft}
           onDragStart={start}
           sellDrag={drag?.payload.kind === 'unit' ? drag.payload : null}
