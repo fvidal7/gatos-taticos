@@ -87,12 +87,12 @@ export class Arena {
 
   // ── Entradas do transporte ─────────────────────────────────────────────────
 
-  /** Ação de preparação de um jogador. Recusa fora da prep ou se o core lançar. */
+  /** Ação de um jogador. Quem valida a FASE é o core, não daqui: a loja segue
+   *  comprável durante o playback (comprar/vender/rerolar/trancar aceitam
+   *  ['prep','battle'] no actingPlayer) e só o tabuleiro é exclusivo da prep.
+   *  Duplicar a regra aqui — como um `phase !== 'prep'` global — tirava do online
+   *  a loja durante a batalha que o offline tem. Recusa = o throw do core. */
   action(seatId: number, action: MatchAction): void {
-    if (this.phase !== 'prep') {
-      this.reject(seatId, 'Ação indisponível fora da preparação');
-      return;
-    }
     try {
       applyAction(this.match, seatId, action);
     } catch (e) {

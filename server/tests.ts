@@ -162,14 +162,37 @@ test('arena: ready-up de todos os humanos resolve a rodada antes do timer', () =
   assert.equal(arena.currentPhase, 'battle');
 });
 
-test('arena: ação fora da preparação é recusada', () => {
+// A fase quem valida é o core (SHOP_PHASES em match.ts): a loja continua
+// comprável durante o playback, o tabuleiro não. Os dois testes abaixo são a
+// régua de que o servidor não duplica (nem endurece) essa regra.
+test('arena: a loja segue comprável durante a batalha (paridade com o offline)', () => {
   const { arena, captured } = makeArena(123, [HUMAN, BOT(1), BOT(2), BOT(3)]);
   arena.start();
   arena.setReady(0); // resolve → fase battle
   assert.equal(arena.currentPhase, 'battle');
+  const p = arena.match.state.players[0];
+  // O reroll custa 1 — de elixir, ou de reroll grátis se o modificador da partida
+  // (Ronrom Livre) der; o que sempre cai 1 é a soma dos dois.
+  const antes = p.elixir + p.freeRerollsLeft;
   arena.action(0, { type: 'reroll' });
+  assert.equal(captured.rejects.length, 0, 'rerolar no playback não é recusado');
+  assert.equal(p.elixir + p.freeRerollsLeft, antes - 1, 'o reroll foi aplicado');
+  arena.action(0, { type: 'setShopLock', locked: true });
+  assert.equal(p.shopLocked, true, 'trancar vale na batalha');
+  assert.equal(captured.rejects.length, 0);
+});
+
+test('arena: mexer no tabuleiro durante a batalha é recusado', () => {
+  const { arena, captured } = makeArena(123, [HUMAN, BOT(1), BOT(2), BOT(3)]);
+  arena.start();
+  arena.action(0, { type: 'buy', slot: 0 }); // uma unidade minha, na prep
+  const p = arena.match.state.players[0];
+  const uid = (p.bench[0] ?? p.board[0]?.unit)?.uid;
+  assert.ok(uid !== undefined, 'a compra na prep colocou uma unidade minha em jogo');
+  arena.setReady(0); // resolve → fase battle (o auto-preenchimento pode ter posto em campo)
+  arena.action(0, { type: 'place', uid: uid!, cell: { col: 0, row: 0 } });
   assert.equal(captured.rejects.length, 1);
-  assert.match(captured.rejects[0].message, /preparação/i);
+  assert.match(captured.rejects[0].message, /fase/i);
 });
 
 test('arena: ação válida na prep aplica e rebroadcasta', () => {
