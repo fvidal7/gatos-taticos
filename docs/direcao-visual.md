@@ -82,6 +82,21 @@ var(--text-ol)`.
 - Ordem de pintura das unidades: `zIndex = 10 + row` (local; a fileira de baixo
   fica na frente).
 
+## Densidade por altura de tela
+
+**Teste no tamanho do celular de verdade, ~360×612**, que é a área útil do
+navegador num Android comum: barra de endereço e de navegação comem ~25% da
+tela. O 375×812 do preview no computador escondia o problema. Nele, banco e
+loja somavam metade da altura do celular, e a batalha (8 fileiras) ficava com
+hex de ~26 px.
+
+- O tabuleiro fica com o que sobra, então é o **HUD que cede**. As variáveis
+  `--bench-slot`, `--bench-fig`, `--card-portrait`, `--card-fig` e
+  `--foot-icon` mudam em duas faixas: ≤780 px e ≤680 px.
+- Modificador e traits dividem **uma linha**, e ela some na batalha. Em tela
+  baixa os traits rolam para o lado em vez de quebrar.
+- Resultado em 360×612: preparação com hex de 60 px e batalha com 42 px.
+
 ## Gato em pé (`UnitFigure`)
 
 - A caixa é a **pegada no chão**. A arte (128%) sobe acima dela, com os pés na

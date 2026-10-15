@@ -19,9 +19,10 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
     - **gatos em pé** (`UnitFigure`: arte sobre base com aro na cor do custo, respiração CSS);
     - loja em **cartas-janelinha estilo carta de jogo** (faixa de cima com custo + traits só como ícone, gato grande numa ilhota de grama, nome embaixo). Reprovadas antes: gato pequeno + 2 linhas de texto de trait, e ícones sobre o retrato, que cobriam o rosto. Das 4 opções comparadas (faixa do nome / cantos de baixo / faixa de cima / trilho lateral) o Felipe escolheu a faixa de cima, aceitando ~28 px a menos de tabuleiro.
     - banco com encaixes e **cenário do quintal em SVG gerado** (`ArenaBackdrop`: céu, sol, nuvens, morros, cerca).
-  - **Duas armadilhas que a medição pegou**:
+  - **Três armadilhas que a medição pegou**:
     - (1) o raio do tabuleiro tem de sair do MENOR entre os limites de largura e altura — só pela largura, em 360×640 a caixa encolhia como item flex e as peças absolutas vazavam sobre o banco;
-    - (2) dica e toast ficam acima da loja por `--shop-h`, que a própria loja publica (ResizeObserver): número fixo voltaria a cobrir as cartas.
+    - (2) dica e toast ficam acima da loja por `--shop-h`, que a própria loja publica (ResizeObserver): número fixo voltaria a cobrir as cartas;
+    - (3) **testar em ~360×612**, a área útil do navegador no celular do Felipe — no 375×812 do preview tudo cabia, e no celular banco + loja somavam metade da tela e a batalha caía para hex de ~26 px. O HUD cede por altura (variáveis `--bench-slot`/`--card-fig`/… em faixas ≤780 e ≤680 px) e o tabuleiro fica com o que sobra.
   - **Etapa 2 FEITA (batalha)**: tabuleiro 5×8 em 2.5D (grama do meu lado, terra do inimigo; geometria comum em `src/ui/board25.ts`), gatos em pé com barra de vida e rastro.
     - Duas camadas de animação: React/CSS para o que é estado do replay; Web Animations (`src/ui/battle/fx.ts`) para os instantes, disparadas por um diretor quando o playback cruza o evento (investida e projétil 1 tick antes do golpe).
     - **Hit-stop pago de volta**: crítico e eliminação congelam relógio + animações, e depois o relógio corre até 30% mais rápido até zerar a dívida — a duração total não muda, porque o servidor online corta o replay na janela dele.
