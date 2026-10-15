@@ -17,7 +17,8 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
     - **ícones pixel art gerados em código** (`src/ui/icons/pixel.ts`: grades 16×16 + contorno automático → data URI; 22 ícones, ~4 KB gzip) no lugar dos emojis;
     - **canteiro 2.5D** de grama com lateral de terra (`hexLayout(..., squash)` achata na projeção; peças extrudadas com a face no `::before`);
     - **gatos em pé** (`UnitFigure`: arte sobre base com aro na cor do custo, respiração CSS);
-    - loja em **cartas-janelinha** (gato grande numa ilhota de grama, traits só como ícones — a 1ª versão, gato pequeno + 2 linhas de texto de trait, foi reprovada), banco com encaixes e **cenário do quintal em SVG gerado** (`ArenaBackdrop`: céu, sol, nuvens, morros, cerca).
+    - loja em **cartas-janelinha estilo carta de jogo** (faixa de cima com custo + traits só como ícone, gato grande numa ilhota de grama, nome embaixo). Reprovadas antes: gato pequeno + 2 linhas de texto de trait, e ícones sobre o retrato, que cobriam o rosto. Das 4 opções comparadas (faixa do nome / cantos de baixo / faixa de cima / trilho lateral) o Felipe escolheu a faixa de cima, aceitando ~28 px a menos de tabuleiro.
+    - banco com encaixes e **cenário do quintal em SVG gerado** (`ArenaBackdrop`: céu, sol, nuvens, morros, cerca).
   - **Duas armadilhas que a medição pegou**:
     - (1) o raio do tabuleiro tem de sair do MENOR entre os limites de largura e altura — só pela largura, em 360×640 a caixa encolhia como item flex e as peças absolutas vazavam sobre o banco;
     - (2) dica e toast ficam acima da loja por `--shop-h`, que a própria loja publica (ResizeObserver): número fixo voltaria a cobrir as cartas.

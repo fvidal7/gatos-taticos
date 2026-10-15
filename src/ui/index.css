@@ -1182,7 +1182,7 @@ button {
 
 .shop-pair-flag {
   position: absolute;
-  top: 5px;
+  top: 33px;
   right: 5px;
   z-index: 4;
   font-size: 11px;
@@ -1215,12 +1215,22 @@ button {
   filter: saturate(0.35) brightness(0.72);
 }
 
-/* custo: selo dourado com o frasco de elixir no canto */
+/* faixa de cima, estilo carta de jogo: custo à esquerda, traits (só ícone) à
+   direita. Sobre o retrato, os ícones cobriam o rosto da maioria dos gatos. */
+.shop-card-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding: 2px 3px 2px 2px;
+  background: linear-gradient(#232c5c, #18203f);
+  border-bottom: 2px solid var(--ink);
+}
+
+/* custo: selo roxo com o frasco de elixir */
 .shop-cost {
-  position: absolute;
-  top: 5px;
-  left: 5px;
-  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 1px;
@@ -1235,24 +1245,40 @@ button {
   border-radius: 9px;
 }
 
-/* o gato ocupa a carta: pisa numa ilhota de grama (o canteiro do tabuleiro em
-   miniatura, com a lateral de terra), um pouco à direita para os ícones de
-   trait não cobrirem o rosto */
+.shop-traits {
+  display: flex;
+  gap: 3px;
+}
+
+.shop-trait-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+  background: linear-gradient(color-mix(in srgb, var(--tc), #fff 22%), var(--tc));
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%);
+}
+
+/* o gato ocupa o retrato: pisa numa ilhota de grama (o canteiro do tabuleiro
+   em miniatura, com a lateral de terra). A altura é a que a arte precisa para
+   a orelha não passar por baixo da faixa de cima. */
 .shop-portrait {
   position: relative;
   flex: 1;
-  min-height: 96px;
+  min-height: 102px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0 0 9px 12px;
+  padding-bottom: 9px;
 }
 
 .shop-portrait::before {
   content: '';
   position: absolute;
-  left: 14%;
-  right: 4%;
+  left: 9%;
+  right: 9%;
   bottom: 5px;
   height: 22px;
   border-radius: 50%;
@@ -1267,29 +1293,6 @@ button {
 /* a moldura já diz o custo: na carta a base colorida do gato sai */
 .shop-card .fig-base {
   display: none;
-}
-
-/* traits só como ícone, empilhados sob o custo (o nome está no title e no
-   detalhe do trait) */
-.shop-traits {
-  position: absolute;
-  top: 27px;
-  left: 6px;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.shop-trait-icon {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  border: 1.5px solid var(--ink);
-  background: linear-gradient(color-mix(in srgb, var(--tc), #fff 22%), var(--tc));
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%), 0 2px 0 rgb(0 0 0 / 30%);
 }
 
 /* nome na faixa escura do pé da carta, com reticências se não couber
@@ -1516,11 +1519,11 @@ button {
    então é ela que cede — carta e banco menores devolvem altura ao tabuleiro */
 @media (max-height: 700px) {
   .shop-card {
-    min-height: 112px;
+    min-height: 0;
   }
 
   .shop-portrait {
-    min-height: 78px;
+    min-height: 84px;
   }
 
   .shop-portrait .fig {

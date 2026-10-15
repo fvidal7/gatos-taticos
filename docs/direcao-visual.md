@@ -105,14 +105,28 @@ Gemini só se o playtest pedir mais detalhe.
 
 ## Carta da loja
 
-A carta é uma janelinha do quintal: céu claro, o **gato grande** em pé numa
-ilhota de grama (o canteiro em miniatura) e o nome na faixa de baixo. O custo
-fica no canto de cima, e os **traits só como ícones** empilhados sob ele.
+A carta é uma janelinha do quintal, no **estilo carta de jogo**:
+
+- **faixa escura no topo**, com o custo à esquerda e os traits (só ícones) à
+  direita;
+- o **gato grande** em pé numa ilhota de grama (o canteiro em miniatura), com
+  o retrato livre — nada encosta nele;
+- o nome na faixa de baixo.
 
 A moldura interna leva a cor do custo, mas o fundo é o mesmo céu em toda
-carta: tingido pelo custo, o cinza do custo 1 lia como "desabilitada". A 1ª
-versão tinha o gato pequeno e duas linhas de texto de trait, que pesavam mais
-que ele; o Felipe achou pouco agradável.
+carta: tingido pelo custo, o cinza do custo 1 lia como "desabilitada". O
+retrato tem a altura que a arte precisa para a orelha não passar por baixo da
+faixa. A carta tem 160 px (142 px em tela baixa).
+
+**Histórico (o Felipe escolheu):**
+
+1. Gato pequeno e duas linhas de texto de trait, que pesavam mais que ele:
+   reprovada.
+2. Traits empilhados sobre o retrato: cobriam o rosto da maioria dos gatos.
+3. Quatro opções comparadas lado a lado: (A) ícones na faixa do nome, que
+   cortava nomes longos; (B) cantos de baixo, sobre a grama; (C) faixa de cima;
+   (D) trilho lateral. **Ficou a C**, a mais limpa, mesmo custando ~28 px de
+   altura do tabuleiro.
 
 ## Batalha e animação (`BattleView` + `battle/fx.ts`)
 

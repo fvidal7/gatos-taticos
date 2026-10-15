@@ -91,7 +91,7 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
   const odds = (cfg.shopOdds.find((o) => round <= o.untilRound) ?? cfg.shopOdds[cfg.shopOdds.length - 1]).odds;
   const freeReroll = player.freeRerollsLeft > 0;
   // pegada do gato na carta: com 4 ofertas (Vitrine Farta) as cartas estreitam
-  const figSize = player.shop.length >= 4 ? 58 : 74;
+  const figSize = player.shop.length >= 4 ? 54 : 68;
   return (
     <div ref={ref} className={`shop${locked ? ' shop-locked' : ''}`} data-sell>
       {sellDrag ? (
@@ -119,30 +119,34 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
                 onPointerDown={(e) => onDragStart(e, { kind: 'shop', slot, unitId })}
                 aria-label={`${def.nome}, custa ${def.custo}, ${def.traits.map(traitName).join(' e ')}`}
               >
+                {/* faixa de cima, estilo carta de jogo: custo à esquerda, traits (só
+                    ícone) à direita — nada encosta no gato. Sobre o retrato, os
+                    ícones cobriam o rosto da maioria; com o nome por extenso, duas
+                    linhas de texto pesavam mais que ele. O nome do trait está no
+                    title e no detalhe. */}
+                <div className="shop-card-top">
+                  <span className="shop-cost">
+                    <PixelIcon name="elixir" size={18} />
+                    {def.custo}
+                  </span>
+                  <span className="shop-traits">
+                    {def.traits.map((t) => (
+                      <span
+                        key={t}
+                        className="shop-trait-icon"
+                        title={traitName(t)}
+                        style={{ ['--tc']: traitColor(t) } as React.CSSProperties}
+                      >
+                        <PixelIcon name={traitIcon(t)} size={18} />
+                      </span>
+                    ))}
+                  </span>
+                </div>
                 {pair && (
                   <span className="shop-pair-flag" title="Você já tem esta unidade — comprar sobe de estrela">
                     ★↑
                   </span>
                 )}
-                <span className="shop-cost">
-                  <PixelIcon name="elixir" size={18} />
-                  {def.custo}
-                </span>
-                {/* traits só como ícone, empilhados no canto: o gato é o protagonista
-                    da carta (com o nome por extenso, duas linhas de texto pesavam
-                    mais que ele). O nome completo está no detalhe do trait. */}
-                <span className="shop-traits">
-                  {def.traits.map((t) => (
-                    <span
-                      key={t}
-                      className="shop-trait-icon"
-                      title={traitName(t)}
-                      style={{ ['--tc']: traitColor(t) } as React.CSSProperties}
-                    >
-                      <PixelIcon name={traitIcon(t)} size={18} />
-                    </span>
-                  ))}
-                </span>
                 <div className="shop-portrait">
                   <UnitFigure unitId={unitId} stars={1} sizePx={figSize} hideStars idleSeed={slot * 7 + def.custo} />
                 </div>
