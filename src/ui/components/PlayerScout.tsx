@@ -9,9 +9,9 @@ import { loadConfig } from '../../core/data.js';
 import type { PlacedUnit } from '../../core/types.js';
 import { resolveTraits } from '../../core/traits.js';
 import { traitColor } from '../traitColor.js';
-import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
+import { hexLayout, localCellCenter, radiusForWidth, HEX_CLIP } from '../hex.js';
+import { useElementWidth } from '../useElementSize.js';
 import { UnitChip } from './UnitChip.js';
-import { useElementWidth, localCellCenter } from './PrepBoard.js';
 
 interface Props {
   nome: string;

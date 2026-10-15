@@ -43,6 +43,14 @@ export function hexLayout(cols: number, rows: number, r: number, squash = 1): He
   };
 }
 
+/** Centro em px da célula LOCAL de um tabuleiro de `rowsPerSide` fileiras, com a
+ *  frente (row 0) no topo. A paridade das linhas segue a linha GLOBAL
+ *  correspondente do lado A, para o escalonamento casar com o da batalha. */
+export function localCellCenter(cell: Cell, layout: HexLayout, rowsPerSide: number): { x: number; y: number } {
+  const p = layout.center({ col: cell.col, row: rowsPerSide - 1 - cell.row });
+  return { x: p.x, y: layout.height - p.y };
+}
+
 /** Raio que faz um grid cols×rows caber numa largura em px. */
 export function radiusForWidth(widthPx: number, cols: number): number {
   return widthPx / (cols + 0.5) / Math.sqrt(3);
