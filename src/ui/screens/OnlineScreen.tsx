@@ -467,11 +467,17 @@ function RemoteMatch({
         nextOppGhost={nextOpp?.ghost ?? false}
       />
 
-      {view.modifier.id !== 'padrao' && (
-        <button className="modifier-chip" onClick={() => setRevealMod(true)} title={view.modifier.desc}>
-          <PixelIcon name="bolt" size={18} />
-          {view.modifier.nome}
-        </button>
+      {/* modificador e traits na MESMA linha; some na batalha (ver MatchScreen) */}
+      {!(ui === 'battle' && myBattle) && (
+        <div className="hud-row">
+          {view.modifier.id !== 'padrao' && (
+            <button className="modifier-chip" onClick={() => setRevealMod(true)} title={view.modifier.desc}>
+              <PixelIcon name="bolt" size={18} />
+              {view.modifier.nome}
+            </button>
+          )}
+          <TraitsPanel player={me} version={roundNonce} onSelectTrait={openTrait} />
+        </div>
       )}
 
       {ui === 'battle' && myBattle ? (
@@ -496,18 +502,15 @@ function RemoteMatch({
           onDone={() => setUi('summary')}
         />
       ) : (
-        <>
-          <TraitsPanel player={me} version={roundNonce} onSelectTrait={openTrait} />
-          <PrepBoard
-            player={me}
-            boardLimit={view.boardLimit}
-            onDragStart={start}
-            dropCell={dropCell}
-            mergeUid={mergeUid}
-            draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
-            pulseUid={pulse?.uid ?? null}
-          />
-        </>
+        <PrepBoard
+          player={me}
+          boardLimit={view.boardLimit}
+          onDragStart={start}
+          dropCell={dropCell}
+          mergeUid={mergeUid}
+          draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
+          pulseUid={pulse?.uid ?? null}
+        />
       )}
 
       <Bench

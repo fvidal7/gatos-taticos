@@ -388,11 +388,20 @@ export function MatchScreen({ seed, onExit }: Props) {
           nextOppGhost={nextOpp?.ghost ?? false}
         />
       )}
-      {modifier.id !== 'padrao' && (
-        <button className="modifier-chip" onClick={() => setRevealMod(true)} title={modifier.desc}>
-          <PixelIcon name="bolt" size={18} />
-          {modifier.nome}
-        </button>
+      {/* modificador e traits na MESMA linha: o chip sozinho comia uma linha
+          inteira, e em tela baixa cada linha é tabuleiro a menos. Na batalha a
+          linha some — o modificador já foi revelado, e o tabuleiro de 8
+          fileiras precisa da altura. */}
+      {ui.kind !== 'battle' && (
+        <div className="hud-row">
+          {modifier.id !== 'padrao' && (
+            <button className="modifier-chip" onClick={() => setRevealMod(true)} title={modifier.desc}>
+              <PixelIcon name="bolt" size={18} />
+              {modifier.nome}
+            </button>
+          )}
+          <TraitsPanel player={me} version={version} onSelectTrait={openTrait} />
+        </div>
       )}
       {ui.kind === 'battle' ? (
         <BattleView
@@ -409,18 +418,15 @@ export function MatchScreen({ seed, onExit }: Props) {
           onDone={() => setUi({ kind: 'summary', round: ui.round })}
         />
       ) : (
-        <>
-          <TraitsPanel player={me} version={version} onSelectTrait={openTrait} />
-          <PrepBoard
-            player={me}
-            boardLimit={match.boardLimit}
-            onDragStart={start}
-            dropCell={dropCell}
-            mergeUid={mergeUid}
-            draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
-            pulseUid={pulse?.uid ?? null}
-          />
-        </>
+        <PrepBoard
+          player={me}
+          boardLimit={match.boardLimit}
+          onDragStart={start}
+          dropCell={dropCell}
+          mergeUid={mergeUid}
+          draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
+          pulseUid={pulse?.uid ?? null}
+        />
       )}
       <Bench
         player={me}

@@ -90,8 +90,9 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
   // Odds da loja na faixa da rodada atual (chance de cada custo por oferta).
   const odds = (cfg.shopOdds.find((o) => round <= o.untilRound) ?? cfg.shopOdds[cfg.shopOdds.length - 1]).odds;
   const freeReroll = player.freeRerollsLeft > 0;
-  // pegada do gato na carta: com 4 ofertas (Vitrine Farta) as cartas estreitam
-  const figSize = player.shop.length >= 4 ? 54 : 68;
+  // pegada de partida do gato na carta; o tamanho real vem do CSS (--card-fig,
+  // por altura de tela, e .shop-cards-4 quando a Vitrine Farta estreita as cartas)
+  const figSize = 68;
   return (
     <div ref={ref} className={`shop${locked ? ' shop-locked' : ''}`} data-sell>
       {sellDrag ? (
@@ -103,7 +104,7 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
           </span>
         </div>
       ) : (
-        <div className="shop-cards">
+        <div className={`shop-cards${player.shop.length >= 4 ? ' shop-cards-4' : ''}`}>
           {player.shop.map((unitId, slot) => {
             if (unitId === null) {
               return <div key={slot} className="shop-card shop-card-empty" />;

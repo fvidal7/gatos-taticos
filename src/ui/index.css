@@ -34,6 +34,13 @@
     1px 1px var(--ink), -1px 1px var(--ink), 1px -1px var(--ink), -1px -1px var(--ink);
   /* altura real da loja, publicada por ela (ResizeObserver) — dica e toast ficam acima */
   --shop-h: 250px;
+  /* densidade do HUD de baixo (banco + loja), por altura de tela — as faixas
+     estão no fim da seção da loja. O tabuleiro fica com o que sobra. */
+  --bench-slot: 62px;
+  --bench-fig: 50px;
+  --card-portrait: 102px;
+  --card-fig: 68px;
+  --foot-icon: 27px;
 }
 
 * {
@@ -561,6 +568,25 @@ button {
 }
 
 /* ── Traits ── */
+
+/* linha do modificador + traits: o chip do modificador ocupava uma linha
+   inteira sozinho, e em tela baixa cada linha é tabuleiro a menos */
+.hud-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.hud-row .traits-panel {
+  flex: 1;
+  min-width: 0;
+}
+
+.hud-row .modifier-chip {
+  align-self: center;
+}
 
 .traits-panel {
   display: flex;
@@ -1098,8 +1124,8 @@ button {
 
 /* encaixe afundado: o gato espera em pé dentro dele, a cabeça pode passar da borda */
 .bench-slot {
-  width: 66px;
-  height: 66px;
+  width: var(--bench-slot);
+  height: var(--bench-slot);
   border-radius: 12px;
   border: 2px solid var(--ink);
   background: rgb(12 17 46 / 82%);
@@ -1113,6 +1139,14 @@ button {
 
 .bench-unit {
   touch-action: none;
+}
+
+/* o tamanho do gato no banco segue a densidade da tela (vence o px inline do
+   UnitFigure, que é só o tamanho de partida) */
+.bench-unit .fig {
+  width: var(--bench-fig) !important;
+  height: var(--bench-fig) !important;
+  --fs: var(--bench-fig);
 }
 
 /* ── Loja ── */
@@ -1267,7 +1301,7 @@ button {
 .shop-portrait {
   position: relative;
   flex: 1;
-  min-height: 102px;
+  min-height: var(--card-portrait);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1286,8 +1320,17 @@ button {
   box-shadow: 0 3px 0 #6e4627, 0 5px 0 rgb(0 0 0 / 16%);
 }
 
+/* o tamanho do gato na carta segue a densidade da tela; com 4 ofertas (Vitrine
+   Farta) as cartas estreitam e ele encolhe junto */
 .shop-portrait .fig {
   z-index: 1;
+  width: calc(var(--card-fig) * var(--card-k, 1)) !important;
+  height: calc(var(--card-fig) * var(--card-k, 1)) !important;
+  --fs: calc(var(--card-fig) * var(--card-k, 1));
+}
+
+.shop-cards-4 {
+  --card-k: 0.8;
 }
 
 /* a moldura já diz o custo: na carta a base colorida do gato sai */
@@ -1367,6 +1410,11 @@ button {
   display: flex;
   gap: 7px;
   align-items: stretch;
+}
+
+.shop-footer .pxi {
+  width: var(--foot-icon);
+  height: var(--foot-icon);
 }
 
 /* elixir: frasco + número grande + degraus de juros embaixo */
@@ -1515,25 +1563,184 @@ button {
   box-shadow: inset 0 0 0 1px rgb(255 200 200 / 60%), inset 0 2px 0 rgb(255 255 255 / 32%), 0 1px 0 #a51111;
 }
 
-/* telas baixas (iPhone SE, Androids 640px): a loja é o bloco mais alto da tela,
-   então é ela que cede — carta e banco menores devolvem altura ao tabuleiro */
-@media (max-height: 700px) {
+/* ── Densidade por altura de tela ─────────────────────────────────────────────
+   O tabuleiro fica com o que sobra, então é o HUD que cede, em duas faixas.
+   Medido no celular do Felipe (Android, navegador): a área útil é ~360×612,
+   porque a barra de endereço e a de navegação comem ~25% da tela. Com banco e
+   loja no tamanho de 375×812, os dois somavam metade da altura e a batalha (8
+   fileiras) ficava com hex de ~26px. A conta de cada gato cabe no retrato: a
+   arte tem 1,28× a pegada e pisa a 9% dela, mais 9px de grama embaixo. */
+@media (max-height: 780px) {
+  :root {
+    --bench-slot: 54px;
+    --bench-fig: 44px;
+    --card-portrait: 86px;
+    --card-fig: 56px;
+    --foot-icon: 24px;
+  }
+
+  .match-screen {
+    gap: 5px;
+    padding-top: 6px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .shop {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  .shop-cards {
+    gap: 6px;
+  }
+
   .shop-card {
     min-height: 0;
   }
 
-  .shop-portrait {
-    min-height: 84px;
+  .shop-name {
+    padding: 3px 5px 4px;
+    font-size: 11.5px;
   }
 
-  .shop-portrait .fig {
-    transform: scale(0.8);
-    transform-origin: 50% 100%;
+  .elixir-badge {
+    font-size: 19px;
+  }
+
+  .shop-footer .btn-battle {
+    font-size: 17px;
+  }
+}
+
+@media (max-height: 680px) {
+  :root {
+    --bench-slot: 48px;
+    --bench-fig: 40px;
+    --card-portrait: 66px;
+    --card-fig: 42px;
+    --foot-icon: 22px;
+  }
+
+  .match-screen {
+    gap: 4px;
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom));
+  }
+
+  .players-bar {
+    gap: 4px;
+  }
+
+  .player-card {
+    padding: 2px 4px 2px 2px;
+  }
+
+  .player-avatar {
+    width: 24px;
+    height: 24px;
+  }
+
+  .mute-toggle,
+  .tips-toggle,
+  .round-badge {
+    height: 28px;
+  }
+
+  .mute-toggle,
+  .tips-toggle {
+    width: 28px;
+  }
+
+  /* traits numa linha só, rolando para o lado: quebrar em duas linhas custava
+     ~30px de tabuleiro. O degradê na borda avisa que tem mais. */
+  .traits-panel {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+  }
+
+  .traits-panel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .trait-chip {
+    flex-shrink: 0;
+    font-size: 10.5px;
+  }
+
+  .trait-chip-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .bench {
+    gap: 6px;
+    padding: 0;
   }
 
   .bench-slot {
-    width: 58px;
-    height: 58px;
+    border-radius: 10px;
+  }
+
+  .shop {
+    padding: 5px;
+    gap: 4px;
+    border-radius: 14px;
+  }
+
+  .shop-cards {
+    gap: 5px;
+  }
+
+  .shop-card-top {
+    padding: 1px 2px 1px 1px;
+  }
+
+  .shop-trait-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .shop-cost {
+    font-size: 13px;
+  }
+
+  .shop-name {
+    font-size: 11px;
+    padding: 2px 4px 3px;
+  }
+
+  .shop-pair-flag {
+    top: 28px;
+  }
+
+  .odds-pill {
+    font-size: 9px;
+  }
+
+  .odds-cost {
+    width: 13px;
+    height: 13px;
+    font-size: 8px;
+  }
+
+  .shop-income {
+    font-size: 11px;
+  }
+
+  .btn-icon {
+    padding: 4px 7px;
+  }
+
+  .elixir-badge {
+    font-size: 17px;
+    padding: 2px 8px 3px 2px;
+    border-radius: 11px;
+  }
+
+  .shop-footer .btn-battle {
+    font-size: 16px;
   }
 }
 
