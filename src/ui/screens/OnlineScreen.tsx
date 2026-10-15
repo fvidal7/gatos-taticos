@@ -183,8 +183,9 @@ function RemoteMatch({
   // Juice de fusão: uid que subiu de estrela (detectado por diff entre visões).
   const [pulse, setPulse] = useState<{ uid: number; nonce: number } | null>(null);
   const prevUnitsRef = useRef<Map<number, number> | null>(null);
-  // Prêmio da rodada PvE (v0.17): revelado como caixa 📦 ao fim do playback; o
-  // gato "aterrissa" no banco na entrega. `delivered` esconde o chip 'novo' até lá.
+  // Prêmio da rodada PvE (v0.17): revelado na caixa de papelão (LootReveal) ao
+  // fim do playback; o gato "aterrissa" no banco na entrega. `delivered` esconde
+  // o gato 'novo' do banco até lá.
   const [loot, setLoot] = useState<{ drop: LootDrop; won: boolean } | null>(null);
   const [lootDelivered, setLootDelivered] = useState(false);
   // Perfil local: agregado JÁ COM esta partida, preenchido no 'over'.
@@ -638,8 +639,8 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
   // Host = menor assento conectado (mesma regra do servidor, em lobby.ts): quem
   // criou a sala pode ter saído, e a sala não pode ficar sem quem inicie.
   const isHost = conectados.length > 0 && rm.seatId === conectados[0].seatId;
-  // Revanche: a sala já jogou. O lobby volta a ser o ponto de partida; o ✓/⏳
-  // por assento mostra quem já voltou do resultado, mas nada começa sozinho —
+  // Revanche: a sala já jogou. O lobby volta a ser o ponto de partida; o visto
+  // ou a ampulheta por assento mostra quem já voltou do resultado, mas nada começa sozinho —
   // quem inicia é o anfitrião (ou a sala enche com 4 humanos).
   const revanche = lobby.matchNonce > 0;
   return (

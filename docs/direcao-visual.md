@@ -149,6 +149,47 @@ faixa. A carta tem 160 px (142 px em tela baixa).
    em escala, cada um com uma carta de cada custo. **Ficou a faixa de cima
    colorida.**
 
+## Logo e Home
+
+- **Logo** (`components/Logo.tsx`): a coleira vermelha com costura atravessa a
+  largura toda; a argola e a plaquinha de ouro em forma de peixe balançam
+  juntas, presas no topo da argola. "GATOS / TÁTICOS" vem gravado no miolo do
+  peixe, entre o olho e a cauda. SVG + CSS; o id do gradiente é único por
+  instância.
+- **Home**: o mesmo quintal da partida (`ArenaBackdrop`), não uma arte à parte.
+  O logo fica no céu e o Persa fica em pé num hex extrudado do tabuleiro, no
+  gramado. Em retrato o SVG escala pela altura, então o gramado começa a ~41%
+  dela em qualquer celular, e o canteiro sempre cai na grama.
+- O palco do mascote cabe na sobra de altura por `cqh` (container query).
+  Quando o card online abre, ele encolhe sozinho, sem regra especial.
+- Sozinha no gramado, a face verde do hex se confundia com a grama do fundo.
+  Um fio claro em cima e um contorno escuro (filtro num invólucro, porque o
+  `clip-path` cortaria a sombra) destacam a peça.
+
+## Overlays, fichas e telas de apoio
+
+Tudo é o **painel do HUD** (azul-marinho, receita gordinha) por cima do
+quintal:
+
+- **Overlays** (resumo da rodada, pódio): título numa placa de ouro presa na
+  borda de cima do card. Uma linha por batalha (`[lado A] ⚔ [lado B]`, vencedor
+  em ouro, dano com coração); pódio com medalhas 1º–4º (`.medal`, comum ao
+  pódio e ao histórico).
+- **Prêmio PvE**: a caixa de papelão é CSS. Ela cai, sacode, as abas abrem e o
+  gato sai de dentro dela (fica espiando, com a frente da caixa na frente
+  dele). Banco cheio = só poeira.
+- **Fichas** (gato, trait, scout): a casca `.sheet` sobe de baixo, com alça e
+  o quadradinho vermelho de fechar (`.btn-close`). O gato aparece na janelinha
+  da carta da loja; o trait mostra os gatos dele em pé; o scout desenha o
+  canteiro 2.5D do oponente em miniatura.
+- **Lobby, esperas de rede e histórico**: o quintal atrás do card. O código da
+  sala é grande e em ouro, porque é para ser lido em voz alta.
+- Um componente para os dois modos: `RoundSummary`, `Podium` e `LootReveal`
+  servem a partida offline e a online. O resumo online era uma cópia que tinha
+  perdido o dano e o prêmio.
+- O `UnitChip` (a moeda) saiu do jogo: toda unidade, em toda tela, é o gato em
+  pé.
+
 ## Batalha e animação (`BattleView` + `battle/fx.ts`)
 
 O tabuleiro inteiro fica em 2.5D, com a mesma geometria da preparação
@@ -179,6 +220,11 @@ Tudo segue o **relógio do replay**:
   seguida, então a duração total não muda. O servidor online dá ao replay uma
   janela fixa (maior batalha + 4 s, teto de 25 s) e corta o que passar dela.
 
+**A batalha tem contexto de empilhamento próprio** (`isolation: isolate` no
+`.battle-view`). Os z-index de dentro dela (gatos por y, números, o resultado em
+300) ficam presos ali. Soltos, eles passavam por cima da caixa do prêmio e das
+fichas (z 60), que abrem durante o playback.
+
 **Verificação com o painel do browser oculto:** sem quadro renderizado, a
 linha do tempo do documento e o `ResizeObserver` param. O replay até anda com
 o rAF trocado por `MessageChannel`, mas as animações só avançam, e o tamanho só
@@ -207,7 +253,9 @@ entre quadros. Se o playtest pedir mais vida, o próximo passo barato é
    cartas-retrato, banco com encaixes e cenário do quintal.
 2. **Batalha** (feita): tabuleiro inteiro em 2.5D, com terra do lado inimigo,
    e a animação acima.
-3. **Logo** (plaquinha de peixe), **Home** e as demais telas: overlays, sheets,
-   pódio, lobby e histórico.
+3. **Logo e demais telas** (feita): logo da plaquinha de peixe, Home de dia,
+   overlays, fichas, scout, pódio, lobby e histórico. Nenhum emoji sobra na
+   UI: tudo é ícone pixel (`icons/pixel.ts`, 33 ícones). Só a estrela ★ segue
+   como texto, em ouro com contorno.
 4. **Acabamento**: peso do PWA (fontes locais), Android fraco e
    reduced-motion.
