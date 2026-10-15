@@ -1635,7 +1635,13 @@ button {
   color: #fff;
 }
 
-/* ── Batalha ── */
+/* ── Batalha ──────────────────────────────────────────────────────────────────
+   Tabuleiro inteiro em 2.5D (a geometria da preparação), telha do meu lado e
+   ardósia do lado inimigo. A camada declarativa (posição, sono, atordoamento,
+   números, anéis) é CSS; os instantes (investida, tranco, flash, pulo, morte,
+   projétil, partículas) são Web Animations em battle/fx.ts. O BattleView põe
+   TODA animação daqui no ritmo do replay (playbackRate) e as congela juntas no
+   hit-stop — então nada aqui precisa saber da velocidade. */
 
 .battle-view {
   display: flex;
@@ -1645,104 +1651,172 @@ button {
   min-height: 0;
 }
 
-.battle-board-wrap {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-}
-
-.battle-board {
-  margin: 0 auto;
-}
-
 .battle-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .battle-title {
   flex: 1;
-  font-size: 13px;
+  min-width: 0;
+  font-size: 14px;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
 }
 
 .battle-clock {
+  flex-shrink: 0;
   font-size: 12px;
-  color: var(--text-dim);
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  box-shadow: var(--rim);
   font-variant-numeric: tabular-nums;
 }
 
+/* frenesi: o relógio vira alerta vermelho pulsando */
 .battle-frenzy {
-  color: var(--accent);
-  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(#ff6b6b, #c92a2a);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 28%);
+  animation: frenzy-pill 1s ease-in-out infinite;
+}
+
+@keyframes frenzy-pill {
+  50% { filter: brightness(1.3); }
 }
 
 .btn-mini {
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 4px 11px;
+  font-size: 13px;
+  border-radius: 9px;
+  flex-shrink: 0;
 }
 
-.battle-board .hex-enemy {
-  background: color-mix(in srgb, var(--danger) 7%, var(--bg-2));
+.battle-board-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
-.battle-unit {
+/* largura e altura vêm calculadas (BattleView), como na preparação */
+.battle-board25 {
+  position: relative;
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* ardósia do lado inimigo: a mesma peça, telha azul-acinzentada */
+.tile25.tile-slate {
+  background: linear-gradient(#2c3350, #141a2e);
+}
+
+.tile25.tile-slate::before {
+  background:
+    linear-gradient(160deg, rgb(190 210 255 / 22%), transparent 50%),
+    var(--telha) 0 0 / 12px 10px,
+    linear-gradient(#5f6d92, #3d4767);
+}
+
+.tile25.tile-slate.tile-alt::before {
+  background:
+    linear-gradient(160deg, rgb(190 210 255 / 22%), transparent 50%),
+    var(--telha) 6px 5px / 12px 10px,
+    linear-gradient(#55628a, #343d5c);
+}
+
+/* unidade: a caixa é a pegada do gato (UnitFigure). A viagem entre casas é a
+   transição de left/top; o pulo por cima dela é efeito (fx.hop). */
+.bunit {
   position: absolute;
-  z-index: 3;
-  transition: left 0.35s ease, top 0.35s ease;
   pointer-events: none;
+  transition: left 0.3s ease, top 0.3s ease;
 }
 
-/* ── Feedback de dano ── */
-
-/* flash de impacto em quem recebe dano */
-.battle-unit-hit .chip {
-  animation: hit-flash 0.22s ease-out;
-}
-@keyframes hit-flash {
-  0% {
-    filter: brightness(2.4) saturate(0.4);
-  }
-  100% {
-    filter: none;
-  }
+.bunit-dead .bhp-wrap,
+.bunit-dead .fig-base,
+.bunit-dead .bzz,
+.bunit-dead .bstars {
+  opacity: 0;
+  transition: opacity 0.2s;
 }
 
-/* lunge sutil em quem desfere o ataque */
-.battle-unit-attacking {
-  z-index: 4;
-}
-.battle-unit-attacking .chip {
-  animation: lunge 0.22s ease-out;
-}
-@keyframes lunge {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.16); }
-  100% { transform: scale(1); }
+/* barra de vida acima da cabeça: verde aliado, vermelho inimigo; o rastro
+   branco esvazia atrasado — é ele que mostra o tamanho do golpe */
+.bhp-wrap {
+  position: absolute;
+  left: 50%;
+  width: 78%;
+  min-width: 28px;
+  transform: translateX(-50%);
+  z-index: 3;
 }
 
-/* melee: micro-dash na direção do alvo (--dx/--dy = vetor unitário de tela) */
-.battle-unit-dash {
-  animation: unit-dash 0.22s ease-out;
+.bhp {
+  position: relative;
+  height: 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: #2a1430;
+  overflow: hidden;
 }
-@keyframes unit-dash {
-  0% { transform: translate(0, 0); }
-  40% { transform: translate(calc(var(--dx, 0) * 9px), calc(var(--dy, 0) * 9px)); }
-  100% { transform: translate(0, 0); }
+
+.bhp i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+}
+
+.bhp-ghost {
+  background: #fff;
+  transition: width 0.45s ease-out 0.25s;
+}
+
+.bhp-fill {
+  background: linear-gradient(#8dff99, #2fbf4a);
+  transition: width 0.1s;
+}
+
+.bunit-foe .bhp-fill {
+  background: linear-gradient(#ff9a9a, #e03131);
+}
+
+.bhp-shield {
+  background: rgb(255 255 255 / 80%);
+}
+
+.bhp-stars {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: -1px;
+  color: var(--accent);
+  text-shadow: var(--text-ol);
+  white-space: nowrap;
 }
 
 /* Arranhador: salto de entrada (GDD 3.4). A unidade é renderizada no destino
    (retaguarda inimiga); esta animação one-shot a traz da posição colocada em
    arco — agacha, estica no lançamento, pousa. --leap-dx/dy = deslocamento da
-   origem relativo ao destino, em px de tela (já espelhados por toScreen). */
-.battle-unit-leaping {
-  z-index: 6;
+   origem relativo ao destino, em px de tela (já espelhados). */
+.bunit-leap {
   animation: leap-in 0.5s cubic-bezier(0.33, 0, 0.2, 1);
 }
+
 @keyframes leap-in {
   0% { transform: translate(var(--leap-dx, 0), var(--leap-dy, 0)) scale(1.12, 0.86); }
   22% { transform: translate(calc(var(--leap-dx, 0) * 0.82), calc(var(--leap-dy, 0) * 0.72 - 20px)) scale(0.86, 1.18); }
@@ -1750,289 +1824,327 @@ button {
   100% { transform: translate(0, 0) scale(1, 1); }
 }
 
-/* poof de partículas ao morrer: nuvem que expande e some sobre a unidade */
-.death-poof {
+/* Dorminhoco: dorme apagado e respirando devagar, com os "z" subindo */
+.bunit-sleep .fig-img {
+  filter: drop-shadow(0 1.5px 0 rgb(0 0 0 / 45%)) saturate(0.5) brightness(0.78);
+  animation-duration: 2.8s;
+}
+
+.bzz {
   position: absolute;
-  inset: -10%;
-  z-index: 7;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 255 255 / 55%) 0%, rgb(200 190 230 / 35%) 40%, transparent 70%);
-  pointer-events: none;
-  animation: death-poof 0.5s ease-out forwards;
-}
-@keyframes death-poof {
-  0% { opacity: 0.9; transform: scale(0.4); }
-  100% { opacity: 0; transform: scale(1.7); }
+  right: 6%;
+  bottom: 118%;
+  z-index: 4;
 }
 
-/* frenesi (últimos segundos): vinheta pulsante avermelhada na arena inteira */
-.board-frenzy::after {
-  content: '';
+.bzz i {
   position: absolute;
-  inset: 0;
-  z-index: 15;
-  pointer-events: none;
-  box-shadow: inset 0 0 40px 6px color-mix(in srgb, var(--danger) 45%, transparent);
-  animation: frenzy-pulse 1s ease-in-out infinite;
-}
-@keyframes frenzy-pulse {
-  0%, 100% { box-shadow: inset 0 0 30px 4px color-mix(in srgb, var(--danger) 30%, transparent); }
-  50% { box-shadow: inset 0 0 46px 8px color-mix(in srgb, var(--danger) 55%, transparent); }
-}
-
-/* Dorminhoco: adormecido (esmaecido + Zzz) e o flash ao despertar */
-.battle-unit-sleeping .chip {
-  filter: saturate(0.5) brightness(0.75);
+  left: 0;
+  bottom: 0;
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ece8ff;
+  text-shadow: var(--text-ol);
+  opacity: 0;
+  animation: bzz 2.4s linear infinite;
 }
 
-.sleep-zzz {
+.bzz i:nth-child(2) { animation-delay: 0.8s; }
+.bzz i:nth-child(3) { animation-delay: 1.6s; }
+
+@keyframes bzz {
+  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(12px, -26px) scale(1.25); opacity: 0; }
+}
+
+/* atordoada: age nada, mas leva dano cheio — cinza + estrelinhas em órbita
+   (visual distinto do sono, que protege) */
+.bunit-stun .fig-img {
+  filter: drop-shadow(0 1.5px 0 rgb(0 0 0 / 45%)) grayscale(0.65) brightness(0.85);
+}
+
+.bstars {
   position: absolute;
-  top: -18%;
-  right: -6%;
-  font-size: 15px;
-  z-index: 6;
-  animation: zzz-bob 1.6s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes zzz-bob {
-  0%, 100% { transform: translateY(0); opacity: 0.85; }
-  50% { transform: translateY(-3px); opacity: 1; }
+  left: 50%;
+  bottom: 120%;
+  z-index: 4;
 }
 
-.battle-unit-waking .chip {
-  animation: wake-burst 0.4s ease-out;
-}
-@keyframes wake-burst {
-  0% { transform: scale(1.35); filter: brightness(2.2); }
-  100% { transform: scale(1); filter: none; }
-}
-
-/* ── Habilidades de trait (GDD §3.10.4) ─────────────────────────────────────
-   A UI só renderiza os eventos 'ability' / 'stun' / 'revive' e o crítico que
-   vem marcado no 'attack'. Nada aqui recalcula regra (regra nº 1). */
-
-/* anel que expande na conjuradora, na cor do trait (--tc) */
-.ability-ring {
+.bstars i {
   position: absolute;
-  z-index: 9;
-  border-radius: 50%;
-  border: 2px solid var(--tc, var(--accent));
-  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--tc, var(--accent)) 45%, transparent);
-  pointer-events: none;
-  animation: ability-ring 0.6s ease-out forwards;
-}
-@keyframes ability-ring {
-  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.3); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffd84d;
+  text-shadow: var(--text-ol);
+  animation: bstar-orbit 1s linear infinite;
 }
 
-/* nome da habilidade — 1× por trait/lado/disparo (o replay dedupe) */
-.ability-name {
-  position: absolute;
-  z-index: 12;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 800;
-  padding: 2px 8px;
-  border-radius: 999px;
-  color: var(--tc, var(--accent));
-  background: color-mix(in srgb, var(--tc, var(--accent)) 14%, rgb(10 8 20 / 82%));
-  border: 1px solid color-mix(in srgb, var(--tc, var(--accent)) 55%, transparent);
-  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
-  pointer-events: none;
-  animation: ability-name 1s ease-out forwards;
-}
-@keyframes ability-name {
-  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.9); }
-  16% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  70% { opacity: 1; transform: translate(-50%, -6px) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -14px) scale(1); }
+.bstars i:nth-child(2) { animation-delay: -0.33s; }
+.bstars i:nth-child(3) { animation-delay: -0.66s; }
+
+@keyframes bstar-orbit {
+  0% { transform: translate(-50%, -50%) translate(16px, 0) scale(1); }
+  25% { transform: translate(-50%, -50%) translate(0, 5px) scale(1.2); }
+  50% { transform: translate(-50%, -50%) translate(-16px, 0) scale(1); }
+  75% { transform: translate(-50%, -50%) translate(0, -5px) scale(0.75); }
+  100% { transform: translate(-50%, -50%) translate(16px, 0) scale(1); }
 }
 
-/* quem a habilidade pegou brilha na cor do trait (--ac). Vem DEPOIS do
-   hit-flash de propósito: quando os dois acontecem, o colorido (que diz o
-   PORQUÊ do dano) vence o branco genérico. */
-.battle-unit-touched .chip {
+/* quem a habilidade pegou brilha na cor do trait (--ac) — o colorido diz o
+   PORQUÊ do dano, o flash branco do golpe só diz que doeu */
+.bunit-touched .fig {
   animation: ability-touch 0.45s ease-out;
 }
+
 @keyframes ability-touch {
   0% { filter: drop-shadow(0 0 9px var(--ac, var(--accent))) brightness(1.6) saturate(1.3); }
   100% { filter: none; }
 }
 
-/* atordoada: age nada, mas leva dano cheio — cinza + estrelinhas girando */
-.battle-unit-stunned .chip {
-  filter: grayscale(0.65) brightness(0.85);
-}
-.stun-swirl {
-  position: absolute;
-  top: -20%;
-  left: 50%;
-  font-size: 14px;
-  z-index: 6;
-  pointer-events: none;
-  animation: stun-spin 0.9s linear infinite;
-}
-@keyframes stun-spin {
-  0% { transform: translateX(-50%) rotate(0deg) scale(1); }
-  50% { transform: translateX(-50%) rotate(180deg) scale(1.14); }
-  100% { transform: translateX(-50%) rotate(360deg) scale(1); }
-}
-
-/* Bênção de Bastet: a unidade volta — clarão dourado e pop de entrada */
-.battle-unit-reviving .chip {
-  animation: revive-in 0.7s ease-out;
-}
-@keyframes revive-in {
-  0% { opacity: 0.25; transform: scale(0.5); filter: brightness(3) saturate(0.3); }
-  55% { opacity: 1; transform: scale(1.16); filter: brightness(1.7); }
-  100% { opacity: 1; transform: scale(1); filter: none; }
-}
+/* Bênção de Bastet: halo dourado atrás de quem volta */
 .revive-halo {
   position: absolute;
-  inset: -20%;
-  z-index: 5;
+  left: -35%;
+  right: -35%;
+  bottom: -10%;
+  height: 170%;
+  z-index: -1;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 246 205 / 62%) 0%, rgb(120 220 210 / 32%) 45%, transparent 72%);
+  background: radial-gradient(circle, rgb(255 246 205 / 65%) 0%, rgb(255 210 90 / 32%) 45%, transparent 72%);
   pointer-events: none;
   animation: revive-halo 0.7s ease-out forwards;
 }
+
 @keyframes revive-halo {
   0% { opacity: 0; transform: scale(0.3); }
   35% { opacity: 1; transform: scale(1.05); }
   100% { opacity: 0; transform: scale(1.55); }
 }
 
-/* golpe crítico (Emboscada): clarão dourado em quem levou */
-.battle-unit-crit .chip {
-  animation: crit-flash 0.3s ease-out;
-}
-@keyframes crit-flash {
-  0% { transform: scale(1.12); filter: brightness(3) saturate(1.6) drop-shadow(0 0 10px #ffd76a); }
-  100% { transform: scale(1); filter: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .battle-unit-hit .chip,
-  .battle-unit-attacking .chip,
-  .battle-unit-dash,
-  .battle-unit-leaping,
-  .sleep-zzz,
-  .battle-unit-waking .chip,
-  .battle-unit-touched .chip,
-  .battle-unit-crit .chip,
-  .battle-unit-reviving .chip,
-  .stun-swirl,
-  .board-frenzy::after,
-  .chip-pulse,
-  .chip-burst {
-    animation: none;
-  }
-  .stun-swirl { transform: translateX(-50%); }
-  .death-poof { animation: death-poof-fade 0.5s ease-out forwards; }
-  /* o anel e o halo viram só um fade: a informação (quem, de qual trait) fica */
-  .ability-ring { animation: ability-static 0.6s ease-out forwards; transform: translate(-50%, -50%); }
-  .revive-halo { animation: ability-static 0.7s ease-out forwards; }
-  .ability-name { animation: ability-static 1s ease-out forwards; transform: translateX(-50%); }
-}
-@keyframes ability-static {
-  0% { opacity: 1; }
-  70% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes death-poof-fade {
-  0% { opacity: 0.7; }
-  100% { opacity: 0; }
-}
-
-/* Sinal de time na batalha: a barra de vida é colorida por lado (aliado verde
-   /--ok por padrão, inimigo vermelho/--danger) para ler aliado/inimigo de
-   relance mesmo com sprites idênticos frente a frente. */
-.battle-foe .chip-hpbar-fill {
-  background: var(--danger);
-}
-
-/* Tracer de ataque à distância (Caçadores, alcance > 1): raio que some. Cor
-   por time via --tc (aliado --ok / inimigo --danger), igual à barra de vida. */
-.tracer {
+/* frenesi (últimos segundos): vinheta pulsante avermelhada na arena inteira */
+.board-frenzy::after {
+  content: '';
   position: absolute;
-  height: 2px;
-  transform-origin: left center;
-  background: linear-gradient(90deg, transparent, var(--tc, var(--accent)));
-  border-radius: 2px;
-  z-index: 8;
+  inset: -6px;
+  z-index: 250;
   pointer-events: none;
-  animation: tracer-fade 0.28s ease-out forwards;
-}
-@keyframes tracer-fade {
-  from { opacity: 0.9; }
-  to { opacity: 0; }
+  border-radius: 14px;
+  box-shadow: inset 0 0 40px 6px color-mix(in srgb, var(--danger) 45%, transparent);
+  animation: frenzy-pulse 1s ease-in-out infinite;
 }
 
+@keyframes frenzy-pulse {
+  0%, 100% { box-shadow: inset 0 0 30px 4px color-mix(in srgb, var(--danger) 30%, transparent); }
+  50% { box-shadow: inset 0 0 46px 8px color-mix(in srgb, var(--danger) 55%, transparent); }
+}
+
+/* ── Habilidades de trait (GDD §3.10.4) ─────────────────────────────────────
+   A UI só renderiza os eventos 'ability' / 'stun' / 'revive' e o crítico que
+   vem marcado no 'attack'. Nada aqui recalcula regra (regra nº 1). */
+
+/* anel que se abre NO CHÃO da conjuradora (elipse, como a cena), na cor do
+   trait; z-index abaixo dos gatos (10+y) e acima das peças */
+.ability-ring {
+  position: absolute;
+  z-index: 5;
+  border-radius: 50%;
+  border: 3px solid var(--tc, var(--accent));
+  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--tc, var(--accent)) 50%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--tc, var(--accent)) 40%, transparent);
+  pointer-events: none;
+  animation: ability-ring 0.6s ease-out forwards;
+}
+
+@keyframes ability-ring {
+  0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.3); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.1); }
+}
+
+/* nome da habilidade — 1× por trait/lado/disparo (o replay dedupe): selo na
+   cor do trait, com o contorno de peça */
+.ability-name {
+  position: absolute;
+  z-index: 210;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 4px 9px;
+  border-radius: 999px;
+  color: #fff;
+  background: linear-gradient(var(--tc, var(--accent)), color-mix(in srgb, var(--tc, var(--accent)) 60%, #000));
+  border: 2px solid var(--ink);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%), 0 2px 0 rgb(0 0 0 / 40%);
+  text-shadow: var(--text-ol);
+  pointer-events: none;
+  animation: ability-name 1s ease-out forwards;
+}
+
+@keyframes ability-name {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.85); }
+  16% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+  26% { transform: translate(-50%, 0) scale(1); }
+  70% { opacity: 1; transform: translate(-50%, -6px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -14px) scale(1); }
+}
+
+/* números de dano/cura: Fredoka com contorno — estouram e sobem */
 .floaty {
   position: absolute;
-  z-index: 10;
-  transform: translateX(-50%);
-  font-size: 13px;
-  font-weight: 800;
+  z-index: 200;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: var(--text-ol), 0 2px 0 var(--ink);
   pointer-events: none;
-  animation: floaty-rise 0.8s ease-out forwards;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
-}
-
-.floaty-dmg {
-  color: #ff9d6c;
+  animation: floaty-pop 0.8s ease-out forwards;
 }
 
 .floaty-heal {
-  color: var(--ok);
+  color: #8dff99;
 }
 
-/* dano crítico (Emboscada): maior e dourado — o número diz que algo especial
-   aconteceu sem precisar de um segundo rótulo na tela */
+/* crítico (Emboscada): maior, dourado e com rótulo — o número diz que algo
+   especial aconteceu */
 .floaty-crit {
-  color: #ffd76a;
-  font-size: 18px;
-  text-shadow: 0 0 8px rgb(255 190 80 / 70%), 0 1px 3px rgb(0 0 0 / 85%);
+  color: #ffd84d;
+  font-size: 22px;
 }
 
-@keyframes floaty-rise {
-  from {
-    opacity: 1;
-    translate: 0 0;
-  }
-  to {
-    opacity: 0;
-    translate: 0 -22px;
-  }
+.floaty-crit::before {
+  content: 'CRÍTICO!';
+  display: block;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #fff;
+  margin-bottom: 1px;
 }
 
+@keyframes floaty-pop {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(0.4); }
+  15% { opacity: 1; transform: translate(-50%, -4px) scale(1.3); }
+  32% { transform: translate(-50%, -8px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -26px) scale(1); }
+}
+
+/* camada dos efeitos imperativos (fx.ts): partículas, projéteis, riscos, "!" */
+.bfx {
+  position: absolute;
+  inset: 0;
+  z-index: 220;
+  pointer-events: none;
+}
+
+.bfx-px,
+.bfx-proj,
+.bfx-slash,
+.bfx-bang {
+  position: absolute;
+  display: block;
+  font-style: normal;
+}
+
+.bfx-proj {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+
+.bfx-slash {
+  width: 4px;
+  height: 40px;
+  border-radius: 3px;
+  background: linear-gradient(#fff, #ffc2d1);
+  box-shadow: 0 0 6px #fff;
+  transform-origin: 50% 0;
+}
+
+.bfx-bang {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffd84d;
+  text-shadow: var(--text-ol), 0 2px 0 var(--ink);
+}
+
+/* resultado: palavra grande com contorno que estoura, e o Continuar */
 .battle-result {
   position: absolute;
   inset: 0;
-  z-index: 20;
+  z-index: 300;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  background: rgb(10 6 24 / 55%);
-  font-size: 30px;
-  font-weight: 900;
+  gap: 14px;
+  background: radial-gradient(ellipse at 50% 50%, rgb(10 8 30 / 50%), rgb(10 8 30 / 78%));
+  border-radius: 12px;
+}
+
+.battle-result-text {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 3px 0 var(--ink), -3px 0 var(--ink), 0 3px var(--ink), 0 -3px var(--ink), 2px 2px var(--ink),
+    -2px 2px var(--ink), 2px -2px var(--ink), -2px -2px var(--ink), 0 6px 0 var(--ink);
+  animation: result-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
 .battle-win {
-  color: var(--ok);
+  color: #8dff99;
 }
 
 .battle-loss {
-  color: var(--danger);
+  color: #ff8a8a;
+}
+
+@keyframes result-pop {
+  0% { opacity: 0; transform: scale(0.3); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 .battle-result .btn {
-  flex: 0 0 auto;
-  font-size: 14px;
-  padding: 10px 28px;
+  font-size: 16px;
+  padding: 10px 30px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bunit-leap,
+  .bunit-touched .fig,
+  .board-frenzy::after,
+  .battle-frenzy,
+  .bstars i,
+  .bzz i,
+  .battle-result-text {
+    animation: none;
+  }
+  .bzz i,
+  .bstars i { opacity: 1; position: relative; display: inline-block; transform: none; }
+  .floaty { animation: floaty-fade 0.8s ease-out forwards; }
+  .ability-ring { animation: ability-static 0.6s ease-out forwards; transform: translate(-50%, -50%); }
+  .revive-halo { animation: ability-static 0.7s ease-out forwards; }
+  .ability-name { animation: ability-static 1s ease-out forwards; transform: translateX(-50%); }
+}
+
+@keyframes floaty-fade {
+  0% { opacity: 1; transform: translate(-50%, -8px); }
+  70% { opacity: 1; transform: translate(-50%, -8px); }
+  100% { opacity: 0; transform: translate(-50%, -8px); }
+}
+
+@keyframes ability-static {
+  0% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* ── Overlays (resumo de rodada / fim) ── */

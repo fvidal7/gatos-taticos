@@ -1,32 +1,32 @@
 // ── Playback da batalha (GDD §5): a UI só anima BattleEvent[]. ──────────────
 // O resultado já foi resolvido pelo core; aqui reconstruímos o estado visual
 // tick a tick (reprocessando os eventos até o tick atual — barato e puro) e
-// avançamos com requestAnimationFrame a 10 ticks/s (1× ou 2×).
-// Tabuleiro completo 5×8 em coordenadas GLOBAIS; o lado do jogador é
-// espelhado apenas em PIXELS para ficar embaixo.
+// avançamos num relógio próprio a 10 ticks/s (1× ou 2×).
+// Tabuleiro completo 5×8 em coordenadas GLOBAIS, em 2.5D (a mesma geometria da
+// preparação, board25.ts); o lado do jogador é espelhado só em PIXELS, para
+// ficar embaixo — telha do meu lado, ardósia do lado inimigo.
+//
+// Duas camadas de animação:
+//  - declarativa (React + CSS): posição, sono, atordoamento, números, anéis de
+//    habilidade — estado que se lê do replay num tick qualquer;
+//  - imperativa (Web Animations, battle/fx.ts): o que é INSTANTE — investida,
+//    tranco, flash, pulo, morte, projétil, partículas. Dispara quando o playback
+//    CRUZA o evento (como os sons) e nunca recalcula regra.
+// Tudo anda no mesmo relógio: a velocidade vira playbackRate de toda animação
+// do tabuleiro, e o hit-stop congela relógio e animações juntos. O congelamento
+// é PAGO de volta (o relógio corre um pouco mais rápido em seguida), então a
+// duração total da batalha não muda — o servidor online dá uma janela fixa.
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadConfig, unitById } from '../../core/data.js';
-import { hexLayout, radiusForWidth, HEX_CLIP } from '../hex.js';
-import type { BattleResult, Cell, Side } from '../../core/types.js';
+import { hexLayout, radiusForWidth } from '../hex.js';
+import { BOARD_SQUASH, DEPTH_PER_R, FIG_PER_HEXW, figBox, heightPerR, tileStyle } from '../board25.js';
+import { useElementSize } from '../useElementSize.js';
+import type { BattleEvent, BattleResult, Cell, Side } from '../../core/types.js';
 import { sfx } from '../sfx.js';
 import { abilityName, traitColor } from '../traitColor.js';
-import { UnitChip } from './UnitChip.js';
-
-function useElementSize<T extends HTMLElement>(): [React.RefObject<T | null>, { w: number; h: number }] {
-  const ref = useRef<T>(null);
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight });
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, size];
-}
+import * as fx from '../battle/fx.js';
+import { UnitFigure } from './UnitFigure.js';
 
 interface UnitVis {
   idx: number;
@@ -39,54 +39,49 @@ interface UnitVis {
   shield: number;
   alive: boolean;
   deadAt: number | null;
-  hitAt: number | null; // último tick em que recebeu dano
-  attackingAt: number | null; // último tick em que desferiu ataque
-  attackTargetIdx: number | null; // alvo do último ataque (dash direcional do melee)
   sleepUntilTick: number; // Dorminhoco: dorme até este tick (0 = não dorme)
-  wokeAt: number | null; // tick em que acordou (para o flash de despertar)
   fromCell: Cell | null; // Arranhador: célula de origem do salto (null = não saltou)
   stunUntilTick: number; // habilidade: atordoada até este tick (0 = livre)
   revivedAt: number | null; // tick em que ressuscitou (Bênção de Bastet)
-  critHitAt: number | null; // último tick em que levou um golpe crítico
 }
 
 interface Floaty {
   key: string;
   idx: number; // unidade onde o número aparece
-  t: number;
   text: string;
   kind: 'dmg' | 'heal' | 'crit';
 }
 
-// Disparo de habilidade de trait (evento 'ability'): anel na conjuradora, na
-// cor do trait. `label` marca o disparo que ganha o nome da habilidade — um por
-// trait/lado/tick, senão os 3 portadores de um bando escreveriam o mesmo nome
-// três vezes em cima do outro.
+// Disparo de habilidade de trait (evento 'ability'): anel no chão da
+// conjuradora, na cor do trait. `label` marca o disparo que ganha o nome da
+// habilidade — um por trait/lado/tick, senão os 3 portadores de um bando
+// escreveriam o mesmo nome três vezes em cima do outro.
 interface Cast {
   key: string;
   traitId: string;
-  t: number;
   cell: Cell; // célula da conjuradora NO MOMENTO do disparo (ela pode andar depois)
   label: boolean;
 }
 
-// Raio (tracer) de um ataque à distância: da célula do atacante à do alvo.
-interface Shot {
-  key: string;
-  from: Cell;
-  to: Cell;
-  t: number;
-  side: Side; // lado do atacante → cor do tracer por time (aliado/inimigo)
-}
-
-// Janela (em ticks) em que uma unidade fica "reagindo" a um ataque dado/recebido.
-const REACT_TICKS = 2;
-// Janela em que o tracer de um ataque à distância fica visível.
-const SHOT_TICKS = 3;
 // Janela do anel/nome de uma habilidade disparada.
 const CAST_TICKS = 10;
 // Janela do brilho em quem a habilidade pegou.
 const TOUCH_TICKS = 4;
+// Janela dos números de dano/cura.
+const FLOATY_TICKS = 8;
+// Quanto a arte da fileira do fundo sobe acima do tabuleiro (em pegadas) — menos
+// que na preparação: em cima está só o cabeçalho da batalha.
+const PAD_TOP_PER_FIG = 0.7;
+// Hit-stop: congela no crítico e na eliminação (golpe normal não: são dezenas
+// por batalha e somariam segundos).
+const FREEZE_CRIT_MS = 110;
+const FREEZE_KILL_MS = 70;
+// Depois de um congelamento, o relógio corre até 30% mais rápido até pagar o
+// tempo parado — a duração total da batalha fica a mesma.
+const REPAY_RATE = 0.3;
+// Cor do projétil por time.
+const SHOT_ALLY = '#ffd84d';
+const SHOT_FOE = '#ff7070';
 
 function replayTo(
   result: BattleResult,
@@ -94,18 +89,15 @@ function replayTo(
 ): {
   units: Map<number, UnitVis>;
   floaties: Floaty[];
-  shots: Shot[];
   casts: Cast[];
   touched: Map<number, { t: number; traitId: string }>;
 } {
   const units = new Map<number, UnitVis>();
   const floaties: Floaty[] = [];
-  const shots: Shot[] = [];
   const casts: Cast[] = [];
   // idx → disparo mais recente que o afetou (para o brilho na cor do trait)
   const touched = new Map<number, { t: number; traitId: string }>();
   const labeled = new Set<string>();
-  const FLOATY_TICKS = 8;
   // O índice do evento desempata as chaves de React: (tick, atacante, alvo) NÃO
   // é único desde que as habilidades entraram — uma unidade pode acertar o
   // mesmo alvo por ataque normal e por AoE no mesmo tick. Como o replay
@@ -127,46 +119,24 @@ function replayTo(
         shield: e.shield,
         alive: true,
         deadAt: null,
-        hitAt: null,
-        attackingAt: null,
-        attackTargetIdx: null,
         sleepUntilTick: e.sleepUntilTick,
-        wokeAt: null,
         fromCell: e.fromCell ?? null,
         stunUntilTick: 0,
         revivedAt: null,
-        critHitAt: null,
       });
-    } else if (e.type === 'wake') {
-      units.get(e.idx)!.wokeAt = e.t;
     } else if (e.type === 'move') {
       units.get(e.idx)!.cell = e.to;
     } else if (e.type === 'attack') {
       const u = units.get(e.target)!;
       u.hp = e.targetHp;
       u.shield = e.targetShield;
-      u.hitAt = e.t;
-      if (e.crit) u.critHitAt = e.t;
-      const attacker = units.get(e.idx)!;
-      attacker.attackingAt = e.t;
-      attacker.attackTargetIdx = e.target;
       if (tick - e.t < FLOATY_TICKS) {
-        floaties.push({
-          key: `a${ei}`,
-          idx: e.target,
-          t: e.t,
-          text: `-${e.dmg}`,
-          kind: e.crit ? 'crit' : 'dmg',
-        });
-      }
-      // atacante à distância desenha um tracer até o alvo, na cor do seu time
-      if (tick - e.t < SHOT_TICKS && unitById(attacker.unitId).alcance > 1) {
-        shots.push({ key: `s${ei}`, from: attacker.cell, to: u.cell, t: e.t, side: attacker.side });
+        floaties.push({ key: `a${ei}`, idx: e.target, text: `-${e.dmg}`, kind: e.crit ? 'crit' : 'dmg' });
       }
     } else if (e.type === 'heal') {
       units.get(e.idx)!.hp = e.hp;
       if (tick - e.t < FLOATY_TICKS) {
-        floaties.push({ key: `h${ei}`, idx: e.idx, t: e.t, text: `+${e.amount}`, kind: 'heal' });
+        floaties.push({ key: `h${ei}`, idx: e.idx, text: `+${e.amount}`, kind: 'heal' });
       }
     } else if (e.type === 'death') {
       const u = units.get(e.idx)!;
@@ -194,18 +164,15 @@ function replayTo(
         const lk = `${e.t}|${e.traitId}|${caster.side}`;
         const label = !labeled.has(lk);
         if (label) labeled.add(lk);
-        casts.push({
-          key: `c${ei}`,
-          traitId: e.traitId,
-          t: e.t,
-          cell: { ...caster.cell },
-          label,
-        });
+        casts.push({ key: `c${ei}`, traitId: e.traitId, cell: { ...caster.cell }, label });
       }
     }
   }
-  return { units, floaties, shots, casts, touched };
+  return { units, floaties, casts, touched };
 }
+
+/** Altura (em pegadas) do topo da arte acima do pé da caixa — ver .fig-img. */
+const artTop = (stars: number) => (stars >= 3 ? 1.59 : stars === 2 ? 1.47 : 1.37);
 
 interface Props {
   result: BattleResult;
@@ -220,12 +187,17 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
   const cfg = loadConfig();
   const { cols, rows } = cfg.grid;
   const tps = cfg.battle.ticksPerSecond;
-  const [ref, size] = useElementSize<HTMLDivElement>();
+  const [wrapRef, size] = useElementSize<HTMLDivElement>();
+  const boardRef = useRef<HTMLDivElement>(null);
+  const fxRef = useRef<HTMLDivElement>(null);
   const [tick, setTick] = useState(0);
   const [speed, setSpeed] = useState(1);
-  const clock = useRef({ acc: 0, last: 0 });
   const speedRef = useRef(speed);
   speedRef.current = speed;
+  // acc = ms de batalha decorridos; debt = ms congelados ainda não pagos
+  const clock = useRef({ acc: 0, last: 0, debt: 0, freezeUntil: 0 });
+  const paused = useRef<Animation[]>([]);
+  const reduced = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
 
   const ended = tick >= result.ticks;
 
@@ -239,7 +211,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
   }, [ended]);
 
   // "Fwip" do salto dos Arranhadores: toca 1× no início da batalha (a animação
-  // de arco roda no mount de cada saltador, wall-clock, então o som acompanha).
+  // de arco roda no mount de cada saltador, então o som acompanha).
   useEffect(() => {
     if (result.events.some((e) => e.type === 'spawn' && e.fromCell)) sfx.leap();
   }, [result]);
@@ -274,13 +246,26 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
     lastSfxTick.current = tick;
   }, [tick, result]);
 
+  // Relógio: ms de batalha = tempo real × velocidade, parado no hit-stop e
+  // pagando o tempo parado em seguida.
   useEffect(() => {
     let raf = 0;
-    clock.current.last = performance.now();
+    const c = clock.current;
+    c.acc = 0;
+    c.debt = 0;
+    c.freezeUntil = 0;
+    c.last = performance.now();
     const step = (now: number) => {
-      clock.current.acc += (now - clock.current.last) * speedRef.current;
-      clock.current.last = now;
-      const t = Math.floor(clock.current.acc / (1000 / tps));
+      const dt = now - c.last;
+      c.last = now;
+      if (now < c.freezeUntil) {
+        c.debt += dt;
+      } else {
+        const repay = Math.min(c.debt, dt * REPAY_RATE);
+        c.debt -= repay;
+        c.acc += (dt + repay) * speedRef.current;
+      }
+      const t = Math.floor(c.acc / (1000 / tps));
       setTick(Math.min(t, result.ticks));
       if (t < result.ticks) raf = requestAnimationFrame(step);
     };
@@ -288,25 +273,213 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
     return () => cancelAnimationFrame(raf);
   }, [result, tps]);
 
-  const { units, floaties, shots, casts, touched } = useMemo(() => replayTo(result, tick), [result, tick]);
+  /** Congela relógio e todas as animações do tabuleiro por `ms` (tempo real). */
+  const hitStop = (ms: number) => {
+    if (reduced) return;
+    const c = clock.current;
+    const now = performance.now();
+    if (now + ms <= c.freezeUntil) return;
+    if (now >= c.freezeUntil) {
+      // só o que estava rodando — retomar um efeito já terminado o reiniciaria
+      paused.current = (boardRef.current?.getAnimations({ subtree: true }) ?? []).filter((a) => a.playState === 'running');
+      for (const a of paused.current) a.pause();
+    }
+    c.freezeUntil = now + ms;
+    const resume = () => {
+      const left = clock.current.freezeUntil - performance.now();
+      if (left > 0) {
+        window.setTimeout(resume, left + 1);
+        return;
+      }
+      for (const a of paused.current) a.play();
+      paused.current = [];
+    };
+    window.setTimeout(resume, ms + 1);
+  };
+
+  const { units, floaties, casts, touched } = useMemo(() => replayTo(result, tick), [result, tick]);
 
   // raio limitado pela LARGURA e pela ALTURA disponíveis (telas curtas)
-  const width = size.w;
-  const rW = width > 0 ? radiusForWidth(width, cols) : 0;
-  const rH = size.h > 0 ? size.h / (0.75 * (rows - 1) + 1) / 2 : rW;
-  const r = Math.min(rW, rH || rW);
-  const layout = hexLayout(cols, rows, r);
+  const rW = size.w > 0 ? radiusForWidth(size.w, cols) : 0;
+  const rH = size.h > 0 ? (size.h - 4) / heightPerR(rows, PAD_TOP_PER_FIG) : rW;
+  const r = Math.max(0, Math.min(rW, rH));
+  const ready = r > 0;
+  const layout = hexLayout(cols, rows, r, BOARD_SQUASH);
+  const depth = Math.round(r * DEPTH_PER_R);
+  const fig = layout.hexW * FIG_PER_HEXW;
+  const padTop = Math.round(fig * PAD_TOP_PER_FIG);
   // espelhamento SÓ em pixels: lado do jogador sempre embaixo
   const toScreen = (cell: Cell) => {
     const p = layout.center(cell);
     return humanSide === 'A' ? { x: p.x, y: layout.height - p.y } : { x: layout.width - p.x, y: p.y };
   };
+  /** onde o gato pisa, em px do tabuleiro (com o espaço de cima) */
+  const feet = (u: UnitVis): fx.Pt => {
+    const p = toScreen(u.cell);
+    return { x: p.x, y: padTop + p.y };
+  };
+  const chest = (p: fx.Pt): fx.Pt => ({ x: p.x, y: p.y - fig * 0.55 });
+
+  // corpo (.fig) de cada unidade, para os efeitos imperativos. Um callback por
+  // idx (estável), senão o React desligaria e religaria o ref a cada render.
+  const unitEls = useRef(new Map<number, HTMLDivElement>());
+  const refCbs = useRef(new Map<number, (el: HTMLDivElement | null) => void>());
+  const refFor = (idx: number) => {
+    let cb = refCbs.current.get(idx);
+    if (!cb) {
+      cb = (el) => {
+        if (el) unitEls.current.set(idx, el);
+        else unitEls.current.delete(idx);
+      };
+      refCbs.current.set(idx, cb);
+    }
+    return cb;
+  };
+  const figOf = (idx: number) => unitEls.current.get(idx)?.querySelector<HTMLElement>('.fig') ?? null;
+
+  // Toda animação do tabuleiro (CSS e WAAPI) segue a velocidade do replay —
+  // inclusive as que acabaram de montar neste render.
+  useLayoutEffect(() => {
+    for (const a of boardRef.current?.getAnimations({ subtree: true }) ?? []) {
+      if (a.playbackRate !== speed) a.updatePlaybackRate(speed);
+    }
+  });
+
+  // ── Diretor: dispara os efeitos dos eventos que o playback acabou de cruzar ──
+  const dir = useRef<{ result: BattleResult | null; next: number; launch: number; last: number }>({
+    result: null,
+    next: 0,
+    launch: 0,
+    last: -1,
+  });
+  useLayoutEffect(() => {
+    const st = dir.current;
+    if (st.result !== result) {
+      st.result = result;
+      st.next = 0;
+      st.launch = 0;
+      st.last = -1;
+      fxRef.current?.replaceChildren();
+    }
+    const layer = fxRef.current;
+    const board = boardRef.current;
+    if (!ready || !layer || !board || st.last === tick) return;
+    const ctx: fx.FxCtx = { layer, rate: speed, reduced };
+    const evs = result.events;
+    // pulou vários ticks de uma vez (aba voltou do fundo): sem efeito atrasado
+    const behind = st.last >= 0 && tick - st.last > 3;
+    const tickF = clock.current.acc / (1000 / tps);
+
+    // 1) antecipação: investida (melee) e disparo (à distância) dos ataques que
+    //    caem até o próximo tick — o golpe chega junto com o número de dano
+    while (st.launch < evs.length && evs[st.launch].t <= tick + 1) {
+      const e = evs[st.launch++];
+      if (e.type !== 'attack' || behind || e.t < tick) continue;
+      const a = units.get(e.idx);
+      const t = units.get(e.target);
+      if (!a || !t) continue;
+      const pa = feet(a);
+      const pt = feet(t);
+      const d = fx.dir(pa, pt);
+      const body = figOf(e.idx);
+      if (unitById(a.unitId).alcance <= 1) {
+        if (body) fx.lunge(body, d, speed);
+      } else {
+        if (body) fx.recoil(body, d, speed);
+        const lead = Math.min(160, Math.max(70, (e.t - tickF) * (1000 / tps)));
+        fx.projectile(ctx, chest(pa), chest(pt), a.side === humanSide ? SHOT_ALLY : SHOT_FOE, lead);
+      }
+    }
+
+    // 2) o que acontece NESTE tick
+    const batch: BattleEvent[] = [];
+    while (st.next < evs.length && evs[st.next].t <= tick) batch.push(evs[st.next++]);
+    st.last = tick;
+    if (behind || batch.length === 0) return;
+    // o congelamento vem ANTES dos impactos: pausa o que já corria (a investida
+    // no meio) e deixa o flash do golpe tocar durante a pausa
+    const crit = batch.some((e) => e.type === 'attack' && e.crit);
+    if (crit || batch.some((e) => e.type === 'death')) hitStop(crit ? FREEZE_CRIT_MS : FREEZE_KILL_MS);
+
+    for (const e of batch) {
+      if (e.type === 'attack') {
+        const t = units.get(e.target);
+        if (!t) continue;
+        const a = units.get(e.idx);
+        const pt = feet(t);
+        const d = a ? fx.dir(feet(a), pt) : { x: 0, y: 0 };
+        const body = figOf(e.target);
+        if (body) {
+          fx.flash(body, speed);
+          fx.knock(body, d, speed, !!e.crit);
+        }
+        const c = chest(pt);
+        fx.burst(ctx, { x: c.x - d.x * 8, y: c.y - d.y * 8 }, {
+          n: e.crit ? 10 : 5,
+          colors: ['#ffffff', '#ffd84d'],
+          size: e.crit ? 6 : 4,
+          d0: 10,
+          d1: e.crit ? 30 : 22,
+          ms: 320,
+        });
+        if (e.crit) {
+          fx.slash(ctx, c);
+          if (!reduced) fx.shake(board, 6, speed);
+        }
+      } else if (e.type === 'move') {
+        const body = figOf(e.idx);
+        if (body) fx.hop(body, speed);
+        const u = units.get(e.idx);
+        if (u) {
+          const from = toScreen(e.from);
+          fx.burst(ctx, { x: from.x, y: padTop + from.y + 2 }, { n: 6, colors: ['#d9c6a4', '#b9a07c'], size: 4, d0: 8, d1: 16, ms: 380, up: 6 });
+        }
+      } else if (e.type === 'death') {
+        const u = units.get(e.idx);
+        const body = figOf(e.idx);
+        if (u && body) fx.die(body, u.side === humanSide ? -1 : 1, speed);
+        if (u) fx.burst(ctx, chest(feet(u)), { n: 14, colors: ['#ffffff', '#d9dcef', '#b9bdd6'], size: 6, d0: 16, d1: 34, ms: 520 });
+      } else if (e.type === 'wake') {
+        const u = units.get(e.idx);
+        const body = figOf(e.idx);
+        if (body) fx.startle(body, speed);
+        if (u) fx.popText(ctx, '!', { x: feet(u).x, y: feet(u).y - fig * (artTop(u.stars) + 0.15) }, 'bfx-bang');
+      } else if (e.type === 'revive') {
+        const u = units.get(e.idx);
+        const body = figOf(e.idx);
+        if (body) fx.revive(body, speed);
+        if (u) fx.burst(ctx, chest(feet(u)), { n: 12, colors: ['#fff3b0', '#ffd84d'], size: 5, d0: 14, d1: 30, ms: 560 });
+      } else if (e.type === 'heal') {
+        const u = units.get(e.idx);
+        if (u) fx.burst(ctx, chest(feet(u)), { n: 6, colors: ['#8dff99', '#ffffff'], size: 4, d0: 8, d1: 18, ms: 520, up: 14 });
+      } else if (e.type === 'ability') {
+        const u = units.get(e.idx);
+        if (u) {
+          const cor = traitColor(e.traitId);
+          fx.burst(ctx, chest(feet(u)), { n: 10, colors: [cor, '#ffffff'], size: 5, d0: 14, d1: 28, ms: 480 });
+        }
+      }
+    }
+  });
 
   const frenzy = tick >= cfg.battle.frenzyStartTick;
-  const cells: Cell[] = [];
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) cells.push({ col, row });
-  }
+
+  // peças ordenadas pelo y de TELA: a de baixo é desenhada depois e cobre a
+  // lateral da de cima (o espelhamento inverte a ordem das fileiras globais)
+  const tiles = useMemo(() => {
+    const list: { cell: Cell; x: number; y: number; mine: boolean }[] = [];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        const cell = { col, row };
+        const p = toScreen(cell);
+        const mine = humanSide === 'A' ? row < rows / 2 : row >= rows / 2;
+        list.push({ cell, x: p.x, y: p.y, mine });
+      }
+    }
+    return list.sort((a, b) => a.y - b.y || a.x - b.x);
+    // toScreen depende só do layout e do lado
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r, humanSide, cols, rows]);
 
   const resultText =
     result.winner === 'draw' ? 'Empate' : result.winner === humanSide ? 'Vitória!' : 'Derrota';
@@ -316,161 +489,146 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
       <div className="battle-header">
         <span className="battle-title">{title}</span>
         <span className={`battle-clock${frenzy ? ' battle-frenzy' : ''}`}>
-          {frenzy ? '⚡ ' : ''}
+          {frenzy ? 'Frenesi · ' : ''}
           {(tick / tps).toFixed(0)}s
         </span>
-        <button className="btn btn-mini" onClick={() => setSpeed(speed === 1 ? 2 : 1)}>
+        <button className="btn btn-mini" onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label="Velocidade do replay">
           {speed}×
         </button>
       </div>
-      <div ref={ref} className="battle-board-wrap">
+      <div ref={wrapRef} className="battle-board-wrap">
         <div
-          className={`board battle-board${frenzy ? ' board-frenzy' : ''}`}
-          style={{ width: layout.width || undefined, height: layout.height || undefined }}
+          ref={boardRef}
+          className={`board battle-board25${frenzy ? ' board-frenzy' : ''}`}
+          style={ready ? { width: layout.width, height: padTop + layout.height + depth } : undefined}
         >
-        {width > 0 &&
-          cells.map((cell) => {
-            const { x, y } = toScreen(cell);
-            const mine = humanSide === 'A' ? cell.row < rows / 2 : cell.row >= rows / 2;
-            return (
+          {ready &&
+            tiles.map((t) => (
               <div
-                key={`${cell.col},${cell.row}`}
-                className={`hex-cell${mine ? '' : ' hex-enemy'}`}
-                style={{
-                  width: layout.hexW - 3,
-                  height: layout.hexH - 3,
-                  left: x - layout.hexW / 2 + 1.5,
-                  top: y - layout.hexH / 2 + 1.5,
-                  clipPath: HEX_CLIP,
-                }}
+                key={`${t.cell.col},${t.cell.row}`}
+                className={`tile25${t.mine ? '' : ' tile-slate'}${(t.cell.col + t.cell.row) % 2 ? ' tile-alt' : ''}`}
+                style={tileStyle(t.x, t.y, layout, depth, padTop)}
               />
-            );
-          })}
-        {width > 0 &&
-          [...units.values()]
-            .filter((u) => u.alive || (u.deadAt !== null && tick - u.deadAt < 6))
-            .map((u) => {
-              const { x, y } = toScreen(u.cell);
-              const size = layout.hexW * 0.78;
-              const hit = u.hitAt !== null && tick - u.hitAt < REACT_TICKS;
-              const attacking = u.attackingAt !== null && tick - u.attackingAt < REACT_TICKS;
-              const sleeping = u.sleepUntilTick > tick;
-              const waking = u.wokeAt !== null && tick - u.wokeAt < 4;
-              const dying = !u.alive && u.deadAt !== null && tick - u.deadAt < 6;
-              // sono protege e tem visual próprio; stun só aparece em quem está acordado
-              const stunned = !sleeping && u.alive && u.stunUntilTick > tick;
-              const reviving = u.revivedAt !== null && tick - u.revivedAt < 7;
-              const critHit = u.critHitAt !== null && tick - u.critHitAt < 3;
-              const touch = touched.get(u.idx);
-              const touchedNow = touch !== undefined && tick - touch.t < TOUCH_TICKS && tick >= touch.t;
-              // melee que ataca dá um micro-dash na direção do alvo (vetor unitário
-              // em pixels de tela, já espelhados por toScreen)
-              let dash: { x: number; y: number } | null = null;
-              if (attacking && unitById(u.unitId).alcance <= 1 && u.attackTargetIdx !== null) {
-                const tgt = units.get(u.attackTargetIdx);
-                if (tgt) {
-                  const tp = toScreen(tgt.cell);
-                  const dl = Math.hypot(tp.x - x, tp.y - y) || 1;
-                  dash = { x: (tp.x - x) / dl, y: (tp.y - y) / dl };
+            ))}
+          {ready &&
+            [...units.values()]
+              .filter((u) => u.alive || (u.deadAt !== null && tick - u.deadAt < 6))
+              .map((u) => {
+                const p = toScreen(u.cell);
+                const box = figBox(p.x, p.y, fig, padTop);
+                const sleeping = u.sleepUntilTick > tick;
+                // sono protege e tem visual próprio; stun só aparece em quem está acordado
+                const stunned = !sleeping && u.alive && u.stunUntilTick > tick;
+                const reviving = u.revivedAt !== null && tick - u.revivedAt < 7;
+                const touch = touched.get(u.idx);
+                const touchedNow = touch !== undefined && tick - touch.t < TOUCH_TICKS && tick >= touch.t;
+                // Arranhador: renderiza no destino, mas a animação (CSS, one-shot no
+                // mount) o traz em arco da origem. --leap-dx/dy = deslocamento da
+                // origem relativo ao destino, em pixels de tela (já espelhados).
+                let leap: { dx: number; dy: number } | null = null;
+                if (u.fromCell && tick < 8) {
+                  const fp = toScreen(u.fromCell);
+                  leap = { dx: fp.x - p.x, dy: fp.y - p.y };
                 }
-              }
-              // Arranhador: renderiza no destino, mas a animação (CSS, one-shot no
-              // mount) o traz em arco da origem. --leap-dx/dy = deslocamento da
-              // origem relativo ao destino, em pixels de tela (já espelhados).
-              let leap: { dx: number; dy: number } | null = null;
-              if (u.fromCell) {
-                const fp = toScreen(u.fromCell);
-                leap = { dx: fp.x - x, dy: fp.y - y };
-              }
+                const hpPct = Math.max(0, u.hp / u.maxHp) * 100;
+                return (
+                  <div
+                    key={u.idx}
+                    ref={refFor(u.idx)}
+                    className={
+                      `bunit${u.side === humanSide ? ' bunit-ally' : ' bunit-foe'}${u.alive ? '' : ' bunit-dead'}` +
+                      `${sleeping ? ' bunit-sleep' : ''}${stunned ? ' bunit-stun' : ''}` +
+                      `${touchedNow ? ' bunit-touched' : ''}${leap ? ' bunit-leap' : ''}`
+                    }
+                    style={
+                      {
+                        left: box.left,
+                        top: box.top,
+                        width: fig,
+                        height: fig,
+                        // quem está mais embaixo na tela fica na frente
+                        zIndex: 10 + Math.round(p.y),
+                        '--leap-dx': `${leap?.dx ?? 0}px`,
+                        '--leap-dy': `${leap?.dy ?? 0}px`,
+                        '--ac': touch ? traitColor(touch.traitId) : undefined,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <UnitFigure unitId={u.unitId} stars={u.stars} sizePx={fig} idleSeed={u.idx} hideStars />
+                    <div className="bhp-wrap" style={{ bottom: fig * artTop(u.stars) + 2 }}>
+                      {u.stars > 1 && <span className="bhp-stars">{'★'.repeat(u.stars)}</span>}
+                      <div className="bhp">
+                        <i className="bhp-ghost" style={{ width: `${hpPct}%` }} />
+                        <i className="bhp-fill" style={{ width: `${hpPct}%` }} />
+                        {u.shield > 0 && <i className="bhp-shield" style={{ width: `${Math.min(1, u.shield / u.maxHp) * 100}%` }} />}
+                      </div>
+                    </div>
+                    {sleeping && (
+                      <span className="bzz" aria-hidden="true">
+                        <i>z</i>
+                        <i>z</i>
+                        <i>Z</i>
+                      </span>
+                    )}
+                    {stunned && (
+                      <span className="bstars" aria-hidden="true">
+                        <i>★</i>
+                        <i>★</i>
+                        <i>★</i>
+                      </span>
+                    )}
+                    {reviving && <span className="revive-halo" aria-hidden="true" />}
+                  </div>
+                );
+              })}
+          {/* habilidades de trait (GDD §3.10.4): anel no chão da conjuradora + o
+              nome, na cor do trait. A UI só lê o evento 'ability' — quem fez o quê é do core. */}
+          {ready &&
+            casts.map((c) => {
+              const p = toScreen(c.cell);
+              const cor = traitColor(c.traitId);
+              const ring = layout.hexW * 1.6;
+              const nome = abilityName(c.traitId);
+              // O rótulo é centrado em x e sobe na animação; sem limite ele sai do
+              // tabuleiro pelos lados nas colunas das pontas e por cima na fileira
+              // do fundo. ~3,6px por caractere a 11px + o padding — estimativa serve.
+              const meia = Math.min(nome.length * 3.6 + 12, layout.width / 2);
+              const lx = Math.min(Math.max(p.x, meia), layout.width - meia);
+              const ly = Math.max(padTop + p.y - fig * 1.75, 12);
               return (
-                <div
-                  key={u.idx}
-                  className={
-                    `battle-unit${u.side === humanSide ? ' battle-ally' : ' battle-foe'}` +
-                    `${hit ? ' battle-unit-hit' : ''}${attacking ? ' battle-unit-attacking' : ''}` +
-                    `${dash ? ' battle-unit-dash' : ''}${leap ? ' battle-unit-leaping' : ''}` +
-                    `${sleeping ? ' battle-unit-sleeping' : ''}${waking ? ' battle-unit-waking' : ''}` +
-                    `${stunned ? ' battle-unit-stunned' : ''}${touchedNow ? ' battle-unit-touched' : ''}` +
-                    `${critHit ? ' battle-unit-crit' : ''}${reviving ? ' battle-unit-reviving' : ''}`
-                  }
-                  style={{ left: x - size / 2, top: y - size / 2, ['--dx']: dash?.x ?? 0, ['--dy']: dash?.y ?? 0, ['--leap-dx']: `${leap?.dx ?? 0}px`, ['--leap-dy']: `${leap?.dy ?? 0}px`, ['--ac']: touch ? traitColor(touch.traitId) : undefined } as React.CSSProperties}
-                >
-                  <UnitChip
-                    unitId={u.unitId}
-                    stars={u.stars}
-                    sizePx={size}
-                    hpPct={u.hp / u.maxHp}
-                    shieldPct={u.shield / u.maxHp}
-                    dead={!u.alive}
+                <Fragment key={c.key}>
+                  <span
+                    className="ability-ring"
+                    aria-hidden="true"
+                    style={{ left: p.x, top: padTop + p.y, width: ring, height: ring * BOARD_SQUASH * 0.8, ['--tc']: cor } as React.CSSProperties}
                   />
-                  {sleeping && <span className="sleep-zzz">💤</span>}
-                  {stunned && <span className="stun-swirl" aria-hidden="true">💫</span>}
-                  {reviving && <span className="revive-halo" aria-hidden="true" />}
-                  {dying && <span className="death-poof" aria-hidden="true" />}
-                </div>
+                  {c.label && (
+                    <span className="ability-name" style={{ left: lx, top: ly, ['--tc']: cor } as React.CSSProperties}>
+                      {nome}
+                    </span>
+                  )}
+                </Fragment>
               );
             })}
-        {width > 0 &&
-          shots.map((s) => {
-            const a = toScreen(s.from);
-            const b = toScreen(s.to);
-            const len = Math.hypot(b.x - a.x, b.y - a.y);
-            const ang = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
-            return (
-              <div
-                key={s.key}
-                className="tracer"
-                style={{ left: a.x, top: a.y, width: len, transform: `rotate(${ang}deg)`, ['--tc']: s.side === humanSide ? 'var(--ok)' : 'var(--danger)' } as React.CSSProperties}
-              />
-            );
-          })}
-        {/* habilidades de trait (GDD §3.10.4): anel na conjuradora + o nome, na
-            cor do trait. A UI só lê o evento 'ability' — quem fez o quê é do core. */}
-        {width > 0 &&
-          casts.map((c) => {
-            const { x, y } = toScreen(c.cell);
-            const cor = traitColor(c.traitId);
-            const ring = layout.hexW * 1.5;
-            const nome = abilityName(c.traitId);
-            // O rótulo é centrado em x e sobe 14px na animação; sem limite ele
-            // sai do tabuleiro por cima (Arranhador salta para a linha 0) e
-            // pelos lados nas colunas das pontas. ~3,4px por caractere a 11px
-            // bold + o padding — estimativa serve, é rótulo flutuante.
-            const meia = Math.min(nome.length * 3.4 + 10, layout.width / 2);
-            const lx = Math.min(Math.max(x, meia), layout.width - meia);
-            const ly = Math.max(y - layout.hexH * 0.85, 14);
-            return (
-              <Fragment key={c.key}>
-                <span
-                  className="ability-ring"
-                  aria-hidden="true"
-                  style={{ left: x, top: y, width: ring, height: ring, ['--tc']: cor } as React.CSSProperties}
-                />
-                {c.label && (
-                  <span className="ability-name" style={{ left: lx, top: ly, ['--tc']: cor } as React.CSSProperties}>
-                    {nome}
-                  </span>
-                )}
-              </Fragment>
-            );
-          })}
-        {width > 0 &&
-          floaties.map((f) => {
-            const u = units.get(f.idx);
-            if (!u) return null;
-            const { x, y } = toScreen(u.cell);
-            return (
-              <span key={f.key} className={`floaty floaty-${f.kind}`} style={{ left: x, top: y - layout.hexH * 0.55 }}>
-                {f.text}
-              </span>
-            );
-          })}
+          {ready &&
+            floaties.map((f) => {
+              const u = units.get(f.idx);
+              if (!u) return null;
+              const p = feet(u);
+              return (
+                <span key={f.key} className={`floaty floaty-${f.kind}`} style={{ left: p.x, top: p.y - fig * (artTop(u.stars) + 0.1) }}>
+                  {f.text}
+                </span>
+              );
+            })}
+          {/* camada dos efeitos imperativos (partículas, projéteis): sem filhos do React */}
+          <div ref={fxRef} className="bfx" aria-hidden="true" />
           {ended && (
             <div className="battle-result">
               <span
-                className={
-                  result.winner === 'draw' ? '' : result.winner === humanSide ? 'battle-win' : 'battle-loss'
-                }
+                className={`battle-result-text${
+                  result.winner === 'draw' ? '' : result.winner === humanSide ? ' battle-win' : ' battle-loss'
+                }`}
               >
                 {resultText}
               </span>

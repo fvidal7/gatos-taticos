@@ -96,21 +96,53 @@ var(--text-ol)`.
 O cenário da partida (`ArenaBackdrop`) saiu em código: silhueta é forma pura.
 Ele vira peça do Gemini só se o playtest pedir mais detalhe.
 
-## Animação (etapa 2)
+## Batalha e animação (`BattleView` + `battle/fx.ts`)
 
-Web Animations API, sem biblioteca, presa ao **relógio da cena**: `clock +=
-dt × speed`, congelado durante o hit-stop. É o mesmo modelo do `BattleView`.
+O tabuleiro inteiro fica em 2.5D, com a mesma geometria da preparação
+(`board25.ts`): telha do meu lado e ardósia do inimigo. As peças são
+desenhadas em ordem de **y de tela**, porque o espelhamento inverte a ordem
+das fileiras globais. O z-index da unidade é `10 + y`.
 
-- A velocidade 1×/2× vira `playbackRate`.
-- O hit-stop pausa `document.getAnimations()` por 60–110 ms.
-- Repertório de "marionete" sobre o PNG:
-  - pulo com squash & stretch;
-  - antecipação → investida → tranco;
-  - flash branco;
-  - morte com giro e "poof";
-  - acordar com "!";
-  - estrelinhas de atordoamento;
-  - partículas em pixel.
+Há duas camadas de animação:
+
+- **Declarativa (React + CSS)**: o que se lê do replay num tick qualquer —
+  posição (a viagem entre casas é transição de `left/top`), sono com os "z",
+  atordoamento com as estrelinhas, números de dano, anel e nome de habilidade.
+- **Imperativa (Web Animations, `fx.ts`)**: o que é instante.
+  - Um **diretor** dispara cada efeito quando o playback cruza o evento,
+    como os sons.
+  - Investida e projétil são lançados **1 tick antes** do ataque, para o
+    golpe chegar junto com o número.
+  - Transform de corpo usa `composite: 'add'`, então pulo e tranco se somam.
+  - As partículas usam espalhamento determinístico, sem `Math.random`.
+
+Tudo segue o **relógio do replay**:
+
+- **Velocidade**: o `playbackRate` de toda animação do tabuleiro, CSS e WAAPI,
+  é ajustado a cada render.
+- **Hit-stop**: no crítico (110 ms) e na eliminação (70 ms), congela o relógio
+  e pausa as animações. Golpe normal não congela: são dezenas por batalha.
+- **Tempo congelado é PAGO de volta**: o relógio corre até 30% mais rápido em
+  seguida, então a duração total não muda. O servidor online dá ao replay uma
+  janela fixa (maior batalha + 4 s, teto de 25 s) e corta o que passar dela.
+
+**Verificação com o painel do browser oculto:** sem quadro renderizado, a
+linha do tempo do documento e o `ResizeObserver` param. O replay até anda com
+o rAF trocado por `MessageChannel`, mas as animações só avançam, e o tamanho só
+atualiza, quando um screenshot força um quadro. Medir **depois** da captura.
+
+Repertório de "marionete" sobre o PNG:
+
+- pulo com squash & stretch e poeira na decolagem;
+- antecipação → investida → tranco;
+- flash branco;
+- projétil em arco na cor do time;
+- arranhão e tremida no crítico;
+- morte com giro e "poof";
+- "!" ao acordar;
+- estrelinhas de atordoamento;
+- pop dourado na ressurreição;
+- partículas em pixel na cor do trait ao lançar habilidade.
 
 Quadro a quadro está fora por enquanto: o Gemini não mantém consistência
 entre quadros. Se o playtest pedir mais vida, o próximo passo barato é
@@ -120,8 +152,8 @@ entre quadros. Se o playtest pedir mais vida, o próximo passo barato é
 
 1. **Preparação** (feita): tokens, ícones, telhado 2.5D, gatos em pé, loja em
    cartas-retrato, banco com encaixes e cenário noturno.
-2. **Batalha**: tabuleiro inteiro em 2.5D (ardósia do lado inimigo) e a
-   animação acima.
+2. **Batalha** (feita): tabuleiro inteiro em 2.5D, com ardósia do lado
+   inimigo, e a animação acima.
 3. **Logo** (plaquinha de peixe), **Home** e as demais telas: overlays, sheets,
    pódio, lobby e histórico.
 4. **Acabamento**: peso do PWA (fontes locais), Android fraco e
