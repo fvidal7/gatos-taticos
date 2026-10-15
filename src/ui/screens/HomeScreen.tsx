@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { unitById } from '../../core/data.js';
 import { MAX_NAME, NOME_PADRAO, getDisplayName, setDisplayName } from '../identity.js';
 import { ProfileChip } from '../components/Profile.js';
+import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
+import { Logo } from '../components/Logo.js';
+import { PixelIcon } from '../components/PixelIcon.js';
+import { UnitFigure } from '../components/UnitFigure.js';
 import type { ConnectIntent } from '../net/useRemoteMatch.js';
 
 interface Props {
@@ -11,10 +14,9 @@ interface Props {
 }
 
 /**
- * Mascote da home. Sai do units.json em vez de um caminho fixo: com o arquivo
- * escrito à mão, trocar a arte da unidade quebrava a home em silêncio.
- * Lido no render, e não no topo do módulo, para não depender de data-init.js ser
- * avaliado antes deste import.
+ * Mascote da home, em pé no canteiro. É um id do units.json, não um caminho de
+ * arquivo: com o caminho escrito à mão, trocar a arte da unidade quebrava a
+ * home em silêncio.
  */
 const HERO_UNIT_ID = 'persa';
 
@@ -22,7 +24,6 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
   const [online, setOnline] = useState(false);
   const [name, setName] = useState(getDisplayName());
   const [code, setCode] = useState('');
-  const hero = unitById(HERO_UNIT_ID);
 
   // seed vem do relógio — aleatoriedade só na camada UI (o campo manual saiu da Home)
   const play = () => onPlay(Date.now() % 1_000_000);
@@ -41,24 +42,37 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
 
   return (
     <div className={`home-screen${online ? ' home-screen--online' : ''}`}>
-      <div className="home-header">
-        <h1 className="home-title">Gatos Táticos</h1>
-        <p className="home-tagline">Autobattler felino · 4 jogadores</p>
-      </div>
+      <ArenaBackdrop />
       {/* Convite para o histórico: some sozinho na 1ª sessão (sem partidas) e
-          sai da frente quando o painel de online abre. */}
-      {!online && <ProfileChip onOpen={onStats} />}
-      {/* herói posicionado sobre o piso vazio do pátio (fundo) — ver .home-hero */}
-      <div className="home-hero">
-        <img className="home-hero-img" src={`/sprites/${hero.sprite}`} alt="" draggable={false} />
+          sai da frente quando o painel de online abre. A faixa existe mesmo
+          vazia, para o logo não mudar de lugar entre a 1ª sessão e as outras. */}
+      <div className="home-topbar">{!online && <ProfileChip onOpen={onStats} />}</div>
+      <header className="home-header">
+        <h1 className="home-h1">
+          <Logo />
+        </h1>
+        <p className="home-tagline">Autobattler felino · 4 jogadores</p>
+      </header>
+      {/* o mascote num canteiro do tabuleiro, em pé no gramado do quintal */}
+      <div className="home-hero" aria-hidden="true">
+        <div className="home-stage">
+          {/* o filtro do contorno fica num invólucro: no próprio hex, o
+              clip-path cortaria a sombra junto com a peça */}
+          <div className="home-islet">
+            <div className="tile25" />
+          </div>
+          <UnitFigure unitId={HERO_UNIT_ID} stars={1} sizePx={120} hideStars />
+        </div>
       </div>
       <div className="home-actions">
         {!online ? (
           <>
             <button className="btn btn-battle home-play" onClick={play}>
+              <PixelIcon name="paw" size={27} />
               Jogar vs bots
             </button>
             <button className="btn home-online" onClick={() => setOnline(true)}>
+              <PixelIcon name="globe" size={27} />
               Jogar online
             </button>
           </>
@@ -66,8 +80,8 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
           <div className="home-online-card">
             <div className="ol-header">
               <span className="ol-title">Jogar online</span>
-              <button className="ol-close" onClick={() => setOnline(false)} aria-label="Voltar">
-                ✕
+              <button className="btn btn-close" onClick={() => setOnline(false)} aria-label="Voltar">
+                <PixelIcon name="close" size={18} />
               </button>
             </div>
 

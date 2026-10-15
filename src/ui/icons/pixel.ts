@@ -387,6 +387,38 @@ function speaker(on: boolean): Grid {
   return g;
 }
 
+/** X de fechar: duas diagonais de 3px, com a metade de baixo na sombra. */
+function close(): Grid {
+  const g = blank();
+  for (let y = 2; y < 14; y++)
+    for (let x = 2; x < 14; x++)
+      if (Math.abs(x - y) <= 1 || Math.abs(x + y - 15) <= 1) g[y][x] = y > 8 ? 'h' : 'w';
+  return g;
+}
+
+/** Globo (jogar online): mar azul com três manchas de terra, sombra embaixo à direita. */
+function globe(): Grid {
+  const g = blank();
+  const R = 6.8;
+  const land: [number, number, number][] = [
+    [-2.4, -2.6, 2.7],
+    [2.8, 1.4, 2.5],
+    [-3.6, 3.4, 1.7],
+    [3.4, -4.6, 1.4],
+  ];
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const px = x + 0.5 - 8;
+      const py = y + 0.5 - 8;
+      if (Math.hypot(px, py) > R) continue;
+      const isLand = land.some(([cx, cy, r]) => Math.hypot(px - cx, py - cy) < r);
+      const shade = px + py > 3.5;
+      g[y][x] = isLand ? (shade ? 'E' : 'e') : shade ? 'J' : 'j';
+    }
+  for (const [x, y] of [[4, 3], [3, 4], [3, 5]]) put(g, x, y, 'v'); // brilho
+  return g;
+}
+
 function swords(): Grid {
   const g = blank();
   const sword = (flip: boolean) => {
@@ -421,6 +453,8 @@ const ICONS = {
   flame: () => rows(FLAME),
   drop: () => rows(DROP),
   bolt: () => rows(BOLT),
+  close,
+  globe,
   // traits
   trash: () => rows(TRASH),
   leaf,

@@ -2448,28 +2448,29 @@ button {
   font-size: 12px;
 }
 
-/* Chip da Home: canto superior, POR CIMA da ilustração do pátio — daí o fundo
-   translúcido com blur, para não disputar com a arte. É só o convite; os
+/* Chip da Home: no canto do céu, acima da coleira do logo. É só o convite; os
    números moram na .stats-screen. Ausente na 1ª sessão. */
 .profile-chip {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2;
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 11px;
+  padding: 4px 10px 4px 12px;
   border-radius: 999px;
-  border: 1px solid rgb(74 58 128 / 70%);
-  background: rgb(36 26 68 / 72%);
-  backdrop-filter: blur(6px);
-  font-size: 11px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  box-shadow: var(--rim), var(--lip);
+  font-size: 12px;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.profile-chip:active {
+  transform: translateY(2px);
+  box-shadow: var(--rim), 0 1px 0 rgb(0 0 0 / 45%);
 }
 
 .pchip-nome {
-  font-weight: 600;
-  max-width: 96px;
+  font-weight: 700;
+  max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2481,7 +2482,8 @@ button {
 }
 
 .pchip-seta {
-  font-size: 14px;
+  font-size: 17px;
+  font-weight: 700;
   line-height: 1;
 }
 
@@ -2770,109 +2772,244 @@ button {
   color: var(--text-dim);
 }
 
-/* ── Home ── */
+/* ── Logo: plaquinha de coleira em forma de peixe (components/Logo.tsx) ──
+   A coleira atravessa a largura toda do pai; a argola e a plaquinha balançam
+   juntas, presas no topo da argola. */
+.logo {
+  position: relative;
+  width: 100%;
+  height: 134px;
+  pointer-events: none;
+}
 
+.logo-strap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 24px;
+  background: linear-gradient(#ff6262, #d42a2a 60%, #a81c1c);
+  border-block: 2.5px solid #0a0e1a;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 16%);
+}
+
+/* costura */
+.logo-strap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 9px;
+  border-top: 2px dashed rgb(255 255 255 / 50%);
+}
+
+.logo-swing {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: 216px;
+  margin-left: -108px;
+  transform-origin: 50% 0;
+  animation: logo-swing 4.6s ease-in-out infinite;
+}
+
+@keyframes logo-swing {
+  0%, 100% { rotate: -1.6deg; }
+  50% { rotate: 1.6deg; }
+}
+
+.logo-ring {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 22px;
+  height: 24px;
+  margin-left: -11px;
+  border-radius: 50%;
+  border: 4px solid #ffd34d;
+  box-shadow: 0 0 0 1.5px #0a0e1a, inset 0 0 0 1.5px #0a0e1a;
+}
+
+.logo-tag {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  width: 216px;
+  filter: drop-shadow(0 4px 0 rgb(0 0 0 / 20%));
+}
+
+.logo-tag svg {
+  display: block;
+  width: 100%;
+}
+
+/* nome gravado: o miolo do peixe, entre o olho e a cauda */
+.logo-tx {
+  position: absolute;
+  inset: 0 21% 0 17%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #6e4210;
+  font-weight: 700;
+  line-height: 0.95;
+  text-shadow: 0 1.5px 0 rgb(255 255 255 / 65%), 0 -1px 0 rgb(90 50 0 / 35%);
+}
+
+.logo-tx b {
+  font-size: 31px;
+  letter-spacing: 1px;
+}
+
+.logo-tx i {
+  font-style: normal;
+  font-size: 15px;
+  letter-spacing: 4px;
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-swing { animation: none; }
+}
+
+/* ── Home: o quintal da partida, com o logo no céu e o mascote no gramado ────
+   O cenário é o MESMO ArenaBackdrop da partida. Coluna flex: faixa do perfil ·
+   logo · mascote (fica com a sobra) · ações. Em retrato o SVG escala pela
+   altura, então o gramado começa a ~41% dela em qualquer celular e o canteiro
+   do mascote sempre cai na grama. */
 .home-screen {
   position: relative;
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
   overflow: hidden;
-  /* pátio noturno ilustrado (pixel art) como fundo da Home — aparece inteiro,
-     sem tabuleiro por cima. Overlay escuro garante contraste do conteúdo.
-     Os filhos são posicionados em absoluto (título no topo, herói sobre o piso
-     do pátio, ações embaixo) para o gato "pisar" no chão vazio da cena. */
-  background-color: #160f2b; /* fallback enquanto o WebP carrega */
-  background-image:
-    linear-gradient(rgb(16 10 34 / 36%), rgb(18 11 38 / 60%)),
-    url(/arena/home.webp);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+
+.home-topbar {
+  flex: none;
+  align-self: stretch;
+  height: 44px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 4px 10px 0;
 }
 
 .home-header {
-  position: absolute;
-  top: 14%;
-  left: 0;
-  right: 0;
+  flex: none;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 0 24px;
-  text-align: center;
+  gap: 2px;
 }
 
-.home-actions {
-  position: absolute;
-  bottom: 6%;
-  left: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-/* herói sobre o piso vazio do pátio (fundo); centro em ~67% da altura = pés no
-   chão, estátua/janela emoldurando acima. Ajuste o `top` para subir/descer. */
-.home-hero {
-  position: absolute;
-  top: 67%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 176px;
-  height: 176px;
-  display: grid;
-  place-items: center;
-  transition: transform 0.2s ease;
-}
-
-/* com o painel online aberto, o card é mais alto: sobe e encolhe o herói para
-   ele "pisar" acima do card (como no mockup), sem cobrir o cabeçalho/apelido. */
-.home-screen.home-screen--online .home-hero {
-  transform: translate(-50%, -50%) translateY(-165px) scale(0.72);
-}
-
-/* halo âmbar atrás do herói */
-.home-hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%);
-}
-
-.home-hero-img {
-  position: relative;
+.home-h1 {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 45%));
-}
-
-.home-title {
-  font-size: 28px;
-  font-weight: 900;
-  letter-spacing: 1px;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 78%);
+  font-size: inherit;
 }
 
 .home-tagline {
   font-size: 13px;
-  color: var(--text-dim);
+  font-weight: 600;
+  color: #fff;
   letter-spacing: 0.3px;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 80%);
+  text-shadow: var(--text-ol);
 }
 
-/* Dois modos co-primários: mesmo tamanho, fills distintos (âmbar = vs bots,
-   violeta = online) para separar single-player de multiplayer sem hierarquia. */
+/* o mascote fica com a altura que sobra; o palco cabe nela pelo cqh */
+.home-hero {
+  flex: 1;
+  min-height: 0;
+  align-self: stretch;
+  container-type: size;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+}
+
+/* O canteiro é um hex extrudado como os do tabuleiro (.tile25), em tamanho de
+   pedestal; o gato fica em pé no centro da face, na proporção do tabuleiro
+   (0,86 da largura do hex). --tw é a largura da peça: a arte sobe ~0,61·tw
+   acima dela e a peça tem ~1,06·tw — daí os 58cqh. */
+.home-stage {
+  --tw: min(176px, 58cqh, 56cqw);
+  --fh: calc(var(--tw) * 0.8776); /* 2/√3 × achatamento 0,76 */
+  --d: calc(var(--tw) * 0.185); /* espessura: 0,32 × raio, como no tabuleiro */
+  --hf: calc(var(--tw) * 0.86); /* pegada do gato */
+  position: relative;
+  width: var(--tw);
+  height: calc(var(--fh) + var(--d));
+}
+
+/* sombra do canteiro no gramado */
+.home-stage::after {
+  content: '';
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: calc(var(--d) * -0.5);
+  height: calc(var(--d) * 1.2);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(30 60 20 / 40%), transparent);
+  z-index: -1;
+}
+
+/* sozinha no gramado, a face verde se confundia com a grama do fundo: um
+   fio claro em cima e um contorno escuro destacam a peça */
+.home-islet {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 -2px 0 rgb(255 255 255 / 45%)) drop-shadow(0 0 1px rgb(20 45 10 / 70%));
+}
+
+.home-islet .tile25 {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.home-stage .fig {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--fh) * 0.5 - var(--hf) * 0.85);
+  width: var(--hf) !important;
+  height: var(--hf) !important;
+  --fs: var(--hf) !important;
+  margin-left: calc(var(--hf) * -0.5);
+}
+
+/* sombra macia no lugar do aro de custo: o aro é informação de jogo */
+.home-stage .fig-base {
+  background: radial-gradient(closest-side, rgb(25 55 15 / 45%), transparent);
+  box-shadow: none;
+}
+
+.home-actions {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+/* Dois modos co-primários: mesmo tamanho, cores distintas (ouro = vs bots,
+   roxo = online) para separar single-player de multiplayer sem hierarquia. */
 .home-play,
 .home-online {
-  width: 220px;
-  font-size: 16px;
-  padding: 14px;
+  width: min(270px, 100%);
+  font-size: 19px;
+  padding: 10px 14px;
+  gap: 9px;
 }
 
 /* ── Multiplayer: entrada na Home, lobby e estados de conexão (Fase 4c) ── */
@@ -2885,20 +3022,18 @@ button {
   box-shadow: inset 0 0 0 1px rgb(240 210 255 / 60%), inset 0 2px 0 rgb(255 255 255 / 35%), 0 1px 0 #5e1f8c;
 }
 
-/* Card único que agrupa o fluxo de criar/entrar (contraste sobre a arte do pátio
+/* Card único que agrupa o fluxo de criar/entrar (painel do HUD sobre o quintal
    + hierarquia: apelido compartilhado no topo, criar × entrar separados por "ou"). */
 .home-online-card,
 .online-card {
-  width: min(340px, 86vw);
+  width: min(340px, 100%);
   display: flex;
   flex-direction: column;
-  padding: 16px 16px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--panel) 82%, transparent);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  padding: 12px 16px 16px;
+  border-radius: 18px;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  box-shadow: var(--rim), 0 5px 0 rgb(0 0 0 / 45%), 0 14px 28px rgb(0 0 0 / 30%);
 }
 
 /* lobby: mesmo card, empilhamento por gap; blocos internos ocupam a largura */
@@ -2924,31 +3059,51 @@ button {
 }
 
 .ol-title {
-  font-size: 15px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 700;
 }
 
-.ol-close {
-  font-size: 15px;
-  line-height: 1;
-  color: var(--text-dim);
-  padding: 4px 6px;
+/* fechar: o quadradinho vermelho do gênero (sheets e card online) */
+.btn-close {
+  padding: 4px;
+  border-radius: 10px;
+  background: linear-gradient(#ff6b6b, #e03131 58%, #c92a2a);
+  box-shadow: inset 0 0 0 1px rgb(255 200 200 / 60%), inset 0 2px 0 rgb(255 255 255 / 32%), 0 3px 0 #a51111;
+}
+
+.btn-close:not(:disabled):active {
+  box-shadow: inset 0 0 0 1px rgb(255 200 200 / 60%), inset 0 2px 0 rgb(255 255 255 / 32%), 0 1px 0 #a51111;
 }
 
 .ol-label {
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-dim);
   margin-bottom: 5px;
 }
 
-.ol-name-input {
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 9px;
+/* campos afundados: o mesmo encaixe do banco */
+.ol-name-input,
+.ol-code-input {
+  font: inherit;
+  font-weight: 600;
+  background: var(--bg-2);
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 30%), 0 1px 0 rgb(150 172 255 / 22%);
   color: var(--text);
-  padding: 10px 12px;
-  font-size: 14px;
-  margin-bottom: 16px;
+}
+
+.ol-name-input:focus,
+.ol-code-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.ol-name-input {
+  padding: 9px 12px;
+  font-size: 15px;
+  margin-bottom: 14px;
 }
 
 .ol-name-input::placeholder,
@@ -2959,8 +3114,8 @@ button {
 
 .ol-create {
   width: 100%;
-  padding: 13px;
-  font-size: 15px;
+  padding: 11px;
+  font-size: 17px;
 }
 
 .ol-divider {
@@ -2974,12 +3129,14 @@ button {
 .ol-divider::after {
   content: '';
   flex: 1;
-  height: 1px;
+  height: 2px;
+  border-radius: 1px;
   background: var(--line);
 }
 
 .ol-divider span {
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-dim);
 }
 
@@ -2991,19 +3148,16 @@ button {
 .ol-code-input {
   flex: 1;
   min-width: 0;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--text);
-  padding: 11px 12px;
-  font-size: 16px;
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  padding: 9px 12px;
+  font-size: 17px;
+  font-weight: 700;
   letter-spacing: 3px;
   text-align: center;
 }
 
 .ol-join-btn {
-  padding: 11px 18px;
+  padding: 9px 18px;
+  font-size: 16px;
   flex-shrink: 0;
 }
 

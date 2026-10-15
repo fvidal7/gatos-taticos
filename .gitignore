@@ -5,7 +5,8 @@ dist/
 # resultado de tools/cut_sprites_pixel.py, versionado em assets/sprites/
 assets/sprites-novos/
 
-# fontes de backdrop do Gemini (PNGs pesados); só o WebP em public/arena/ entra
+# fontes de backdrop do Gemini (PNGs pesados). Hoje nenhum entra no jogo: o
+# quintal de dia é SVG gerado em código (ArenaBackdrop), Home incluída
 assets/arena/
 
 .vercel
