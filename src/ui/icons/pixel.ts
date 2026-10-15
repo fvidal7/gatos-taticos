@@ -497,6 +497,22 @@ function globe(): Grid {
   return g;
 }
 
+/** Alvo (alcance): anéis vermelho e branco, sombra embaixo à direita. */
+function target(): Grid {
+  const g = blank();
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const px = x + 0.5 - 8;
+      const py = y + 0.5 - 8;
+      const d = Math.hypot(px, py);
+      if (d > 6.7) continue;
+      const red = Math.floor(d / 2.25) % 2 === 0;
+      const shade = px + py > 4;
+      g[y][x] = red ? (shade ? 'd' : 'r') : shade ? 'h' : 'w';
+    }
+  return g;
+}
+
 function swords(): Grid {
   const g = blank();
   const sword = (flip: boolean) => {
@@ -538,6 +554,7 @@ const ICONS = {
   skull: () => rows(SKULL),
   box: () => rows(BOX),
   up: () => rows(UP),
+  target,
   // traits
   trash: () => rows(TRASH),
   leaf,

@@ -55,7 +55,3 @@ export function localCellCenter(cell: Cell, layout: HexLayout, rowsPerSide: numb
 export function radiusForWidth(widthPx: number, cols: number): number {
   return widthPx / (cols + 0.5) / Math.sqrt(3);
 }
-
-/** clip-path do hexágono pointy-top (percentuais, para CSS). */
-export const HEX_CLIP =
-  'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)';
