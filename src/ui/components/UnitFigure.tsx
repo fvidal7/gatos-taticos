@@ -1,0 +1,49 @@
+import { unitById } from '../../core/data.js';
+import { initials } from './UnitChip.js';
+
+interface Props {
+  unitId: string;
+  stars: number;
+  /** lado da "pegada" no chão, em px. A arte é maior e sobe acima disso */
+  sizePx: number;
+  /** dispara o "juice" de fusão (pop + anel no chão) ao subir de estrela */
+  pulse?: boolean;
+  /** desencontra a respiração entre gatos (qualquer inteiro estável, ex.: uid) */
+  idleSeed?: number;
+  /** sem respiração (fantasma do arrasto, por exemplo) */
+  still?: boolean;
+  /** sem estrelas (carta da loja: lá todo gato é 1★) */
+  hideStars?: boolean;
+}
+
+/**
+ * O gato EM PÉ: sprite inteiro sobre uma base no chão, sem a moeda do UnitChip.
+ * A base leva a cor do custo (a informação que a moeda carregava), a arte
+ * cresce com a estrela e respira parada. Respiração é CSS puro, desencontrada
+ * por `idleSeed` para o tabuleiro não pulsar em uníssono.
+ */
+export function UnitFigure({ unitId, stars, sizePx, pulse, idleSeed = 0, still, hideStars }: Props) {
+  const def = unitById(unitId);
+  const sprite = stars >= 3 && def.spriteStars3 ? def.spriteStars3 : def.sprite;
+  // razão áurea: seeds vizinhos (uids seguidos) caem em fases bem separadas
+  const delay = -(((idleSeed * 0.618034) % 1) * 1.8);
+  return (
+    <div
+      className={`fig fig-cost-${def.custo} fig-s${Math.min(stars, 3)}${pulse ? ' fig-pulse' : ''}${still ? ' fig-still' : ''}`}
+      style={{ width: sizePx, height: sizePx, ['--fs' as string]: `${sizePx}px`, ['--idle-delay' as string]: `${delay.toFixed(2)}s` }}
+    >
+      <span className="fig-base" aria-hidden="true" />
+      {sprite ? (
+        <img className="fig-img" src={`/sprites/${sprite}`} alt={def.nome} draggable={false} />
+      ) : (
+        <span className="fig-initials">{initials(def.nome)}</span>
+      )}
+      {!hideStars && (
+        <span className="fig-stars" aria-label={`${stars} estrela${stars > 1 ? 's' : ''}`}>
+          {'★'.repeat(stars)}
+        </span>
+      )}
+      {pulse && <span className="fig-burst" aria-hidden="true" />}
+    </div>
+  );
+}
