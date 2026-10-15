@@ -485,86 +485,194 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   text-align: center;
-  background: var(--panel);
-  border: 2px solid var(--accent);
-  border-radius: 16px;
-  padding: 20px;
-  box-shadow: 0 12px 30px rgb(0 0 0 / 55%);
-  animation: modifier-reveal 0.3s ease-out;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  padding: 14px 16px 12px;
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 3px 0 rgb(255 255 255 / 12%), 0 5px 0 rgb(0 0 0 / 45%),
+    0 14px 30px rgb(0 0 0 / 50%);
+  animation: overlay-in 0.26s cubic-bezier(0.2, 1.3, 0.5, 1);
 }
 
 .loot-msg {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text);
 }
 
+/* Coreografia (tempos casados com o som em ~0,55s e a entrega em 3,2s):
+   cai e amassa (0–0,36s) → sacode (até 0,66s) → abas abrem (0,64s) → o gato
+   sai de dentro (0,7s) → o nome aparece (0,95s). */
 .loot-stage {
   position: relative;
-  height: 100px;
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  height: 128px;
 }
 
-.loot-box {
+.carton {
   position: absolute;
-  font-size: 62px;
-  line-height: 1;
+  left: 50%;
+  bottom: 8px;
+  width: 116px;
+  height: 62px;
+  margin-left: -58px;
   animation:
-    loot-box-shake 0.6s ease-in-out,
-    loot-box-open 0.3s ease-in 0.6s forwards;
+    carton-drop 0.36s cubic-bezier(0.3, 1.5, 0.6, 1) both,
+    carton-shake 0.3s ease-in-out 0.36s;
 }
 
-@keyframes loot-box-shake {
-  0% { transform: translateY(-46px) rotate(0); opacity: 0; }
-  30% { transform: translateY(0) rotate(-9deg); opacity: 1; }
-  50% { transform: rotate(9deg); }
-  70% { transform: rotate(-6deg); }
-  100% { transform: rotate(0); }
+@keyframes carton-drop {
+  0% { opacity: 0; transform: translateY(-70px); }
+  60% { opacity: 1; transform: translateY(0) scale(1.08, 0.9); }
+  100% { transform: none; }
 }
 
-@keyframes loot-box-open {
-  to { transform: scale(1.6); opacity: 0; }
+@keyframes carton-shake {
+  25% { transform: rotate(-7deg); }
+  50% { transform: rotate(6deg); }
+  75% { transform: rotate(-4deg); }
 }
 
-.loot-prize {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+/* a frente da caixa fica NA FRENTE do gato: ele aparece só acima da borda */
+.carton-front {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(#d9a367, #c28546);
+  border: 3px solid #4a2a10;
+  border-radius: 4px;
+  box-shadow: inset 0 6px 0 rgb(255 255 255 / 18%), inset 0 -6px 0 rgb(0 0 0 / 10%), 0 4px 0 rgb(0 0 0 / 25%);
+}
+
+.carton-tape {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  height: 46%;
+  width: 18px;
+  margin-left: -9px;
+  background: rgb(255 236 170 / 70%);
+  border-inline: 2px solid rgb(120 80 30 / 22%);
+}
+
+/* abas abertas: dois trapézios que se abrem para fora a partir da borda */
+.carton-flap {
+  position: absolute;
+  z-index: 0;
+  bottom: calc(100% - 3px);
+  width: calc(50% + 20px);
+  height: 22px;
+  background: linear-gradient(#9c6230, #c28546);
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+  animation: carton-flap 0.22s cubic-bezier(0.2, 1.6, 0.5, 1) 0.64s forwards;
+}
+
+.carton-flap-l {
+  left: -20px;
+  clip-path: polygon(20px 100%, 100% 100%, calc(100% - 18px) 0, 0 0);
+}
+
+.carton-flap-r {
+  right: -20px;
+  clip-path: polygon(0 100%, calc(100% - 20px) 100%, 100% 0, 18px 0);
+}
+
+@keyframes carton-flap {
+  to { transform: scaleY(1); }
+}
+
+/* o gato: preso no fundo da caixa (nada passa da borda de baixo) e sobe */
+.loot-cat {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 1;
+  width: 140px;
+  height: 160px;
+  margin-left: -70px;
+  clip-path: inset(-40px -40px 3px -40px);
+}
+
+.loot-cat-rise {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  margin-left: -35px;
+  transform: translateY(110%);
+  animation: loot-cat-rise 0.42s cubic-bezier(0.2, 1.5, 0.5, 1) 0.7s forwards;
+}
+
+@keyframes loot-cat-rise {
+  to { transform: translateY(0); }
+}
+
+/* banco cheio: a caixa abre e só sai poeira */
+.loot-poof {
+  position: absolute;
+  left: 50%;
+  bottom: 70%;
+  z-index: 3;
+  width: 80px;
+  height: 46px;
+  margin-left: -40px;
+  background:
+    radial-gradient(circle at 28% 62%, #fff 0 9px, transparent 10px),
+    radial-gradient(circle at 56% 40%, #fff 0 13px, transparent 14px),
+    radial-gradient(circle at 80% 66%, #fff 0 8px, transparent 9px);
   opacity: 0;
-  animation: loot-prize-pop 0.4s cubic-bezier(0.2, 1.5, 0.5, 1) 0.72s forwards;
+  animation: loot-poof 0.6s ease-out 0.68s forwards;
 }
 
-@keyframes loot-prize-pop {
-  from { opacity: 0; transform: scale(0.4); }
-  to { opacity: 1; transform: scale(1); }
+@keyframes loot-poof {
+  0% { opacity: 0.95; transform: scale(0.5); }
+  100% { opacity: 0; transform: translateY(-22px) scale(1.4); }
+}
+
+.loot-name,
+.loot-lost {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+  animation: loot-fade-in 0.3s ease-out 0.95s forwards;
 }
 
 .loot-name {
-  font-size: 16px;
-  font-weight: 900;
+  font-size: 19px;
+  font-weight: 700;
   color: var(--accent);
-}
-
-.loot-star {
-  color: var(--accent);
+  text-shadow: var(--text-ol);
 }
 
 .loot-lost {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-dim);
 }
 
 .loot-tap-hint {
+  margin-top: 2px;
   font-size: 10px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 1px;
   color: var(--text-dim);
+}
+
+/* sem movimento: a cena já chega no quadro final */
+@media (prefers-reduced-motion: reduce) {
+  .carton,
+  .carton-flap,
+  .loot-cat-rise,
+  .loot-poof,
+  .loot-name,
+  .loot-lost {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
 }
 
 /* ── Traits ── */
@@ -702,20 +810,26 @@ button {
   color: var(--accent);
 }
 
-/* banner de "campo aumentou" (rodadas 3/5/7) */
+/* banner de "campo aumentou" (rodadas 3/5/7): painel do HUD com a seta verde */
 .board-up-banner {
   position: fixed;
   left: 50%;
   top: 84px;
   transform: translateX(-50%);
   z-index: 45;
-  background: color-mix(in srgb, var(--ok) 90%, #000);
-  color: #06240f;
-  font-weight: 800;
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  color: var(--text);
+  font-weight: 700;
+  font-size: 15px;
+  border: 2px solid var(--ink);
   border-radius: 12px;
-  padding: 8px 16px;
-  box-shadow: 0 6px 16px rgb(0 0 0 / 45%);
+  padding: 6px 14px 6px 9px;
+  box-shadow: inset 0 0 0 1.5px var(--ok), inset 0 2px 0 rgb(255 255 255 / 12%), 0 4px 0 rgb(0 0 0 / 45%),
+    0 10px 20px rgb(0 0 0 / 35%);
   animation: board-up 2.6s ease-out forwards;
   pointer-events: none;
 }
@@ -1889,6 +2003,10 @@ button {
   gap: 4px;
   flex: 1;
   min-height: 0;
+  /* contexto de empilhamento próprio: os z-index daqui (gatos por y, números,
+     o resultado em 300) ficam DENTRO da batalha. Soltos, passavam por cima da
+     caixa do prêmio e das fichas (z 60), que abrem durante o playback. */
+  isolation: isolate;
 }
 
 .battle-header {
@@ -2368,7 +2486,9 @@ button {
   100% { opacity: 0; }
 }
 
-/* ── Overlays (resumo de rodada / fim) ── */
+/* ── Overlays (resumo da rodada e pódio) ──────────────────────────────────────
+   Painel do HUD (azul-marinho, receita gordinha) sobre o quintal escurecido;
+   o título é uma placa de ouro presa na borda de cima do card. */
 
 .overlay {
   position: fixed;
@@ -2376,52 +2496,221 @@ button {
   z-index: 40;
   display: grid;
   place-items: center;
-  background: rgb(10 6 24 / 70%);
-  padding: 20px;
+  background: rgb(8 12 32 / 62%);
+  padding: 30px 16px 20px;
+  animation: loot-fade-in 0.18s ease-out;
 }
 
 .overlay-card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 18px;
-  width: min(360px, 92vw);
+  position: relative;
+  width: min(360px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  padding: 28px 12px 14px;
+  border-radius: 18px;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  box-shadow: var(--rim), 0 5px 0 rgb(0 0 0 / 45%), 0 16px 30px rgb(0 0 0 / 40%);
+  animation: overlay-in 0.24s cubic-bezier(0.2, 1.3, 0.5, 1);
 }
 
-.overlay-card h2 {
-  font-size: 17px;
-  text-align: center;
+@keyframes overlay-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
 }
 
-.summary-list {
+/* placa do título, metade para fora da borda de cima */
+.overlay-title {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -55%);
+  font-size: inherit;
+  white-space: nowrap;
+}
+
+.overlay-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 18px;
+  font-size: 19px;
+  font-weight: 700;
+  color: #3a2200;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+  background: linear-gradient(#ffe07a, #ffc233 55%, #f0a51c);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(255 245 200 / 70%), inset 0 2px 0 rgb(255 255 255 / 45%), 0 4px 0 #9a5f00;
+}
+
+/* uma linha por batalha: [lado A] ⚔ [lado B]; o nome que fica junto do meio */
+.sum-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-.summary-line {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: 13px;
+.sum-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 5px 8px;
+  border-radius: 12px;
   background: var(--bg-2);
-  border-radius: 8px;
-  padding: 7px 10px;
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
+  font-size: 14px;
 }
 
-.summary-result {
-  font-size: 11px;
+.sum-me {
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 2px 0 rgb(0 0 0 / 28%);
+}
+
+.sum-side {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-weight: 600;
   color: var(--text-dim);
 }
 
-.summary-elim {
-  font-size: 12px;
-  color: var(--danger);
+/* lado A: espelhado, para o nome encostar no meio e o dano ficar na ponta */
+.sum-row > .sum-side:first-child {
+  flex-direction: row-reverse;
+}
+
+.sum-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sum-win .sum-name {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.sum-dmg {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ff8f9a;
+  text-shadow: var(--text-ol);
+}
+
+.sum-vs {
+  display: grid;
+  place-items: center;
+}
+
+.sum-draw {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.sum-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
   text-align: center;
+}
+
+.sum-elim {
+  color: #ff8f9a;
+}
+
+/* pódio: medalha + nome, eu marcado em ouro */
+.podium-sub {
+  margin-top: -2px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.podium-won .overlay-ribbon {
+  font-size: 22px;
+  padding: 5px 20px;
+}
+
+.podium-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.podium-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.podium-me {
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 2px 0 rgb(0 0 0 / 28%);
+}
+
+.podium-medal {
+  flex: none;
+  width: 36px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  border: 2px solid var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: var(--text-ol);
+  background: linear-gradient(#7d8bc9, #4b5a9c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%), 0 2px 0 rgb(0 0 0 / 40%);
+}
+
+.podium-pos-1 .podium-medal {
+  color: #3a2200;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+  background: linear-gradient(#ffe07a, #f0a51c);
+}
+
+.podium-pos-2 .podium-medal {
+  color: #2a3142;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 55%);
+  background: linear-gradient(#eef2f7, #a9b4c4);
+}
+
+.podium-pos-3 .podium-medal {
+  background: linear-gradient(#f0b980, #b8733a);
+}
+
+.podium-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.podium-pos-1 .podium-name {
+  color: var(--accent);
 }
 
 /* ── Perfil (histórico local) ── */
@@ -2430,14 +2719,19 @@ button {
    colocações, em cor de destaque — é a única linha ali que fala do jogador
    através das partidas, e não desta. */
 .over-milestone {
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--accent);
   text-align: center;
 }
 
 /* Quantos já pediram revanche, no pódio online. */
 .rematch-count {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   text-align: center;
 }
@@ -3273,10 +3567,6 @@ button {
 /* resumo remoto é passivo: o servidor avança a rodada, não intercepta cliques */
 .overlay-passive {
   pointer-events: none;
-}
-
-.summary-me {
-  border: 1px solid var(--accent);
 }
 
 /* ── Detalhes da unidade (bottom sheet) ── */

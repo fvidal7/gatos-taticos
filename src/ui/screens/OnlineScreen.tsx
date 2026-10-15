@@ -22,12 +22,13 @@ import { PrepBoard } from '../components/PrepBoard.js';
 import { Bench } from '../components/Bench.js';
 import { Shop } from '../components/Shop.js';
 import { BattleView } from '../components/BattleView.js';
-import { UnitChip } from '../components/UnitChip.js';
+import { RoundSummary } from '../components/RoundSummary.js';
+import { Podium } from '../components/Podium.js';
+import { LootReveal } from '../components/LootReveal.js';
 import { UnitFigure } from '../components/UnitFigure.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
-import { ProfileMilestone } from '../components/Profile.js';
 import { TipCoach } from '../components/TipCoach.js';
 import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
 import { PixelIcon } from '../components/PixelIcon.js';
@@ -485,11 +486,14 @@ function RemoteMatch({
           result={myBattle.result}
           humanSide={humanSide}
           title={
-            myBattle.pairing.wave
-              ? `Você vs ${myBattle.pairing.wave}`
-              : `Você vs ${nameOf(myBattle.pairing.a === seatId ? myBattle.pairing.b : myBattle.pairing.a)}${
-                  myBattle.pairing.ghost ? ' 👻' : ''
-                }`
+            myBattle.pairing.wave ? (
+              `Você vs ${myBattle.pairing.wave}`
+            ) : (
+              <>
+                Você vs {nameOf(myBattle.pairing.a === seatId ? myBattle.pairing.b : myBattle.pairing.a)}
+                {myBattle.pairing.ghost && <PixelIcon name="ghost" size={18} title="fantasma: não leva dano" />}
+              </>
+            )
           }
           onEnded={() => {
             if (playRound) {
@@ -544,45 +548,36 @@ function RemoteMatch({
       )}
 
       {ui === 'summary' && playRound && (
-        <RemoteSummary round={playRound} nameOf={nameOf} placementOf={(id) => view.players[id]?.placement ?? null} />
+        <RoundSummary
+          round={playRound}
+          meId={seatId ?? -1}
+          nameOf={nameOf}
+          placementOf={(id) => view.players[id]?.placement ?? null}
+        />
       )}
 
       {ui === 'over' && (
-        <div className="overlay">
-          <div className="overlay-card">
-            <h2>{view.players[seatId!]?.placement === 1 ? '🏆 Vitória!' : 'Fim de partida'}</h2>
-            <ul className="summary-list">
-              {[...view.players]
-                .sort((a, b) => (a.placement ?? 9) - (b.placement ?? 9))
-                .map((p) => (
-                  <li key={p.id} className={`summary-line${p.id === seatId ? ' summary-me' : ''}`}>
-                    <span>
-                      {p.placement === 1 ? '👑 ' : ''}
-                      {p.placement}º {p.id === seatId ? 'Você' : p.nome}
-                    </span>
-                  </li>
-                ))}
-            </ul>
-            {profileStats && (
-              <ProfileMilestone stats={profileStats} placement={view.players[seatId!]?.placement ?? null} />
-            )}
-            {(() => {
-              // Quem já pediu revanche, entre os que continuam na sala. Some
-              // quando estou sozinho: "1 de 1 quer jogar de novo" não informa nada.
-              const naSala = rm.lobby?.seats.filter((s) => s.connected) ?? [];
-              const querem = naSala.filter((s) => s.readyForNext).length;
-              return naSala.length > 1 && querem > 0 ? (
-                <p className="rematch-count">
-                  {querem} de {naSala.length} querem jogar de novo
-                </p>
-              ) : null;
-            })()}
-            <button className="btn btn-battle" onClick={onRematch}>
-              Jogar de novo
-            </button>
-            <button className="btn" onClick={onExit}>Sair</button>
-          </div>
-        </div>
+        <Podium
+          rows={view.players.map((p) => ({ id: p.id, nome: p.nome, placement: p.placement, me: p.id === seatId }))}
+          myPlacement={view.players[seatId!]?.placement ?? null}
+          stats={profileStats}
+        >
+          {(() => {
+            // Quem já pediu revanche, entre os que continuam na sala. Some
+            // quando estou sozinho: "1 de 1 quer jogar de novo" não informa nada.
+            const naSala = rm.lobby?.seats.filter((s) => s.connected) ?? [];
+            const querem = naSala.filter((s) => s.readyForNext).length;
+            return naSala.length > 1 && querem > 0 ? (
+              <p className="rematch-count">
+                {querem} de {naSala.length} querem jogar de novo
+              </p>
+            ) : null;
+          })()}
+          <button className="btn btn-battle" onClick={onRematch}>
+            Jogar de novo
+          </button>
+          <button className="btn" onClick={onExit}>Sair</button>
+        </Podium>
       )}
 
       {drag && (
@@ -617,32 +612,7 @@ function RemoteMatch({
           />
         );
       })()}
-      {lootRevealing && loot && (
-        <div className="loot-reveal-backdrop" onClick={deliverLoot}>
-          <div className="loot-reveal">
-            <span className="loot-msg">
-              {loot.won ? 'Amassou eles! Largaram essa caixa' : 'Te amassaram, mas deixaram cair a caixa'}
-            </span>
-            <div className="loot-stage">
-              <span className="loot-box" aria-hidden="true">📦</span>
-              <div className="loot-prize">
-                {loot.drop.kind === 'perdido' ? (
-                  <span className="loot-lost">Banco cheio — o prêmio escapou 🐾</span>
-                ) : (
-                  <>
-                    <UnitChip unitId={loot.drop.unitId} stars={loot.drop.stars} sizePx={64} />
-                    <span className="loot-name">
-                      {unitById(loot.drop.unitId).nome}
-                      {loot.drop.kind === 'fusao' && <span className="loot-star"> ★{loot.drop.stars}</span>}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-            <span className="loot-tap-hint">tocar para continuar</span>
-          </div>
-        </div>
-      )}
+      {lootRevealing && loot && <LootReveal drop={loot.drop} won={loot.won} onDeliver={deliverLoot} />}
       {revealMod && view.modifier.id !== 'padrao' && (
         <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
           <span className="modifier-reveal-tag">Modificador da partida</span>
@@ -716,53 +686,6 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
           )}
           <button className="btn" onClick={onExit}>Sair</button>
         </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Resumo da rodada (remoto: sem Match; nomes/colocações vêm da visão) ───────
-function RemoteSummary({
-  round,
-  nameOf,
-  placementOf,
-}: {
-  round: RoundResult;
-  nameOf: (id: number) => string;
-  placementOf: (id: number) => number | null;
-}) {
-  return (
-    <div className="overlay overlay-passive">
-      <div className="overlay-card">
-        <h2>Rodada {round.round}</h2>
-        <ul className="summary-list">
-          {round.battles.map((b, i) => {
-            if (b.pairing.wave) {
-              return (
-                <li key={i} className="summary-line">
-                  <span>{nameOf(b.pairing.a)} vs {b.pairing.wave} 🐭</span>
-                  <span className="summary-result">{b.result.winner === 'A' ? 'venceu' : 'perdeu'}</span>
-                </li>
-              );
-            }
-            const winner = b.result.winner === 'draw' ? null : b.result.winner === 'A' ? b.pairing.a : b.pairing.b;
-            return (
-              <li key={i} className="summary-line">
-                <span>
-                  {nameOf(b.pairing.a)} vs {nameOf(b.pairing.b)}
-                  {b.pairing.ghost ? ' 👻' : ''}
-                </span>
-                <span className="summary-result">{winner === null ? 'empate' : `${nameOf(winner)} venceu`}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {round.eliminated.length > 0 && (
-          <p className="summary-elim">
-            ☠ {round.eliminated.map((id) => `${nameOf(id)} (${placementOf(id)}º)`).join(', ')}
-          </p>
-        )}
-        <p className="online-hint">próxima rodada em instantes…</p>
       </div>
     </div>
   );

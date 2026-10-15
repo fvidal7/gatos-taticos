@@ -16,12 +16,12 @@ import { Bench } from '../components/Bench.js';
 import { Shop } from '../components/Shop.js';
 import { BattleView } from '../components/BattleView.js';
 import { RoundSummary } from '../components/RoundSummary.js';
-import { UnitChip } from '../components/UnitChip.js';
+import { Podium } from '../components/Podium.js';
+import { LootReveal } from '../components/LootReveal.js';
 import { UnitFigure } from '../components/UnitFigure.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
-import { ProfileMilestone } from '../components/Profile.js';
 import { TipCoach } from '../components/TipCoach.js';
 import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
 import { PixelIcon } from '../components/PixelIcon.js';
@@ -408,11 +408,14 @@ export function MatchScreen({ seed, onExit }: Props) {
           result={ui.battle.result}
           humanSide={humanSide}
           title={
-            ui.battle.pairing.wave
-              ? `Você vs ${ui.battle.pairing.wave}` // rodada PvE (creeps)
-              : `Você vs ${match.player(humanSide === 'A' ? ui.battle.pairing.b : ui.battle.pairing.a).nome}${
-                  ui.battle.pairing.ghost ? ' 👻' : ''
-                }`
+            ui.battle.pairing.wave ? (
+              `Você vs ${ui.battle.pairing.wave}` // rodada PvE (creeps)
+            ) : (
+              <>
+                Você vs {match.player(humanSide === 'A' ? ui.battle.pairing.b : ui.battle.pairing.a).nome}
+                {ui.battle.pairing.ghost && <PixelIcon name="ghost" size={18} title="fantasma: não leva dano" />}
+              </>
+            )
           }
           onEnded={onBattleEnded}
           onDone={() => setUi({ kind: 'summary', round: ui.round })}
@@ -453,33 +456,24 @@ export function MatchScreen({ seed, onExit }: Props) {
         />
       )}
       {ui.kind === 'summary' && (
-        <RoundSummary round={ui.round} match={match} onContinue={continueFromSummary} />
+        <RoundSummary
+          round={ui.round}
+          meId={HUMAN}
+          nameOf={(id) => (id === HUMAN ? 'Você' : match.player(id).nome)}
+          placementOf={(id) => match.player(id).placement}
+          onContinue={continueFromSummary}
+        />
       )}
       {ui.kind === 'over' && (
-        <div className="overlay">
-          <div className="overlay-card">
-            <h2>{me.placement === 1 ? '🏆 Vitória!' : 'Fim de partida'}</h2>
-            <ul className="summary-list">
-              {[...match.state.players]
-                .sort((a, b) => (a.placement ?? 9) - (b.placement ?? 9))
-                .map((p) => (
-                  <li
-                    key={p.id}
-                    className={`summary-line${p.id === HUMAN ? ' summary-me' : ''}`}
-                  >
-                    <span>
-                      {p.placement === 1 ? '👑 ' : ''}
-                      {p.placement}º {p.id === HUMAN ? 'Você' : p.nome}
-                    </span>
-                  </li>
-                ))}
-            </ul>
-            {profileStats && <ProfileMilestone stats={profileStats} placement={me.placement} />}
-            <button className="btn btn-battle" onClick={onExit}>
-              Jogar de novo
-            </button>
-          </div>
-        </div>
+        <Podium
+          rows={match.state.players.map((p) => ({ id: p.id, nome: p.nome, placement: p.placement, me: p.id === HUMAN }))}
+          myPlacement={me.placement}
+          stats={profileStats}
+        >
+          <button className="btn btn-battle" onClick={onExit}>
+            Jogar de novo
+          </button>
+        </Podium>
       )}
       {drag && (
         <div className="drag-ghost" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}>
@@ -518,34 +512,12 @@ export function MatchScreen({ seed, onExit }: Props) {
         );
       })()}
       {boardUp !== null && (
-        <div className="board-up-banner">⬆ Campo aumentou para {boardUp}!</div>
-      )}
-      {lootRevealing && loot && (
-        <div className="loot-reveal-backdrop" onClick={deliverLoot}>
-          <div className="loot-reveal">
-            <span className="loot-msg">
-              {loot.won ? 'Amassou eles! Largaram essa caixa' : 'Te amassaram, mas deixaram cair a caixa'}
-            </span>
-            <div className="loot-stage">
-              <span className="loot-box" aria-hidden="true">📦</span>
-              <div className="loot-prize">
-                {loot.drop.kind === 'perdido' ? (
-                  <span className="loot-lost">Banco cheio — o prêmio escapou 🐾</span>
-                ) : (
-                  <>
-                    <UnitChip unitId={loot.drop.unitId} stars={loot.drop.stars} sizePx={64} />
-                    <span className="loot-name">
-                      {unitById(loot.drop.unitId).nome}
-                      {loot.drop.kind === 'fusao' && <span className="loot-star"> ★{loot.drop.stars}</span>}
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-            <span className="loot-tap-hint">tocar para continuar</span>
-          </div>
+        <div className="board-up-banner">
+          <PixelIcon name="up" size={18} />
+          Campo aumentou para {boardUp}!
         </div>
       )}
+      {lootRevealing && loot && <LootReveal drop={loot.drop} won={loot.won} onDeliver={deliverLoot} />}
       {revealMod && modifier.id !== 'padrao' && (
         <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
           <span className="modifier-reveal-tag">Modificador da partida</span>

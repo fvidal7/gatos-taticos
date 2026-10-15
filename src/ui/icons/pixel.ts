@@ -265,6 +265,84 @@ const BOLT = [
   '...y............',
 ];
 
+const TROPHY = [
+  '..YYYYYYYYYYYY..',
+  'yyYyyyyyyyyyyoyy',
+  'y.Yyyyyyyyyyyo.y',
+  'y.Yyyyyyyyyyyo.y',
+  '.yYyyyyyyyyyyoy.',
+  '..Yyyyyyyyyyyo..',
+  '...yyyyyyyyyo...',
+  '....yyyyyyyo....',
+  '......yyoo......',
+  '......yyoo......',
+  '.....yyyyoo.....',
+  '....cccccccC....',
+  '....cccccccC....',
+  '...CCCCCCCCCC...',
+];
+
+const GHOST = [
+  '.....wwwwww.....',
+  '...wwwwwwwwww...',
+  '..wwwwwwwwwwww..',
+  '.wwwwwwwwwwwwwh.',
+  '.wwwkkwwwwkkwwh.',
+  '.wwwkkwwwwkkwwh.',
+  '.wwwwwwwwwwwwwh.',
+  '.wwwwwwkkwwwwwh.',
+  '.wwwwwwkkwwwwwh.',
+  '.wwwwwwwwwwwwwh.',
+  '.wwwwwwwwwwwwhh.',
+  '.wwwwwwwwwwwwhh.',
+  '.wwww.wwww.wwhh.',
+  '..ww...ww...wh..',
+];
+
+const SKULL = [
+  '....wwwwwwww....',
+  '..wwwwwwwwwwww..',
+  '.wwwwwwwwwwwwwh.',
+  '.wwwwwwwwwwwwwh.',
+  '.wwkkkwwwwkkkwh.',
+  '.wwkkkwwwwkkkwh.',
+  '.wwkkkwwwwkkkwh.',
+  '.wwwwwwkkwwwwwh.',
+  '..wwwwwkkwwwwh..',
+  '...wwwwwwwwwh...',
+  '...wkwkwkwkwh...',
+  '....hhhhhhhh....',
+];
+
+/** Caixa de papelão fechada, com a fita no meio (o prêmio da rodada PvE). */
+const BOX = [
+  '.CCCCCCCCCCCCCC.',
+  '.ccccccYYcccccC.',
+  '.ccccccYYcccccC.',
+  '.CCCCCCYYCCCCCC.',
+  '.ccccccYYcccccC.',
+  '.ccccccYYcccccC.',
+  '.ccccccYYcccccC.',
+  '.ccccccYYcccccC.',
+  '.ccccccYYcccccC.',
+  '.ccccccYYcccccC.',
+  '.CCCCCCCCCCCCCC.',
+];
+
+const UP = [
+  '.......ee.......',
+  '......feee......',
+  '.....feeeee.....',
+  '....feeeeeee....',
+  '...feeeeeeeee...',
+  '..feeeeeeeeeee..',
+  '.....feeeeE.....',
+  '.....feeeeE.....',
+  '.....feeeeE.....',
+  '.....feeeeE.....',
+  '.....EEEEEE.....',
+];
+
 // ── gerados por matemática ───────────────────────────────────────────────────
 
 function yarn(): Grid {
@@ -455,6 +533,11 @@ const ICONS = {
   bolt: () => rows(BOLT),
   close,
   globe,
+  trophy: () => rows(TROPHY),
+  ghost: () => rows(GHOST),
+  skull: () => rows(SKULL),
+  box: () => rows(BOX),
+  up: () => rows(UP),
   // traits
   trash: () => rows(TRASH),
   leaf,
@@ -539,7 +622,9 @@ export function iconUrl(name: IconName): string {
 
 /** Grades desenhadas à mão com linha fora de 16 colunas (para checagem em dev). */
 export function badIconRows(): string[] {
-  const hand: Record<string, string[]> = { HEART, FLASK, LOCK, UNLOCK, PAW, STAR, CROWN, MOUSE, TRASH, BULB, FLAME, DROP, BOLT };
+  const hand: Record<string, string[]> = {
+    HEART, FLASK, LOCK, UNLOCK, PAW, STAR, CROWN, MOUSE, TRASH, BULB, FLAME, DROP, BOLT, TROPHY, GHOST, SKULL, BOX, UP,
+  };
   return Object.entries(hand).flatMap(([k, r]) => r.flatMap((row, i) => (row.length === N ? [] : [`${k}[${i}]=${row.length}`])));
 }
 

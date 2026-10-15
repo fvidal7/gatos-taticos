@@ -3,9 +3,11 @@
 // online) — é assim que a paridade de UX se mantém sem ninguém lembrar dela.
 // O chip da Home é só o convite: o número que importa mora na StatsScreen.
 
+import type { ReactNode } from 'react';
 import { avgPlacement, wins, type ProfileStats } from '../../core/record.js';
 import { NOME_PADRAO, getDisplayName } from '../identity.js';
 import { statsFor } from '../profile.js';
+import { PixelIcon } from './PixelIcon.js';
 
 /** Decimal com vírgula — o resto da tela é português. */
 export const dec1 = (n: number) => n.toFixed(1).replace('.', ',');
@@ -22,11 +24,16 @@ export function ProfileMilestone({
   placement: number | null;
 }) {
   const partidas = plural(stats.matches, 'partida', 'partidas');
-  let texto: string;
+  let texto: ReactNode;
   if (placement === 1) {
     texto = `Sua ${wins(stats)}ª vitória em ${partidas}`;
   } else if (stats.currentStreak >= 2) {
-    texto = `🔥 ${stats.currentStreak} partidas seguidas no top 2`;
+    texto = (
+      <>
+        <PixelIcon name="flame" size={18} />
+        {stats.currentStreak} partidas seguidas no top 2
+      </>
+    );
   } else {
     const avg = avgPlacement(stats);
     if (avg === null) return null;

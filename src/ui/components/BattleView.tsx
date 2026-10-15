@@ -17,7 +17,7 @@
 // é PAGO de volta (o relógio corre um pouco mais rápido em seguida), então a
 // duração total da batalha não muda — o servidor online dá uma janela fixa.
 
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadConfig, unitById } from '../../core/data.js';
 import { hexLayout, radiusForWidth } from '../hex.js';
 import { BOARD_SQUASH, DEPTH_PER_R, FIG_PER_HEXW, figBox, heightPerR, tileStyle } from '../board25.js';
@@ -177,7 +177,7 @@ const artTop = (stars: number) => (stars >= 3 ? 1.59 : stars === 2 ? 1.47 : 1.37
 interface Props {
   result: BattleResult;
   humanSide: Side;
-  title: string;
+  title: ReactNode;
   /** Último tick tocado: o placar da rodada passa a valer aqui, junto com o resultado na tela. */
   onEnded?(): void;
   onDone(): void;
