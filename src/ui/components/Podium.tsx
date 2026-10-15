@@ -37,7 +37,7 @@ export function Podium({ rows, myPlacement, stats, children }: Props) {
         <ol className="podium-list">
           {sorted.map((p) => (
             <li key={p.id} className={`podium-row podium-pos-${p.placement ?? 0}${p.me ? ' podium-me' : ''}`}>
-              <span className="podium-medal">{p.placement}º</span>
+              <span className={`medal medal-${p.placement ?? 0}`}>{p.placement}º</span>
               <span className="podium-name">{p.me ? 'Você' : p.nome}</span>
               {p.placement === 1 && <PixelIcon name="crown" size={27} />}
             </li>

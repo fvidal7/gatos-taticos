@@ -17,7 +17,10 @@ import {
 } from '../../core/record.js';
 import { MAX_NAME, NOME_PADRAO, getDisplayName, setDisplayName } from '../identity.js';
 import { recentResults, statsFor } from '../profile.js';
-import { UnitChip } from '../components/UnitChip.js';
+import type { IconName } from '../icons/pixel.js';
+import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
+import { PixelIcon } from '../components/PixelIcon.js';
+import { UnitFigure } from '../components/UnitFigure.js';
 import { dec1, plural } from '../components/Profile.js';
 
 const MODOS: { mode: MatchMode; label: string }[] = [
@@ -44,11 +47,14 @@ function semGatosMortos(results: MatchResult[]): MatchResult[] {
   return results.map((r) => ({ ...r, comp: r.comp.filter((c) => ids.has(c.unitId)) }));
 }
 
-function Numero({ valor, rotulo }: { valor: string; rotulo: string }) {
+function Numero({ valor, rotulo, icon }: { valor: string; rotulo: string; icon?: IconName }) {
   return (
     <div className="snum">
       <b className="snum-v">{valor}</b>
-      <span className="snum-l">{rotulo}</span>
+      <span className="snum-l">
+        {rotulo}
+        {icon && <PixelIcon name={icon} size={18} />}
+      </span>
     </div>
   );
 }
@@ -72,137 +78,149 @@ export function StatsScreen({ onExit }: { onExit(): void }) {
 
   return (
     <div className="stats-screen">
+      <ArenaBackdrop />
       <header className="stats-header">
-        <button className="stats-back" onClick={onExit} aria-label="Voltar">
-          ‹
+        <button className="btn btn-icon stats-back" onClick={onExit} aria-label="Voltar">
+          <PixelIcon name="back" size={27} />
         </button>
-        <h1 className="stats-title">Histórico</h1>
+        <h1 className="stats-title">
+          <span className="overlay-ribbon">Histórico</span>
+        </h1>
       </header>
 
-      <div className="stats-ident">
-        <label className="stats-ident-l" htmlFor="stats-nome">
-          Jogando como
-        </label>
-        <input
-          id="stats-nome"
-          className="stats-ident-input"
-          placeholder={NOME_PADRAO}
-          maxLength={MAX_NAME}
-          value={nome}
-          // Grava a cada tecla: é uma string minúscula no localStorage, e salvar
-          // no blur perderia a edição de quem toca "voltar" direto.
-          onChange={(e) => {
-            setNome(e.target.value);
-            setDisplayName(e.target.value);
-          }}
-        />
-      </div>
+      {/* o painel do HUD por cima do quintal; só o miolo rola */}
+      <div className="stats-panel">
+        <div className="stats-ident">
+          <label className="stats-ident-l" htmlFor="stats-nome">
+            Jogando como
+          </label>
+          <input
+            id="stats-nome"
+            className="stats-ident-input"
+            placeholder={NOME_PADRAO}
+            maxLength={MAX_NAME}
+            value={nome}
+            // Grava a cada tecla: é uma string minúscula no localStorage, e salvar
+            // no blur perderia a edição de quem toca "voltar" direto.
+            onChange={(e) => {
+              setNome(e.target.value);
+              setDisplayName(e.target.value);
+            }}
+          />
+        </div>
 
-      <div className="stats-tabs">
-        {MODOS.map((m) => (
-          <button
-            key={m.mode}
-            className={`stats-tab${m.mode === mode ? ' stats-tab-on' : ''}`}
-            onClick={() => setMode(m.mode)}
-          >
-            {m.label}
-            <span className="stats-tab-n">{porModo[m.mode].matches}</span>
-          </button>
-        ))}
-      </div>
+        <div className="stats-tabs">
+          {MODOS.map((m) => (
+            <button
+              key={m.mode}
+              className={`stats-tab${m.mode === mode ? ' stats-tab-on' : ''}`}
+              onClick={() => setMode(m.mode)}
+            >
+              {m.label}
+              <span className="stats-tab-n">{porModo[m.mode].matches}</span>
+            </button>
+          ))}
+        </div>
 
-      {stats.matches === 0 ? (
-        <p className="stats-vazio">
-          Nenhuma partida {MODOS.find((m) => m.mode === mode)!.label} ainda.
-        </p>
-      ) : (
-        <div className="stats-body">
-          <section className="stats-nums">
-            <Numero valor={String(stats.matches)} rotulo="partidas" />
-            <Numero valor={avg === null ? '–' : dec1(avg)} rotulo="coloc. média" />
-            <Numero valor={rate === null ? '–' : `${Math.round(rate * 100)}%`} rotulo="top 2" />
-            <Numero valor={String(stats.bestStreak)} rotulo="melhor 🔥" />
-          </section>
+        {stats.matches === 0 ? (
+          <p className="stats-vazio">
+            Nenhuma partida {MODOS.find((m) => m.mode === mode)!.label} ainda.
+          </p>
+        ) : (
+          <div className="stats-body">
+            <section className="stats-nums">
+              <Numero valor={String(stats.matches)} rotulo="partidas" />
+              <Numero valor={avg === null ? '–' : dec1(avg)} rotulo="coloc. média" />
+              <Numero valor={rate === null ? '–' : `${Math.round(rate * 100)}%`} rotulo="top 2" />
+              <Numero valor={String(stats.bestStreak)} rotulo="melhor" icon="flame" />
+            </section>
 
-          <section className="stats-sec">
-            <h2 className="stats-sec-t">Colocações</h2>
-            {/* A média sozinha esconde o jogador: 2,5 tanto pode ser "sempre 2º e
-                3º" quanto "metade 1º, metade 4º" — em autobattler, dois jogadores
-                opostos. A distribuição é o que separa os dois. */}
-            <div className="pdist">
-              {Array.from({ length: PLAYERS_PER_MATCH }, (_, i) => {
-                const n = stats.byPlacement[i] ?? 0;
-                return (
-                  <div className="pdist-row" key={i}>
-                    <span className="pdist-pos">{i + 1}º</span>
-                    <div className="pdist-track">
-                      <div
-                        className={`pdist-bar pdist-bar-${i + 1}`}
-                        style={{ width: `${(n / stats.matches) * 100}%` }}
-                      />
-                    </div>
-                    <span className="pdist-n">{n}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="stats-nota">
-              {plural(wins(stats), 'vitória', 'vitórias')} ·{' '}
-              {plural(topCount(stats), 'vez', 'vezes')} no top 2
-            </p>
-          </section>
-
-          {freq.length > 0 && (
             <section className="stats-sec">
-              <h2 className="stats-sec-t">Gatos mais jogados</h2>
-              <div className="sfreq">
-                {freq.map((f) => (
-                  <div className="sfreq-item" key={f.unitId}>
-                    <UnitChip unitId={f.unitId} stars={1} sizePx={44} />
-                    <span className="sfreq-n">{f.count}×</span>
-                  </div>
-                ))}
+              <h2 className="stats-sec-t">Colocações</h2>
+              {/* A média sozinha esconde o jogador: 2,5 tanto pode ser "sempre 2º e
+                  3º" quanto "metade 1º, metade 4º" — em autobattler, dois jogadores
+                  opostos. A distribuição é o que separa os dois. */}
+              <div className="pdist">
+                {Array.from({ length: PLAYERS_PER_MATCH }, (_, i) => {
+                  const n = stats.byPlacement[i] ?? 0;
+                  return (
+                    <div className="pdist-row" key={i}>
+                      <span className={`medal medal-${i + 1} pdist-pos`}>{i + 1}º</span>
+                      <div className="pdist-track">
+                        <div
+                          className={`pdist-bar pdist-bar-${i + 1}`}
+                          style={{ width: `${(n / stats.matches) * 100}%` }}
+                        />
+                      </div>
+                      <span className="pdist-n">{n}</span>
+                    </div>
+                  );
+                })}
               </div>
               <p className="stats-nota">
-                {partidas.length === 1
-                  ? 'Na única partida registrada.'
-                  : `Nas últimas ${partidas.length} partidas registradas.`}
+                {plural(wins(stats), 'vitória', 'vitórias')} ·{' '}
+                {plural(topCount(stats), 'vez', 'vezes')} no top 2
               </p>
             </section>
-          )}
 
-          <section className="stats-sec">
-            <h2 className="stats-sec-t">Partidas</h2>
-            <ul className="smatches">
-              {partidas.map((r) => {
-                const mod = modifierNome(r.modifier);
-                return (
-                  <li className="smatch" key={r.matchId}>
-                    <span className={`smatch-pos smatch-pos-${r.placement}`}>{r.placement}º</span>
-                    <div className="smatch-body">
-                      <div className="smatch-meta">
-                        <span>
-                          {r.placement === 1 ? 'venceu' : 'caiu'} na rodada {r.rounds}
-                        </span>
-                        {mod && <span className="smatch-mod">⚡ {mod}</span>}
-                      </div>
-                      <div className="smatch-comp">
-                        {r.comp.length === 0 ? (
-                          <span className="smatch-sem">sem gatos em campo</span>
-                        ) : (
-                          r.comp.map((c, i) => (
-                            <UnitChip key={i} unitId={c.unitId} stars={c.stars} sizePx={30} />
-                          ))
-                        )}
-                      </div>
+            {freq.length > 0 && (
+              <section className="stats-sec">
+                <h2 className="stats-sec-t">Gatos mais jogados</h2>
+                <div className="sfreq">
+                  {freq.map((f) => (
+                    <div className="sfreq-item" key={f.unitId}>
+                      {/* o ranking agrega partidas: estrela aqui não significa nada */}
+                      <UnitFigure unitId={f.unitId} stars={1} sizePx={34} hideStars />
+                      <span className="sfreq-n">{f.count}×</span>
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        </div>
-      )}
+                  ))}
+                </div>
+                <p className="stats-nota">
+                  {partidas.length === 1
+                    ? 'Na única partida registrada.'
+                    : `Nas últimas ${partidas.length} partidas registradas.`}
+                </p>
+              </section>
+            )}
+
+            <section className="stats-sec">
+              <h2 className="stats-sec-t">Partidas</h2>
+              <ul className="smatches">
+                {partidas.map((r) => {
+                  const mod = modifierNome(r.modifier);
+                  return (
+                    <li className="smatch" key={r.matchId}>
+                      <span className={`medal medal-${r.placement} smatch-pos`}>{r.placement}º</span>
+                      <div className="smatch-body">
+                        <div className="smatch-meta">
+                          <span>
+                            {r.placement === 1 ? 'venceu' : 'caiu'} na rodada {r.rounds}
+                          </span>
+                          {mod && (
+                            <span className="smatch-mod">
+                              <PixelIcon name="bolt" size={18} />
+                              {mod}
+                            </span>
+                          )}
+                        </div>
+                        <div className="smatch-comp">
+                          {r.comp.length === 0 ? (
+                            <span className="smatch-sem">sem gatos em campo</span>
+                          ) : (
+                            r.comp.map((c, i) => (
+                              <UnitFigure key={i} unitId={c.unitId} stars={c.stars} sizePx={26} still />
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

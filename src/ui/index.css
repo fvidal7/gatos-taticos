@@ -943,128 +943,11 @@ button {
   filter: none;
 }
 
-/* ── Chip de unidade ─────────────────────────────────────────────────────── */
-/* Token unificado: TODA unidade (arte ou fallback) é uma silhueta/retrato num
-   anel na cor do custo. Antes o fallback era um disco chapado com iniciais —
-   duas linguagens visuais convivendo no mesmo tabuleiro. */
-
-.chip {
-  position: relative;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  color: var(--text);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
-}
-
-/* anel de custo (moldura) atrás da arte/iniciais — currentColor = cor do custo */
-.chip::before {
-  content: '';
-  position: absolute;
-  inset: 6%;
-  border-radius: 50%;
-  background: var(--bg-2);
-  border: 2.5px solid currentColor;
-  box-shadow: inset 0 -2px 5px rgb(0 0 0 / 30%), 0 2px 4px rgb(0 0 0 / 38%);
-}
-
-.chip-cost-1 { color: var(--cost-1); }
-.chip-cost-2 { color: var(--cost-2); }
-.chip-cost-3 { color: var(--cost-3); }
-.chip-cost-4 { color: var(--cost-4); }
-
-.chip-img {
-  position: relative;
-  width: 96%;
-  height: 96%;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 45%));
-}
-
-.chip-initials {
-  position: relative; /* acima do anel ::before */
-  color: var(--text);
-}
-
-/* Tier de estrela: 2★ engrossa o anel; 3★ ganha brilho dourado. */
-.chip-s2::before { border-width: 3px; }
-.chip-s3::before {
-  border-width: 3.5px;
-  border-color: color-mix(in srgb, var(--accent) 45%, currentColor);
-  box-shadow: inset 0 -2px 5px rgb(0 0 0 / 30%),
-    0 0 9px 1px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-/* Juice de fusão: pop + anel de energia ao subir de estrela. */
-.chip-pulse {
-  animation: chip-pop 0.5s ease-out;
-  z-index: 5;
-}
-@keyframes chip-pop {
-  0% { transform: scale(1); }
-  35% { transform: scale(1.28); }
-  100% { transform: scale(1); }
-}
-
-.chip-burst {
-  position: absolute;
-  inset: -6%;
-  border-radius: 50%;
-  border: 3px solid var(--accent);
-  pointer-events: none;
-  animation: chip-burst 0.55s ease-out forwards;
-}
-@keyframes chip-burst {
-  0% { opacity: 0.9; transform: scale(0.65); }
-  100% { opacity: 0; transform: scale(1.75); }
-}
-
-.chip-stars {
-  position: absolute;
-  top: -18%;
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--accent);
-  letter-spacing: -1px;
-  white-space: nowrap;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
-}
-
-.chip-dead {
-  filter: grayscale(1);
-  opacity: 0.25;
-}
-
-.chip-hpbar {
-  position: absolute;
-  bottom: -14%;
-  left: 8%;
-  right: 8%;
-  height: 5px;
-  background: rgb(0 0 0 / 60%);
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.chip-hpbar-fill {
-  height: 100%;
-  background: var(--ok);
-}
-
-.chip-hpbar-shield {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  background: rgb(255 255 255 / 75%);
-}
 
 /* ── Gato em pé (UnitFigure) ──────────────────────────────────────────────────
    A caixa é a PEGADA no chão (--fs); a arte é maior e sobe acima dela, com os
    pés na base. A base é uma elipse escura com aro na cor do custo — a
-   informação que a moeda do UnitChip carregava. */
+   informação que a moeda antiga (o UnitChip, que saiu do jogo) carregava. */
 .fig {
   position: relative;
 }
@@ -1913,12 +1796,6 @@ button {
   opacity: 0.35;
 }
 
-.merge-target .chip {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 50%;
-}
-
 /* soltar em cima de um igual funde: a base acende em ouro e o gato brilha */
 .merge-target .fig-base {
   box-shadow: inset 0 0 0 3px var(--accent), 0 0 14px var(--accent);
@@ -2647,7 +2524,8 @@ button {
   box-shadow: inset 0 0 0 2px var(--accent), inset 0 2px 0 rgb(0 0 0 / 28%);
 }
 
-.podium-medal {
+/* medalha de colocação (pódio e histórico): ouro, prata, bronze e o resto */
+.medal {
   flex: none;
   width: 36px;
   height: 30px;
@@ -2663,19 +2541,19 @@ button {
   box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%), 0 2px 0 rgb(0 0 0 / 40%);
 }
 
-.podium-pos-1 .podium-medal {
+.medal-1 {
   color: #3a2200;
   text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
   background: linear-gradient(#ffe07a, #f0a51c);
 }
 
-.podium-pos-2 .podium-medal {
+.medal-2 {
   color: #2a3142;
   text-shadow: 0 1px 0 rgb(255 255 255 / 55%);
   background: linear-gradient(#eef2f7, #a9b4c4);
 }
 
-.podium-pos-3 .podium-medal {
+.medal-3 {
   background: linear-gradient(#f0b980, #b8733a);
 }
 
@@ -2759,58 +2637,81 @@ button {
   line-height: 1;
 }
 
-/* ── Tela de histórico ── */
+/* ── Tela de histórico ────────────────────────────────────────────────────────
+   O quintal atrás, o título na placa de ouro e o painel do HUD por cima; só o
+   miolo do painel rola. */
 
 .stats-screen {
+  position: relative;
+  overflow: hidden;
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+  padding: 0 10px calc(10px + env(safe-area-inset-bottom));
 }
 
 .stats-header {
+  position: relative;
+  flex: none;
+  height: 62px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 12px 0;
+  justify-content: center;
 }
 
+/* top fixo, não translateY(-50%): o .btn afunda com transform no toque */
 .stats-back {
-  font-size: 26px;
-  line-height: 1;
-  width: 30px;
-  height: 30px;
-  color: var(--text-dim);
+  position: absolute;
+  left: 0;
+  top: 11px;
 }
 
 .stats-title {
-  font-size: 18px;
+  font-size: inherit;
+}
+
+.stats-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 0;
+  border-radius: 18px;
+  background: linear-gradient(var(--panel-hi), var(--panel) 160px);
+  border: 2px solid var(--ink);
+  box-shadow: var(--rim), 0 5px 0 rgb(0 0 0 / 45%), 0 14px 28px rgb(0 0 0 / 30%);
+  overflow: hidden;
 }
 
 .stats-ident {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-bottom: 12px;
 }
 
 .stats-ident-l {
   flex: none;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-dim);
 }
 
+/* o campo afundado do card online */
 .stats-ident-input {
   flex: 1;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--bg-2);
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text);
-  font-size: 13px;
+  background: var(--bg-2);
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 30%), 0 1px 0 rgb(150 172 255 / 22%);
 }
 
 .stats-ident-input:focus {
@@ -2822,9 +2723,14 @@ button {
   color: var(--text-dim);
 }
 
+/* abas: trilho afundado, e a escolhida é o botão azul */
 .stats-tabs {
   display: flex;
-  gap: 6px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
 }
 
 .stats-tab {
@@ -2833,38 +2739,46 @@ button {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px;
+  padding: 5px;
   border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--bg-2);
+  border: 2px solid transparent;
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .stats-tab-on {
-  background: var(--panel);
-  border-color: var(--accent);
-  color: var(--text);
+  color: #fff;
+  border-color: var(--ink);
+  background: linear-gradient(#6189ff, #3358e0 60%, #2747c4);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 28%), 0 2px 0 #1a3291;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 28%);
 }
 
 .stats-tab-n {
-  font-size: 10px;
-  opacity: 0.7;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 25%);
+  font-size: 11px;
 }
 
 .stats-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 14px 0;
+  /* respiro à direita: no computador a barra de rolagem come a contagem */
+  padding: 2px 6px 14px 0;
 }
 
 .stats-vazio {
   padding: 48px 0;
   text-align: center;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-dim);
 }
 
@@ -2872,26 +2786,33 @@ button {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  padding: 12px 8px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--panel);
 }
 
 .snum {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
+  padding: 7px 4px 8px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
 }
 
 .snum-v {
-  font-size: 19px;
+  font-size: 22px;
+  font-weight: 700;
   line-height: 1.1;
+  color: var(--accent);
+  text-shadow: var(--text-ol);
 }
 
 .snum-l {
-  font-size: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--text-dim);
   text-align: center;
 }
@@ -2903,19 +2824,21 @@ button {
 }
 
 .stats-sec-t {
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-dim);
 }
 
 .stats-nota {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-dim);
 }
 
 /* Distribuição de colocação: a média sozinha não distingue "sempre 2º/3º" de
-   "metade 1º, metade 4º" — ver o comentário na StatsScreen. */
+   "metade 1º, metade 4º" — ver o comentário na StatsScreen. As barras levam
+   as cores das medalhas. */
 .pdist {
   display: flex;
   flex-direction: column;
@@ -2929,58 +2852,62 @@ button {
 }
 
 .pdist-pos {
-  width: 20px;
-  font-size: 11px;
-  color: var(--text-dim);
+  width: 34px;
+  height: 26px;
+  font-size: 13px;
 }
 
 .pdist-track {
   flex: 1;
-  height: 12px;
-  border-radius: 6px;
+  height: 14px;
+  border-radius: 7px;
   background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 30%);
   overflow: hidden;
 }
 
 .pdist-bar {
   height: 100%;
-  border-radius: 6px;
+  border-radius: 7px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%);
   transition: width 0.3s ease;
 }
 
-.pdist-bar-1 { background: var(--accent); }
-.pdist-bar-2 { background: var(--ok); }
-.pdist-bar-3 { background: var(--line); }
-.pdist-bar-4 { background: var(--danger); }
+.pdist-bar-1 { background: linear-gradient(#ffe07a, #f0a51c); }
+.pdist-bar-2 { background: linear-gradient(#eef2f7, #a9b4c4); }
+.pdist-bar-3 { background: linear-gradient(#f0b980, #b8733a); }
+.pdist-bar-4 { background: linear-gradient(#7d8bc9, #4b5a9c); }
 
 .pdist-n {
-  width: 22px;
+  width: 24px;
   text-align: right;
-  font-size: 11px;
+  font-size: 13px;
+  font-weight: 700;
   color: var(--text-dim);
 }
 
+/* gatos mais jogados: em pé, com a contagem embaixo */
 .sfreq {
   display: flex;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 6px;
 }
 
 .sfreq-item {
+  width: 50px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
-}
-
-/* O ranking agrega várias partidas: a estrela do chip não significa nada aqui
-   (e afirmaria 1★). Some — na LISTA de partidas ela fica, porque lá é real. */
-.sfreq .chip-stars {
-  display: none;
+  gap: 1px;
+  padding: 14px 0 4px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
 }
 
 .sfreq-n {
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--text-dim);
 }
 
@@ -2995,51 +2922,46 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 7px 10px 7px 7px;
+  border-radius: 12px;
   background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
 }
-
-.smatch-pos {
-  flex: none;
-  width: 26px;
-  text-align: center;
-  font-size: 14px;
-}
-
-.smatch-pos-1 { color: var(--accent); }
-.smatch-pos-2 { color: var(--ok); }
-.smatch-pos-3,
-.smatch-pos-4 { color: var(--text-dim); }
 
 .smatch-body {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .smatch-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-dim);
 }
 
 .smatch-mod {
+  display: inline-flex;
+  align-items: center;
   color: var(--accent);
 }
 
+/* a comp em pé: a arte (e a estrela) sobem acima da pegada, daí o respiro */
 .smatch-comp {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 18px 9px;
+  padding: 16px 0 0 3px;
 }
 
 .smatch-sem {
-  font-size: 10px;
+  font-size: 12px;
   font-style: italic;
   color: var(--text-dim);
 }

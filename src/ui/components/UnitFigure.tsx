@@ -1,5 +1,11 @@
 import { unitById } from '../../core/data.js';
-import { initials } from './UnitChip.js';
+
+/** Iniciais do nome: o desenho de reserva quando a unidade ainda não tem arte. */
+export function initials(nome: string): string {
+  const parts = nome.split(' ').filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return nome.slice(0, 2);
+}
 
 interface Props {
   unitId: string;
@@ -17,7 +23,8 @@ interface Props {
 }
 
 /**
- * O gato EM PÉ: sprite inteiro sobre uma base no chão, sem a moeda do UnitChip.
+ * O gato EM PÉ: sprite inteiro sobre uma base no chão (a moeda antiga, o
+ * UnitChip, saiu do jogo na reforma visual).
  * A base leva a cor do custo (a informação que a moeda carregava), a arte
  * cresce com a estrela e respira parada. Respiração é CSS puro, desencontrada
  * por `idleSeed` para o tabuleiro não pulsar em uníssono.
