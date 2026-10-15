@@ -120,15 +120,16 @@ export function OnlineScreen({ intent, onExit }: Props) {
   if (rm.status === 'error') {
     return (
       <div className="online-screen online-message">
-        <p>Não deu para conectar.</p>
-        <p className="online-error">{rm.error}</p>
-        <button className="btn btn-battle" onClick={onExit}>Voltar</button>
+        <ArenaBackdrop />
+        <div className="online-card online-msg-card">
+          <p className="online-msg-title">Não deu para conectar.</p>
+          <p className="online-error">{rm.error}</p>
+          <button className="btn btn-battle" onClick={onExit}>Voltar</button>
+        </div>
       </div>
     );
   }
-  if (rm.status === 'connecting' || !rm.lobby) {
-    return <div className="online-screen online-message"><p>Conectando…</p></div>;
-  }
+  if (rm.status === 'connecting' || !rm.lobby) return <OnlineWait text="Conectando…" />;
 
   // Já joguei alguma e ainda não pedi revanche = pódio, mesmo com a sala já
   // devolvida ao lobby por outro jogador.
@@ -403,9 +404,7 @@ function RemoteMatch({
   const dropCell = drag?.target?.kind === 'cell' ? drag.target.cell : null;
   const mergeUid = drag?.target?.kind === 'unit' ? drag.target.uid : null;
 
-  if (!me || !view) {
-    return <div className="online-screen online-message"><p>Entrando na partida…</p></div>;
-  }
+  if (!me || !view) return <OnlineWait text="Entrando na partida…" />;
 
   const humanSide: Side = myBattle && myBattle.pairing.b === seatId ? 'B' : 'A';
   const nameOf = (id: number) => (id === seatId ? 'Você' : view.players[id]?.nome ?? `Jogador ${id + 1}`);
@@ -645,6 +644,7 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
   const revanche = lobby.matchNonce > 0;
   return (
     <div className="online-screen online-lobby">
+      <ArenaBackdrop />
       <div className="online-card">
         <div className="ol-header">
           <span className="ol-title">{revanche ? 'Próxima partida' : 'Sala'}</span>
@@ -658,13 +658,18 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
 
         <ul className="online-seats">
           {lobby.seats.map((s) => (
-            <li key={s.seatId} className={`online-seat${s.seatId === rm.seatId ? ' online-seat-me' : ''}`}>
+            <li
+              key={s.seatId}
+              className={`online-seat${s.seatId === rm.seatId ? ' online-seat-me' : ''}${s.connected ? '' : ' online-seat-empty'}`}
+            >
               <span className="online-seat-n">{s.seatId + 1}</span>
               <span className="online-seat-name">
                 {s.seatId === rm.seatId ? 'Você' : s.connected ? s.displayName : 'aguardando…'}
               </span>
               {revanche && s.connected && (
-                <span className="online-seat-ready">{s.readyForNext ? '✓' : '⏳'}</span>
+                <span className="online-seat-ready" title={s.readyForNext ? 'voltou para a sala' : 'ainda no resultado'}>
+                  <PixelIcon name={s.readyForNext ? 'check' : 'hourglass'} size={18} />
+                </span>
               )}
             </li>
           ))}
@@ -686,6 +691,20 @@ function Lobby({ rm, onExit }: { rm: ReturnType<typeof useRemoteMatch>; onExit()
           )}
           <button className="btn" onClick={onExit}>Sair</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Espera de rede (conectando, entrando na partida): o quintal com um aviso
+ *  e a pata pulando, em vez de uma tela vazia. */
+function OnlineWait({ text }: { text: string }) {
+  return (
+    <div className="online-screen online-message">
+      <ArenaBackdrop />
+      <div className="online-card online-msg-card online-wait">
+        <PixelIcon name="paw" size={36} className="online-wait-paw" />
+        <p className="online-msg-title">{text}</p>
       </div>
     </div>
   );

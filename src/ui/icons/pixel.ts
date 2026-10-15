@@ -343,7 +343,59 @@ const UP = [
   '.....EEEEEE.....',
 ];
 
+/** Ampulheta (aguardando): areia caindo do bojo de cima para o de baixo. */
+const HOURGLASS = [
+  '..CCCCCCCCCCCC..',
+  '...gggggggggG...',
+  '...gyyyyyyyyG...',
+  '....gyyyyyyG....',
+  '.....gyyyyG.....',
+  '......gyyG......',
+  '.......yo.......',
+  '......gyoG......',
+  '.....gggyoG.....',
+  '....ggggyogG....',
+  '...gggyyyyogG...',
+  '...gyyyyyyyoG...',
+  '..CCCCCCCCCCCC..',
+];
+
+/** Voltar: seta grossa para a esquerda. */
+const BACK = [
+  '.....w..........',
+  '....ww..........',
+  '...www..........',
+  '..wwwwwwwwwwwww.',
+  '.wwwwwwwwwwwwww.',
+  '.hhhhhhhhhhhhhh.',
+  '..hhhhhhhhhhhhh.',
+  '...hhh..........',
+  '....hh..........',
+  '.....h..........',
+];
+
 // ── gerados por matemática ───────────────────────────────────────────────────
+
+/** Visto (pronto): o ✓ verde de 3px, com a perna longa subindo à direita. */
+function check(): Grid {
+  const g = blank();
+  const segs: [number, number, number, number][] = [
+    [2.5, 8.5, 6.5, 12.5],
+    [6.5, 12.5, 13.5, 3.5],
+  ];
+  const dist = (px: number, py: number, [x1, y1, x2, y2]: [number, number, number, number]) => {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  };
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const d = Math.min(...segs.map((s) => dist(x + 0.5, y + 0.5, s)));
+      if (d <= 1.55) g[y][x] = y > 10 ? 'E' : 'e';
+    }
+  return g;
+}
 
 function yarn(): Grid {
   const g = blank();
@@ -555,6 +607,9 @@ const ICONS = {
   box: () => rows(BOX),
   up: () => rows(UP),
   target,
+  check,
+  hourglass: () => rows(HOURGLASS),
+  back: () => rows(BACK),
   // traits
   trash: () => rows(TRASH),
   leaf,
@@ -641,6 +696,7 @@ export function iconUrl(name: IconName): string {
 export function badIconRows(): string[] {
   const hand: Record<string, string[]> = {
     HEART, FLASK, LOCK, UNLOCK, PAW, STAR, CROWN, MOUSE, TRASH, BULB, FLAME, DROP, BOLT, TROPHY, GHOST, SKULL, BOX, UP,
+    HOURGLASS, BACK,
   };
   return Object.entries(hand).flatMap(([k, r]) => r.flatMap((row, i) => (row.length === N ? [] : [`${k}[${i}]=${row.length}`])));
 }

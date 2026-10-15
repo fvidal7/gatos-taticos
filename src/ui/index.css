@@ -2714,10 +2714,10 @@ button {
   text-align: center;
 }
 
-/* ✓/⏳ por assento no lobby de revanche. */
+/* visto/ampulheta por assento no lobby de revanche. */
 .online-seat-ready {
   margin-left: auto;
-  font-size: 12px;
+  display: inline-flex;
 }
 
 /* Chip da Home: no canto do céu, acima da coleira do logo. É só o convite; os
@@ -3318,7 +3318,11 @@ button {
 }
 
 .lobby-count {
-  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-dim);
 }
@@ -3433,8 +3437,11 @@ button {
   flex-shrink: 0;
 }
 
+/* lobby e esperas de rede: o mesmo quintal da Home atrás do card */
 .online-message,
 .online-lobby {
+  position: relative;
+  overflow: hidden;
   min-height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
@@ -3443,41 +3450,81 @@ button {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 24px;
+  padding: 24px 16px;
   text-align: center;
   color: var(--text);
 }
 
-.online-error {
-  color: var(--danger);
-  font-size: 13px;
+.online-msg-card {
+  align-items: center;
+  gap: 10px;
+  text-align: center;
 }
 
+.online-msg-card .btn {
+  align-self: stretch;
+}
+
+.online-msg-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.online-error {
+  color: #ff8f9a;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* conectando: a pata pulando no lugar de uma tela vazia */
+.online-wait {
+  width: auto;
+  flex-direction: row;
+  justify-content: center;
+  padding: 14px 22px;
+}
+
+.online-wait-paw {
+  animation: wait-paw 0.9s ease-in-out infinite;
+}
+
+@keyframes wait-paw {
+  0%, 100% { transform: translateY(0) rotate(-8deg); }
+  50% { transform: translateY(-6px) rotate(8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .online-wait-paw { animation: none; }
+}
+
+/* o código da sala, grande e em ouro: é para ser lido em voz alta */
 .online-code {
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 12px 24px;
+  gap: 2px;
+  padding: 8px 16px 10px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 30%);
 }
 
 .online-code-label {
   font-size: 11px;
+  font-weight: 700;
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 1px;
 }
 
 .online-code-value {
-  font-size: 24px;
-  font-weight: 900;
-  letter-spacing: 3px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 5px;
   color: var(--accent);
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  text-shadow: var(--text-ol), 0 3px 0 var(--ink);
+  -webkit-user-select: all;
   user-select: all;
 }
 
@@ -3486,7 +3533,7 @@ button {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   padding: 0;
 }
 
@@ -3494,34 +3541,57 @@ button {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 12px;
+  min-height: 42px;
+  padding: 5px 12px 5px 6px;
+  border-radius: 12px;
+  background: var(--bg-2);
+  box-shadow: inset 0 2px 0 rgb(0 0 0 / 28%);
+  text-align: left;
 }
 
 .online-seat-me {
-  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 2px 0 rgb(0 0 0 / 28%);
+}
+
+.online-seat-empty .online-seat-name {
+  color: var(--text-dim);
+  font-style: italic;
 }
 
 .online-seat-n {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--bg-2);
-  color: var(--text-dim);
+  flex: none;
+  width: 30px;
+  height: 30px;
   display: grid;
   place-items: center;
-  font-size: 12px;
+  border-radius: 9px;
+  border: 2px solid var(--ink);
+  background: linear-gradient(#7d8bc9, #4b5a9c);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 30%);
+  color: #fff;
+  font-size: 14px;
   font-weight: 700;
+  text-shadow: var(--text-ol);
+}
+
+.online-seat-me .online-seat-n {
+  color: #3a2200;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+  background: linear-gradient(#ffe07a, #f0a51c);
 }
 
 .online-seat-name {
-  font-size: 14px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .online-hint {
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.35;
   color: var(--text-dim);
   text-align: center;
 }
@@ -3535,11 +3605,6 @@ button {
 
 .online-actions .btn {
   flex: 1;
-}
-
-.online-lobby .online-actions .btn:not(.btn-battle) {
-  background: var(--bg-2);
-  border: 1px solid var(--line);
 }
 
 /* resumo remoto é passivo: o servidor avança a rodada, não intercepta cliques */
