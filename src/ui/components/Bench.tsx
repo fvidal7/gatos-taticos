@@ -1,7 +1,7 @@
 import { loadConfig } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
 import type { DragPayload } from '../dnd.js';
-import { UnitChip } from './UnitChip.js';
+import { UnitFigure } from './UnitFigure.js';
 
 interface Props {
   player: PlayerState;
@@ -15,7 +15,7 @@ interface Props {
   hideUid?: number | null;
 }
 
-/** Banco de reservas (slots do config). */
+/** Banco de reservas (slots do config): encaixes onde o gato espera em pé. */
 export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid, pulseUid, hideUid }: Props) {
   const slots = loadConfig().player.benchSlots;
   return (
@@ -40,7 +40,13 @@ export function Bench({ player, onDragStart, highlight, mergeUid, draggingUid, p
                   })
                 }
               >
-                <UnitChip unitId={unit.unitId} stars={unit.stars} sizePx={52} pulse={unit.uid === pulseUid} />
+                <UnitFigure
+                  unitId={unit.unitId}
+                  stars={unit.stars}
+                  sizePx={50}
+                  pulse={unit.uid === pulseUid}
+                  idleSeed={unit.uid}
+                />
               </div>
             )}
           </div>

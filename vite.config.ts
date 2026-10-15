@@ -11,8 +11,8 @@ export default defineConfig({
         name: 'Gatos Táticos',
         short_name: 'Gatos Táticos',
         description: 'Autobattler de 4 jogadores: compre, posicione, funda.',
-        theme_color: '#1a1233',
-        background_color: '#1a1233',
+        theme_color: '#0d1330',
+        background_color: '#0d1330',
         display: 'standalone',
         orientation: 'portrait',
         icons: [

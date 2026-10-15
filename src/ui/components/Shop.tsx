@@ -1,9 +1,13 @@
-import { loadConfig, traitById, unitById } from '../../core/data.js';
+import { useLayoutEffect, useRef } from 'react';
+import { loadConfig, unitById } from '../../core/data.js';
 import { sellRefund, streakBonus } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PlayerState } from '../../core/types.js';
 import type { DragPayload } from '../dnd.js';
-import { UnitChip } from './UnitChip.js';
+import { traitIcon } from '../icons/pixel.js';
+import { traitColor, traitShortName } from '../traitColor.js';
+import { PixelIcon } from './PixelIcon.js';
+import { UnitFigure } from './UnitFigure.js';
 
 interface Props {
   player: PlayerState;
@@ -40,12 +44,34 @@ function traitIncome(player: PlayerState): number {
   return bonus;
 }
 
+/**
+ * Publica a altura real da loja em `--shop-h` (no :root). A dica de onboarding e
+ * o toast se posicionam ACIMA dela por essa variável: a loja muda de altura com
+ * a tela (cartas menores em telas baixas) e com o modificador Vitrine Farta, e
+ * um número fixo no CSS voltaria a cobrir as cartas.
+ */
+function usePublishShopHeight() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty('--shop-h', `${el.offsetHeight}px`);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return ref;
+}
+
 /** Loja: 3 ofertas + reroll + elixir + botão/timer de batalha (GDD §6). Fica
  *  comprável também durante a batalha (mode='battle'), mas as ofertas só trocam
  *  quando a próxima preparação começa. */
 export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragStart, sellDrag, sellHover, mode, locked, onToggleLock, readyUp }: Props) {
   const cfg = loadConfig();
   const eco = cfg.economy;
+  const ref = usePublishShopHeight();
   // Cópias 1★ que o jogador já possui de cada unidade: comprar outra funde e
   // sobe a estrela (Match.buy). É o sinal de "par" das lojas de TFT/Merge
   // Tactics — o card sinaliza que a compra completa uma fusão.
@@ -63,11 +89,16 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
   const toNextInterest = interest >= eco.interestCap ? 0 : eco.interestPer - (player.elixir % eco.interestPer);
   // Odds da loja na faixa da rodada atual (chance de cada custo por oferta).
   const odds = (cfg.shopOdds.find((o) => round <= o.untilRound) ?? cfg.shopOdds[cfg.shopOdds.length - 1]).odds;
+  const freeReroll = player.freeRerollsLeft > 0;
   return (
-    <div className={`shop${locked ? ' shop-locked' : ''}`} data-sell>
+    <div ref={ref} className={`shop${locked ? ' shop-locked' : ''}`} data-sell>
       {sellDrag ? (
         <div className={`sell-zone${sellHover ? ' sell-zone-hover' : ''}`}>
-          Solte para vender · +{sellRefund(sellDrag.unitId, sellDrag.stars)}⚗
+          <span className="sell-label">Solte para vender</span>
+          <span className="sell-value">
+            +{sellRefund(sellDrag.unitId, sellDrag.stars)}
+            <PixelIcon name="elixir" size={27} />
+          </span>
         </div>
       ) : (
         <div className="shop-cards">
@@ -90,21 +121,24 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
                     ★↑
                   </span>
                 )}
-                <div className="shop-banner">
-                  <span className="shop-cost">
-                    {def.custo}
-                    <span className="shop-cost-elx">⚗</span>
-                  </span>
-                  <span className="shop-name">{def.nome}</span>
+                <span className="shop-cost" aria-label={`custa ${def.custo} de elixir`}>
+                  <PixelIcon name="elixir" size={18} />
+                  {def.custo}
+                </span>
+                <div className="shop-portrait">
+                  <UnitFigure unitId={unitId} stars={1} sizePx={58} hideStars idleSeed={slot * 7 + def.custo} />
                 </div>
-                <UnitChip unitId={unitId} stars={1} sizePx={44} />
                 <span className="shop-traits">
                   {def.traits.map((t) => (
-                    <span key={t} className="shop-trait">
-                      {traitById(t).nome}
+                    <span key={t} className="shop-trait" style={{ ['--tc']: traitColor(t) } as React.CSSProperties}>
+                      <span className="shop-trait-icon">
+                        <PixelIcon name={traitIcon(t)} size={18} />
+                      </span>
+                      <span className="shop-trait-name">{traitShortName(t)}</span>
                     </span>
                   ))}
                 </span>
+                <span className="shop-name">{def.nome}</span>
               </div>
             );
           })}
@@ -126,7 +160,8 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
             className="shop-income"
             title={`Renda da próxima rodada: base ${eco.baseIncome} + juros ${interest}${traitInc > 0 ? ` + trait ${traitInc}` : ''}${streakB > 0 ? ` + streak ${streakB}` : ''}`}
           >
-            próx. +{nextIncome}⚗
+            próx. +{nextIncome}
+            <PixelIcon name="elixir" size={18} />
           </span>
         </div>
       )}
@@ -139,7 +174,8 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
               : `Elixir · juros +${interest} (guarde +${toNextInterest} para +${interest + 1})`
           }
         >
-          {player.elixir}⚗
+          <PixelIcon name="elixir" size={27} />
+          <span className="elixir-num">{player.elixir}</span>
           <span className="interest-pips" aria-hidden="true">
             {Array.from({ length: eco.interestCap }, (_, i) => (
               <span key={i} className={`ipip${i < interest ? ' ipip-on' : ''}`} />
@@ -147,19 +183,21 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
           </span>
         </span>
         <button
-          className={`btn btn-lock${locked ? ' btn-lock-on' : ''}`}
+          className={`btn btn-icon btn-lock${locked ? ' btn-lock-on' : ''}`}
           onClick={onToggleLock}
           title={locked ? 'Destravar loja' : 'Travar loja — mantém as ofertas na próxima rodada'}
           aria-label={locked ? 'Destravar loja' : 'Travar loja'}
         >
-          {locked ? '🔒' : '🔓'}
+          <PixelIcon name={locked ? 'lock' : 'unlock'} size={27} />
         </button>
         <button
-          className={`btn btn-reroll${player.freeRerollsLeft > 0 ? ' btn-reroll-free' : ''}`}
+          className={`btn btn-icon btn-reroll${freeReroll ? ' btn-reroll-free' : ''}`}
           onClick={onReroll}
-          disabled={player.freeRerollsLeft === 0 && player.elixir < cfg.economy.rerollCost}
+          disabled={!freeReroll && player.elixir < cfg.economy.rerollCost}
+          aria-label={freeReroll ? 'Trocar ofertas (grátis)' : `Trocar ofertas por ${cfg.economy.rerollCost} de elixir`}
         >
-          ↻ {player.freeRerollsLeft > 0 ? 'grátis' : cfg.economy.rerollCost}
+          <PixelIcon name="reroll" size={27} />
+          <span className="btn-reroll-cost">{freeReroll ? 'grátis' : cfg.economy.rerollCost}</span>
         </button>
         {mode === 'prep' ? (
           // Já pronto: o botão vira estado, não ação. Desabilitado de propósito —
@@ -176,12 +214,14 @@ export function Shop({ player, round, onReroll, onBattle, secondsLeft, onDragSta
                 : undefined
             }
           >
-            {readyUp?.mine ? 'Pronto ✓' : 'Batalhar'} · {secondsLeft}s
+            {!readyUp?.mine && <PixelIcon name="paw" size={27} />}
+            <span>{readyUp?.mine ? 'Pronto ✓' : 'Batalhar'}</span>
             {readyUp && (
               <span className="btn-ready-count">
                 {readyUp.count}/{readyUp.total}
               </span>
             )}
+            <span className="btn-timer">{secondsLeft}s</span>
           </button>
         ) : (
           <span className="shop-battle-hint">em batalha…</span>

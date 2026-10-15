@@ -10,7 +10,7 @@ export interface HexLayout {
   r: number;
   /** largura de um hex (lado a lado) */
   hexW: number;
-  /** altura de um hex (ponta a ponta) */
+  /** altura de um hex na TELA (ponta a ponta, já achatada pelo squash) */
   hexH: number;
   /** dimensões totais do tabuleiro em px */
   width: number;
@@ -19,9 +19,15 @@ export interface HexLayout {
   center(c: Cell): { x: number; y: number };
 }
 
-export function hexLayout(cols: number, rows: number, r: number): HexLayout {
+/**
+ * `squash` < 1 achata o plano na vertical: a vista 2.5D do tabuleiro, como se a
+ * câmera olhasse de cima em ângulo. É projeção de TELA — os centros já saem
+ * achatados, então unidades, números e efeitos posicionados por eles ficam em
+ * pé (nada de achatar o tabuleiro inteiro por transform).
+ */
+export function hexLayout(cols: number, rows: number, r: number, squash = 1): HexLayout {
   const hexW = Math.sqrt(3) * r;
-  const hexH = 2 * r;
+  const hexH = 2 * r * squash;
   return {
     r,
     hexW,

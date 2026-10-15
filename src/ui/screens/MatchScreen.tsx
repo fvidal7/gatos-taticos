@@ -17,11 +17,14 @@ import { Shop } from '../components/Shop.js';
 import { BattleView } from '../components/BattleView.js';
 import { RoundSummary } from '../components/RoundSummary.js';
 import { UnitChip } from '../components/UnitChip.js';
+import { UnitFigure } from '../components/UnitFigure.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
 import { ProfileMilestone } from '../components/Profile.js';
 import { TipCoach } from '../components/TipCoach.js';
+import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
+import { PixelIcon } from '../components/PixelIcon.js';
 
 type UiPhase =
   | { kind: 'prep' }
@@ -366,12 +369,9 @@ export function MatchScreen({ seed, onExit }: Props) {
 
   return (
     <div className="match-screen">
-      {/* Identidade da arena: cena de telhado noturno atrás de tudo (z-index -1).
+      {/* Identidade da arena: telhados da cidade à noite, atrás de tudo (z-index -1).
           Puramente decorativa — não interage com o jogo. */}
-      <div className="arena-backdrop" aria-hidden="true">
-        <div className="ab-moon" />
-        <div className="ab-vignette" />
-      </div>
+      <ArenaBackdrop />
       {ui.kind === 'battle' && !ui.ended ? (
         <PlayersBar players={ui.hud} round={ui.roundBefore} meId={HUMAN} onSelectPlayer={scout} muted={muted} onToggleMute={toggleMute} maxHp={match.maxHp} />
       ) : (
@@ -390,7 +390,8 @@ export function MatchScreen({ seed, onExit }: Props) {
       )}
       {modifier.id !== 'padrao' && (
         <button className="modifier-chip" onClick={() => setRevealMod(true)} title={modifier.desc}>
-          ⚡ {modifier.nome}
+          <PixelIcon name="bolt" size={18} />
+          {modifier.nome}
         </button>
       )}
       {ui.kind === 'battle' ? (
@@ -476,10 +477,11 @@ export function MatchScreen({ seed, onExit }: Props) {
       )}
       {drag && (
         <div className="drag-ghost" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}>
-          <UnitChip
+          <UnitFigure
             unitId={drag.payload.unitId}
             stars={drag.payload.kind === 'unit' ? drag.payload.stars : 1}
-            sizePx={56}
+            sizePx={60}
+            still
           />
         </div>
       )}
@@ -541,7 +543,10 @@ export function MatchScreen({ seed, onExit }: Props) {
       {revealMod && modifier.id !== 'padrao' && (
         <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
           <span className="modifier-reveal-tag">Modificador da partida</span>
-          <span className="modifier-reveal-name">⚡ {modifier.nome}</span>
+          <span className="modifier-reveal-name">
+            <PixelIcon name="bolt" size={27} />
+            {modifier.nome}
+          </span>
           <span className="modifier-reveal-desc">{modifier.desc}</span>
         </div>
       )}

@@ -1,5 +1,6 @@
 import { unitById } from '../../core/data.js';
 import type { PlayerState } from '../../core/types.js';
+import { PixelIcon } from './PixelIcon.js';
 import { TipsToggle } from './TipCoach.js';
 
 /**
@@ -50,7 +51,7 @@ export function PlayersBar({ players, round, meId, onSelectPlayer, muted, onTogg
               className={`player-streak${p.streak > 0 ? ' streak-win' : ' streak-loss'}`}
               title={p.streak > 0 ? `${p.streak} vitórias seguidas` : `${-p.streak} derrotas seguidas`}
             >
-              {p.streak > 0 ? '🔥' : '💧'}
+              <PixelIcon name={p.streak > 0 ? 'flame' : 'drop'} size={18} />
               {Math.abs(p.streak)}
             </span>
           )}
@@ -59,7 +60,7 @@ export function PlayersBar({ players, round, meId, onSelectPlayer, muted, onTogg
               className="player-next-opp"
               title={nextOppGhost ? 'Seu próximo oponente (fantasma)' : 'Seu próximo oponente'}
             >
-              ⚔️
+              <PixelIcon name="swords" size={18} />
             </span>
           )}
           <div className="player-avatar">
@@ -91,7 +92,7 @@ export function PlayersBar({ players, round, meId, onSelectPlayer, muted, onTogg
           aria-label={muted ? 'Ativar som' : 'Silenciar'}
           title={muted ? 'Ativar som' : 'Silenciar'}
         >
-          {muted ? '🔇' : '🔊'}
+          <PixelIcon name={muted ? 'soundOff' : 'soundOn'} size={18} />
         </button>
       )}
       {/* Só aparece enquanto houver dica pendente (ou se estiverem desligadas) —

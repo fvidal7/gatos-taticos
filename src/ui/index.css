@@ -1,25 +1,39 @@
 /* ── Base mobile-first do Merge Arena ─────────────────────────────────────── */
 
+/* Direção visual "noite" (docs/direcao-visual.md): azul-noite frio como base e
+   luz quente (ouro, telha, janela acesa) como acento. O contraste quente × frio
+   é o que separa os planos — o tema roxo de antes não tinha nenhum.
+   Linguagem "gordinha" de jogo mobile: toda peça interativa tem contorno escuro
+   (--ink), realce interno (--rim) e um lábio sólido embaixo (--lip). */
 :root {
-  --bg: #1a1233;
-  --bg-2: #241a44;
-  --panel: #2e2255;
-  --line: #4a3a80;
-  --text: #f0ecff;
-  --text-dim: #b9ade2; /* levemente mais claro que #a99cd6 — contraste em painéis */
-  --accent: #ffb547;
+  --ink: #0a0e1f;
+  --bg: #0d1330;
+  --bg-2: #161f4c; /* encaixes e superfícies afundadas */
+  --panel: #1d2862; /* painéis (base do gradiente) */
+  --panel-hi: #2a3780; /* painéis (topo do gradiente) */
+  --line: #34449a;
+  --text: #f2f4ff;
+  --text-dim: #a9b4e8;
+  --accent: #ffc444; /* ouro quente: estrelas, rodada, destaque */
 
-  /* fonte de display (títulos); corpo segue system-ui */
   --font-display: 'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --elixir: #c86bfa;
   --danger: #ff5d6c;
   --ok: #4ade80;
 
-  /* cores placeholder por custo da unidade */
+  /* cores placeholder por custo da unidade (dourado fica reservado ao custo 5) */
   --cost-1: #8d99ae;
   --cost-2: #43aa8b;
   --cost-3: #3b82f6;
   --cost-4: #b14aed;
+
+  --rim: inset 0 0 0 1px rgb(150 172 255 / 40%), inset 0 2px 0 rgb(255 255 255 / 12%);
+  --lip: 0 3px 0 rgb(0 0 0 / 45%);
+  /* outline de texto (números sobre arte) */
+  --text-ol: 1.5px 0 var(--ink), -1.5px 0 var(--ink), 0 1.5px var(--ink), 0 -1.5px var(--ink),
+    1px 1px var(--ink), -1px 1px var(--ink), 1px -1px var(--ink), -1px -1px var(--ink);
+  /* altura real da loja, publicada por ela (ResizeObserver) — dica e toast ficam acima */
+  --shop-h: 250px;
 }
 
 * {
@@ -37,7 +51,8 @@ body,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-display);
+  font-weight: 500;
   overscroll-behavior: none;
   -webkit-user-select: none;
   user-select: none;
@@ -52,17 +67,13 @@ button {
   cursor: pointer;
 }
 
-/* Fonte de display só nos títulos/elementos de destaque. */
-.home-title,
-.round-badge,
-.overlay-card h2,
-.battle-result,
-.details-name,
-.tdetails-name,
-.stats-title,
-.snum-v,
-.smatch-pos {
-  font-family: var(--font-display);
+/* Ícone pixel (icons/pixel.ts): nunca captura o toque — o alvo é sempre o
+   elemento em volta, inclusive para o hit-test do arrasto. */
+.pxi {
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+  pointer-events: none;
 }
 
 /* ── Tela de partida (layout vertical, GDD §6) ────────────────────────────── */
@@ -79,41 +90,37 @@ button {
   overflow: hidden;
 }
 
-/* ── Identidade da arena: cena de telhado noturno (GDD-tema) ──────────────────
+/* ── Identidade da arena: telhados da cidade à noite (ArenaBackdrop) ──────────
    Camada decorativa em z-index -1: pinta acima do fundo do body e ABAIXO de
-   todo o conteúdo em fluxo (HUD, tabuleiro, painéis). Zero peso — só CSS. */
+   todo o conteúdo em fluxo (HUD, tabuleiro, painéis). É um SVG gerado em código
+   (silhuetas + janelas acesas + lua), sem nenhum arquivo de imagem. */
 .arena-backdrop {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  /* céu noturno + estrelas */
-  background:
-    radial-gradient(1.5px 1.5px at 18% 11%, #ffffffcc, transparent),
-    radial-gradient(1.5px 1.5px at 62% 7%, #ffffff99, transparent),
-    radial-gradient(1.5px 1.5px at 82% 15%, #ffffff88, transparent),
-    radial-gradient(1.5px 1.5px at 38% 17%, #ffffff77, transparent),
-    radial-gradient(1.5px 1.5px at 73% 21%, #ffffff66, transparent),
-    radial-gradient(1.5px 1.5px at 28% 26%, #ffffff55, transparent),
-    linear-gradient(#130b26 0%, #1c1338 42%, #241a44 100%);
+  background: #05081c;
 }
 
-/* lua com halo suave — menor, tom frio e crateras sutis, puxada pra dentro do
-   céu (longe do canto/mute) para não ler como elemento de UI. */
-.ab-moon {
+.ab-svg {
   position: absolute;
-  top: 8%;
-  right: 22%;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle at 40% 38%, rgb(70 66 96 / 30%) 0 2px, transparent 3px),
-    radial-gradient(circle at 64% 58%, rgb(70 66 96 / 24%) 0 2.5px, transparent 3.5px),
-    radial-gradient(circle at 32% 64%, rgb(70 66 96 / 18%) 0 1.5px, transparent 2.5px),
-    radial-gradient(circle at 42% 40%, #eef0f6, #d8dae6 68%, #c2c4d4);
-  box-shadow: 0 0 20px 6px rgb(224 226 240 / 15%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ab-twinkle {
+  animation: ab-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes ab-twinkle {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ab-twinkle { animation: none; }
 }
 
 /* vinheta: foca o centro (onde fica o tabuleiro) e funde as bordas no fundo */
@@ -127,7 +134,7 @@ button {
 
 .players-bar {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   align-items: center;
 }
 
@@ -136,11 +143,12 @@ button {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 5px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 4px 6px;
+  gap: 4px;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  box-shadow: var(--rim), var(--lip);
+  padding: 3px 5px 3px 3px;
   min-width: 0;
 }
 
@@ -171,46 +179,49 @@ button {
   100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
 }
 
-/* badge de sequência (streak) no canto do card: 🔥 vitórias / 💧 derrotas */
+/* selo de sequência (streak) no canto do card: chama = vitórias, gota = derrotas */
 .player-streak {
   position: absolute;
-  top: -6px;
-  right: -4px;
+  top: -9px;
+  right: -5px;
   z-index: 5;
-  font-size: 9px;
-  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 700;
   line-height: 1;
-  padding: 1px 4px 1px 2px;
-  border-radius: 7px;
+  padding: 0 5px 0 0;
+  border-radius: 9px;
+  border: 1.5px solid var(--ink);
   font-variant-numeric: tabular-nums;
+  text-shadow: var(--text-ol);
   pointer-events: none;
 }
 
 .streak-win {
-  background: color-mix(in srgb, var(--accent) 30%, var(--bg-2));
-  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  background: linear-gradient(#ff8a4c, #d9482c);
   color: #fff;
 }
 
 .streak-loss {
-  background: color-mix(in srgb, #5aa9e6 28%, var(--bg-2));
-  border: 1px solid color-mix(in srgb, #5aa9e6 55%, transparent);
+  background: linear-gradient(#5ab8ff, #2f74c8);
   color: #fff;
 }
 
-/* marca o próximo oponente: ⚔️ no canto esquerdo do card (oposto à streak,
-   à direita), pulsando de leve para chamar o olhar. Só na prep. */
+/* marca o próximo oponente: espadas cruzadas no canto esquerdo do card (oposto
+   à streak, à direita), pulsando de leve para chamar o olhar. Só na prep. */
 .player-next-opp {
   position: absolute;
-  top: -7px;
-  left: -5px;
+  top: -10px;
+  left: -6px;
   z-index: 5;
-  font-size: 10px;
-  line-height: 1;
-  padding: 2px 3px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--danger) 32%, var(--bg-2));
-  border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(#ff7a7a, #c92a3a);
+  border: 1.5px solid var(--ink);
   pointer-events: none;
   animation: next-opp-pulse 1.4s ease-in-out infinite;
 }
@@ -230,7 +241,7 @@ button {
 }
 
 @keyframes player-shake {
-  0%, 100% { transform: translateX(0); border-color: var(--line); }
+  0%, 100% { transform: translateX(0); border-color: var(--ink); }
   15% { transform: translateX(-3px); border-color: var(--danger); }
   30% { transform: translateX(3px); }
   45% { transform: translateX(-2px); border-color: var(--danger); }
@@ -248,20 +259,22 @@ button {
   100% { opacity: 0; }
 }
 
+/* o meu card: aro dourado por dentro do contorno (o contorno segue escuro) */
 .player-me {
-  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 3px 0 rgb(255 255 255 / 14%), var(--lip);
 }
 
 .player-dead {
   opacity: 0.45;
+  filter: grayscale(0.6);
 }
 
 .player-avatar {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  background: var(--bg-2);
-  border: 1px solid var(--line);
+  background: radial-gradient(circle at 50% 35%, #3b4ca6, #161d4a);
+  border: 2px solid var(--ink);
   display: grid;
   place-items: center;
   font-size: 13px;
@@ -285,24 +298,28 @@ button {
 .player-name {
   display: block;
   font-size: 10px;
+  font-weight: 600;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-bottom: 1px;
 }
 
 .player-hpbar {
   position: relative;
-  height: 10px;
-  background: var(--bg);
-  border-radius: 5px;
+  height: 12px;
+  background: #2a1430;
+  border: 1.5px solid var(--ink);
+  border-radius: 6px;
   overflow: hidden;
 }
 
 .player-hpbar-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--danger), var(--ok));
-  border-radius: 5px;
+  background:
+    linear-gradient(rgb(255 255 255 / 35%), transparent 55%),
+    linear-gradient(90deg, var(--danger), #ffd34d 55%, var(--ok));
   transition: width 0.4s;
 }
 
@@ -311,45 +328,51 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 9px;
-  font-weight: 800;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: var(--text-ol);
 }
 
 .player-placement {
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--text-dim);
 }
 
 .round-badge {
-  background: var(--accent);
-  color: #3a2500;
-  font-weight: 800;
-  font-size: 12px;
-  border-radius: 8px;
-  padding: 4px 7px;
+  display: grid;
+  place-items: center;
+  height: 30px;
+  min-width: 32px;
+  padding: 0 6px;
+  background: linear-gradient(#ffe07a, #ffc233 55%, #f0a51c);
+  color: #3a2200;
+  font-weight: 700;
+  font-size: 13px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 50%), 0 3px 0 #9a5f00;
   flex-shrink: 0;
 }
 
 .mute-toggle,
 .tips-toggle {
   flex-shrink: 0;
-  font-size: 15px;
-  line-height: 1;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--bg-2);
-  border: 1px solid var(--line);
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  box-shadow: var(--rim), var(--lip);
   display: grid;
   place-items: center;
-  opacity: 0.85;
 }
 
 .mute-toggle:active,
 .tips-toggle:active {
-  transform: scale(0.92);
+  transform: translateY(2px);
+  box-shadow: var(--rim), 0 1px 0 rgb(0 0 0 / 45%);
 }
 
 /* dicas desligadas: a lâmpada "apaga" (mesma linguagem do 🔇) */
@@ -363,12 +386,17 @@ button {
 /* chip persistente: nome do modificador, toca para re-exibir o detalhe */
 .modifier-chip {
   align-self: flex-start;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
   font-weight: 700;
-  color: #3a2500;
-  background: color-mix(in srgb, var(--accent) 80%, #fff);
-  border-radius: 9px;
-  padding: 3px 9px;
+  color: #3a2200;
+  background: linear-gradient(#ffe07a, #ffc233 60%, #f0a51c);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 45%), 0 2px 0 #9a5f00;
+  padding: 0 9px 0 2px;
   flex-shrink: 0;
 }
 
@@ -385,11 +413,12 @@ button {
   align-items: center;
   gap: 4px;
   text-align: center;
-  background: var(--panel);
-  border: 2px solid var(--accent);
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 3px solid var(--ink);
   border-radius: 16px;
   padding: 18px 20px;
-  box-shadow: 0 12px 30px rgb(0 0 0 / 55%);
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 3px 0 rgb(255 255 255 / 12%), 0 5px 0 rgb(0 0 0 / 45%),
+    0 14px 30px rgb(0 0 0 / 55%);
   animation: modifier-reveal 0.3s ease-out;
 }
 
@@ -407,9 +436,13 @@ button {
 }
 
 .modifier-reveal-name {
-  font-size: 20px;
-  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 21px;
+  font-weight: 700;
   color: var(--accent);
+  text-shadow: var(--text-ol);
 }
 
 .modifier-reveal-desc {
@@ -527,59 +560,72 @@ button {
   display: flex;
   gap: 5px;
   flex-wrap: wrap;
-  min-height: 22px;
+  min-height: 28px;
   align-items: center;
 }
 
 .traits-empty {
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-dim);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 80%);
 }
 
 .trait-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10px;
-  padding: 3px 4px 3px 9px;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 5px 2px 2px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--tc, var(--line)) 12%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--tc, var(--line)) 40%, var(--line));
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  box-shadow: var(--rim), 0 2px 0 rgb(0 0 0 / 40%);
   color: var(--text-dim);
   cursor: pointer;
 }
 
-/* fração de progresso (N/M) num "pill" interno — destaca a distância ao próximo
-   breakpoint sem competir com o nome do trait */
+/* selo do ícone na cor da trait; apagado enquanto a trait não ativa */
+.trait-chip-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ink);
+  background: linear-gradient(color-mix(in srgb, var(--tc, var(--line)), #fff 22%), var(--tc, var(--line)));
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%), inset 0 -2px 0 rgb(0 0 0 / 18%);
+  filter: saturate(0.3) brightness(0.75);
+}
+
+/* fração de progresso (N/M) — a distância ao próximo breakpoint */
 .trait-chip-prog {
   font-variant-numeric: tabular-nums;
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: rgb(0 0 0 / 22%);
   white-space: nowrap;
 }
 
 .trait-on {
   color: var(--text);
-  border-color: var(--tc, var(--accent));
-  background: color-mix(in srgb, var(--tc, var(--accent)) 26%, var(--panel));
-  font-weight: 600;
+}
+
+.trait-on .trait-chip-icon {
+  filter: none;
 }
 
 .trait-on .trait-chip-prog {
-  background: color-mix(in srgb, var(--tc, var(--accent)) 45%, rgb(0 0 0 / 30%));
   color: #fff;
 }
 
-/* maior breakpoint atingido: brilho dourado (linguagem do 3★) */
+/* maior breakpoint atingido: aro e número dourados (linguagem do 3★) */
 .trait-max {
-  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px var(--accent), 0 2px 0 rgb(0 0 0 / 40%),
+    0 0 10px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .trait-max .trait-chip-prog {
-  background: color-mix(in srgb, var(--accent) 60%, transparent);
-  color: #3a2500;
+  color: var(--accent);
 }
 
 /* ── Tabuleiro ── */
@@ -602,6 +648,26 @@ button {
   font-size: 10px;
   color: var(--text-dim);
   z-index: 2;
+}
+
+/* no tabuleiro 2.5D o contador vira selo no canto de cima, acima dos gatos */
+.board25 .board-count {
+  top: 0;
+  right: 0;
+  z-index: 30;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  box-shadow: var(--rim), 0 2px 0 rgb(0 0 0 / 40%);
+}
+
+.board25 .board-count b {
+  font-weight: 700;
+  color: var(--accent);
 }
 
 /* banner de "campo aumentou" (rodadas 3/5/7) */
@@ -667,6 +733,77 @@ button {
   position: absolute;
   z-index: 3;
   touch-action: none;
+}
+
+/* ── Tabuleiro 2.5D: telhado de telhas de barro sob a lua ─────────────────────
+   Cada hex é uma peça extrudada: o elemento é a LATERAL (recortada com a altura
+   da face + a espessura --d) e o ::before é a FACE (o hexágono achatado, --fh).
+   As fileiras de baixo vêm depois no DOM e cobrem a lateral das de cima — só a
+   borda do telhado fica à mostra. --fh/--d chegam inline do PrepBoard. */
+.board25 {
+  background: none;
+  /* largura e altura vêm calculadas (PrepBoard): não encolhe como item flex e,
+     quando a altura é o limite, fica centrado */
+  flex-shrink: 0;
+  align-self: center;
+}
+
+/* o telhado fica perto do banco (como o chão da cena) e a cidade aparece atrás,
+   no espaço que sobra em cima — em vez de um vão morto entre telhado e banco */
+.board-wrap.board-wrap25 {
+  justify-content: flex-end;
+  padding-bottom: 6px;
+}
+
+.tile25 {
+  position: absolute;
+  background: linear-gradient(#5a2a1f, #2c1210);
+  clip-path: polygon(
+    50% 0,
+    100% calc(var(--fh) * 0.25),
+    100% calc(var(--fh) * 0.75 + var(--d)),
+    50% 100%,
+    0 calc(var(--fh) * 0.75 + var(--d)),
+    0 calc(var(--fh) * 0.25)
+  );
+}
+
+.tile25::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--fh);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  /* luar frio de cima + escamas de telha (padrão SVG de 12×10) + barro queimado.
+     Escuro de propósito: o gato é o protagonista e vários são laranja. */
+  --telha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10'%3E%3Cg fill='none' stroke-width='1.6'%3E%3Cpath d='M0 10a6 6 0 0 1 12 0M-6 5a6 6 0 0 1 12 0M6 5a6 6 0 0 1 12 0' stroke='%231e0600' stroke-opacity='.38'/%3E%3Cpath d='M1.5 9.2a4.6 4.6 0 0 1 9 0M-4.5 4.2a4.6 4.6 0 0 1 9 0M7.5 4.2a4.6 4.6 0 0 1 9 0' stroke='%23ffd2b4' stroke-opacity='.13' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
+  background:
+    linear-gradient(160deg, rgb(170 190 255 / 20%), transparent 50%),
+    var(--telha) 0 0 / 12px 10px,
+    linear-gradient(#9c5139, #713322);
+  box-shadow: inset 0 3px 0 rgb(255 215 195 / 24%), inset 0 -4px 0 rgb(30 6 0 / 28%);
+  transition: filter 0.12s;
+}
+
+.tile25.tile-alt::before {
+  background:
+    linear-gradient(160deg, rgb(170 190 255 / 20%), transparent 50%),
+    var(--telha) 6px 5px / 12px 10px,
+    linear-gradient(#8c4733, #632c1e);
+}
+
+/* fileira da frente (onde a luta começa): a telha mais clara marca a linha */
+.tile25.tile-front::before {
+  filter: brightness(1.12) saturate(1.05);
+}
+
+.tile25.tile-drop::before {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 7px, rgb(120 80 0 / 25%) 7px 9px),
+    linear-gradient(#fff2a0, #ffc93f);
+  filter: none;
 }
 
 /* ── Chip de unidade ─────────────────────────────────────────────────────── */
@@ -787,22 +924,172 @@ button {
   background: rgb(255 255 255 / 75%);
 }
 
+/* ── Gato em pé (UnitFigure) ──────────────────────────────────────────────────
+   A caixa é a PEGADA no chão (--fs); a arte é maior e sobe acima dela, com os
+   pés na base. A base é uma elipse escura com aro na cor do custo — a
+   informação que a moeda do UnitChip carregava. */
+.fig {
+  position: relative;
+}
+
+.fig-cost-0 { --fc: #9aa3b5; } /* creeps (sem custo) */
+.fig-cost-1 { --fc: var(--cost-1); }
+.fig-cost-2 { --fc: var(--cost-2); }
+.fig-cost-3 { --fc: var(--cost-3); }
+.fig-cost-4 { --fc: var(--cost-4); }
+
+.fig-base {
+  position: absolute;
+  left: 13%;
+  right: 13%;
+  bottom: 2%;
+  height: 26%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 40%, rgb(8 6 20 / 25%), rgb(8 6 20 / 55%));
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--fc) 80%, transparent),
+    0 0 8px color-mix(in srgb, var(--fc) 35%, transparent);
+}
+
+.fig-img {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  width: 128%;
+  height: 128%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 1.5px 0 rgb(0 0 0 / 45%));
+  animation: fig-idle 1.8s ease-in-out infinite;
+  animation-delay: var(--idle-delay, 0s);
+  pointer-events: none;
+}
+
+/* respiração parada: amassa e estica de leve, com os pés no chão */
+@keyframes fig-idle {
+  0%, 100% { transform: translateX(-50%) scale(1, 1); }
+  50% { transform: translateX(-50%) scale(1.035, 0.965); }
+}
+
+.fig-still .fig-img {
+  animation: none;
+}
+
+/* a estrela também se vê no tamanho: 2★ e 3★ crescem; 3★ ganha brilho dourado */
+.fig-s2 .fig-img {
+  width: 138%;
+  height: 138%;
+}
+
+.fig-s3 .fig-img {
+  width: 150%;
+  height: 150%;
+  filter: drop-shadow(0 1.5px 0 rgb(0 0 0 / 45%)) drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 65%, transparent));
+}
+
+.fig-s3 .fig-base {
+  box-shadow: inset 0 0 0 2px var(--accent), 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.fig-initials {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  width: 76%;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 2px solid var(--fc);
+  font-weight: 700;
+  font-size: calc(var(--fs) * 0.3);
+}
+
+.fig-stars {
+  position: absolute;
+  left: 50%;
+  bottom: calc(9% + 122%);
+  transform: translateX(-50%);
+  z-index: 2;
+  font-size: max(10px, calc(var(--fs) * 0.2));
+  line-height: 1;
+  letter-spacing: -1px;
+  white-space: nowrap;
+  color: var(--accent);
+  text-shadow: var(--text-ol);
+  pointer-events: none;
+}
+
+.fig-s2 .fig-stars { bottom: calc(9% + 132%); }
+.fig-s3 .fig-stars { bottom: calc(9% + 144%); }
+
+/* juice de fusão: pop da arte + anel que se abre NO CHÃO (achatado, como a cena) */
+.fig-pulse {
+  z-index: 5;
+}
+
+.fig-pulse .fig-img {
+  animation: fig-pop 0.5s ease-out;
+}
+
+@keyframes fig-pop {
+  0% { transform: translateX(-50%) scale(1); }
+  30% { transform: translateX(-50%) scale(1.28, 1.1); }
+  60% { transform: translateX(-50%) scale(0.94, 1.06); }
+  100% { transform: translateX(-50%) scale(1); }
+}
+
+.fig-burst {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: 100%;
+  height: 34%;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: fig-burst 0.55s ease-out forwards;
+}
+
+@keyframes fig-burst {
+  0% { opacity: 0.95; transform: translateX(-50%) scale(0.5); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1.9); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fig-img,
+  .fig-pulse .fig-img,
+  .fig-burst {
+    animation: none;
+  }
+}
+
 /* ── Banco ── */
 
 .bench {
   display: flex;
   gap: 8px;
   justify-content: center;
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
+/* encaixe afundado: o gato espera em pé dentro dele, a cabeça pode passar da borda */
 .bench-slot {
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  border: 2px dashed var(--line);
-  display: grid;
-  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 12px;
+  border: 2px solid var(--ink);
+  background: rgb(12 17 46 / 82%);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 45%), inset 0 0 0 1px rgb(150 172 255 / 16%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 3px;
+  transition: box-shadow 0.15s;
 }
 
 .bench-unit {
@@ -813,145 +1100,187 @@ button {
 
 .shop {
   margin-top: auto;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  background: linear-gradient(#26316c, #19214f 60%);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px rgb(150 172 255 / 45%), inset 0 3px 0 rgb(255 255 255 / 10%), 0 4px 0 rgb(0 0 0 / 50%);
   padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .shop-cards {
   display: flex;
-  gap: 8px;
+  gap: 7px;
 }
 
+/* carta-retrato: moldura interna na cor do custo (--cc, inline), gato em pé no
+   centro, traits com ícone e o nome numa faixa embaixo. O fundo é o MESMO azul
+   em toda carta — tingido pelo custo, o cinza do custo 1 lia como "desabilitada". */
 .shop-card {
   flex: 1;
+  min-width: 0;
   position: relative;
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
-  padding: 8px 4px 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-height: 108px;
+  min-height: 148px;
+  padding: 6px 4px 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 11px;
+  background:
+    radial-gradient(ellipse 70% 46% at 50% 40%, rgb(160 200 255 / 30%), transparent 70%),
+    linear-gradient(#3b66c4, #1f3a85 60%, #182c66);
+  box-shadow: inset 0 0 0 3px var(--cc), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%);
   touch-action: none;
+  cursor: pointer;
+  transition: transform 0.08s;
 }
 
-/* borda tingida pela cor do custo (--cc é setado inline por card) */
-.shop-card:not(.shop-card-empty) {
-  border-color: color-mix(in srgb, var(--cc) 50%, var(--line));
+.shop-card:active {
+  transform: translateY(2px);
 }
 
-/* sinal de par: comprar este card completa uma fusão. Borda âmbar pulsante +
+/* sinal de par: comprar esta carta completa uma fusão. Aro dourado pulsante +
    selo "★↑" no canto — leitura instantânea de "vale a compra". Especificidade
-   dupla (.shop-card.shop-card-pair) para vencer a borda tingida pelo custo. */
+   dupla (.shop-card.shop-card-pair) para vencer a moldura do custo. */
 .shop-card.shop-card-pair {
-  border-color: var(--accent);
   animation: pair-glow 1.5s ease-in-out infinite;
 }
 
 @keyframes pair-glow {
-  0%, 100% { box-shadow: 0 0 0 1px var(--accent), 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); }
-  50% { box-shadow: 0 0 0 1px var(--accent), 0 0 13px color-mix(in srgb, var(--accent) 60%, transparent); }
+  0%, 100% {
+    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%),
+      0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  50% {
+    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%),
+      0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
 }
 
 .shop-pair-flag {
   position: absolute;
-  top: -7px;
-  right: -6px;
+  top: 5px;
+  right: 5px;
   z-index: 4;
-  font-size: 10px;
-  font-weight: 800;
-  color: #3a2500;
-  background: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: #3a2200;
+  background: linear-gradient(#ffe07a, #ffc233);
+  border: 1.5px solid var(--ink);
   border-radius: 8px;
-  padding: 1px 5px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  padding: 2px 5px;
   pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shop-card-pair {
+  .shop-card.shop-card-pair {
     animation: none;
-    box-shadow: 0 0 0 1px var(--accent), 0 0 8px color-mix(in srgb, var(--accent) 45%, transparent);
+    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%),
+      0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
 
 .shop-card-empty {
-  opacity: 0.3;
-  border-style: dashed;
+  background: rgb(12 17 46 / 75%);
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 40%), inset 0 0 0 1px rgb(150 172 255 / 12%);
+  cursor: default;
 }
 
+/* sem elixir para comprar: a carta "apaga" (a informação continua legível) */
 .shop-card-poor {
-  opacity: 0.55;
+  filter: saturate(0.35) brightness(0.72);
 }
 
-/* faixa superior na cor do custo — leitura de raridade num relance */
-.shop-banner {
-  align-self: stretch;
-  margin: -8px -4px 2px;
-  padding: 3px 5px;
-  background: var(--cc);
+/* custo: selo dourado com o frasco de elixir no canto */
+.shop-cost {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 0 6px 0 1px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  text-shadow: var(--text-ol);
+  background: linear-gradient(#3d2a6e, #241848);
+  border: 1.5px solid var(--ink);
+  border-radius: 9px;
+}
+
+.shop-portrait {
+  height: 62px;
+  margin-top: 6px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+/* traits SEMPRE empilhados (um por linha): ícone no selo da cor + nome */
+.shop-traits {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 5px;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.shop-trait {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  max-width: 100%;
+  min-width: 0;
 }
 
-.shop-cost {
-  font-size: 12px;
-  font-weight: 800;
-  color: #fff;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 45%);
+.shop-trait-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink);
+  background: linear-gradient(color-mix(in srgb, var(--tc), #fff 22%), var(--tc));
 }
 
-.shop-cost-elx {
-  font-size: 10px;
-  margin-left: 1px;
-  opacity: 0.85;
-}
-
-/* nome dentro da faixa de custo: branco sobre a cor, com reticências se
-   não couber (min-width: 0 é o que permite o ellipsis num filho flex).
-   10px dá folga para o nome mais longo do roster ("Pinsher Felino") em
-   telas de 360px; o destaque vem do branco-sobre-cor + peso, não do tamanho. */
-.shop-name {
-  flex: 1;
+.shop-trait-name {
   min-width: 0;
   font-size: 10px;
+  font-weight: 600;
+  color: #e4ebff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 var(--ink);
+}
+
+/* nome na faixa escura do pé da carta, com reticências se não couber
+   (min-width: 0 é o que permite o ellipsis num filho flex) */
+.shop-name {
+  align-self: stretch;
+  margin: auto -4px 0;
+  padding: 4px 6px 5px;
+  font-size: 12px;
   font-weight: 700;
   color: #fff;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 45%);
-}
-
-/* traits SEMPRE empilhados (um por linha), nunca lado a lado — antes eram
-   um texto único juntado por "·", que quebrava conforme a largura do card */
-.shop-traits {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  align-self: stretch;
-  min-width: 0;
-  font-size: 9px;
-  color: var(--text-dim);
-  text-align: center;
-  line-height: 1.35;
-}
-
-.shop-trait {
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  background: linear-gradient(#18203f, #0f1530);
+  border-top: 2px solid var(--ink);
+  text-shadow: 0 1px 0 var(--ink);
 }
 
 /* faixa de meta-informação: odds da loja (esq.) + preview de renda (dir.) */
@@ -960,20 +1289,20 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: -2px;
+  padding: 0 2px;
 }
 
 .shop-odds {
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 
 .odds-pill {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 9px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 600;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -981,69 +1310,99 @@ button {
 .odds-cost {
   display: grid;
   place-items: center;
-  width: 13px;
-  height: 13px;
-  border-radius: 4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ink);
   background: var(--cc);
   color: #fff;
   font-size: 9px;
-  font-weight: 800;
+  font-weight: 700;
+  text-shadow: 0 1px 0 var(--ink);
 }
 
 .shop-income {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ok);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-shadow: 0 1px 0 var(--ink);
 }
 
 .shop-footer {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  gap: 7px;
+  align-items: stretch;
 }
 
+/* elixir: frasco + número grande + degraus de juros embaixo */
 .elixir-badge {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: 2px;
-  font-size: 15px;
-  font-weight: 800;
+  column-gap: 1px;
+  padding: 3px 9px 4px 3px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
   color: #fff;
-  background: color-mix(in srgb, var(--elixir) 28%, var(--bg-2));
-  border: 1px solid color-mix(in srgb, var(--elixir) 55%, var(--line));
-  border-radius: 10px;
-  padding: 4px 10px;
-  min-width: 46px;
-  text-align: center;
+  text-shadow: var(--text-ol), 0 2px 0 var(--ink);
+  background: linear-gradient(#5b2d8c, #3b1a60);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgb(220 170 255 / 45%), inset 0 2px 0 rgb(255 255 255 / 16%), var(--lip);
+}
+
+.elixir-badge .pxi {
+  grid-row: 1 / 3;
+}
+
+.elixir-num {
+  font-variant-numeric: tabular-nums;
 }
 
 /* pips de juros: um por degrau até o teto (interestCap); aceso = já rendendo */
 .interest-pips {
   display: flex;
   gap: 3px;
+  margin-top: 3px;
 }
 
 .ipip {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 20%);
+  background: rgb(255 255 255 / 22%);
+  border: 1px solid var(--ink);
 }
 
 .ipip-on {
   background: var(--accent);
-  box-shadow: 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--accent) 75%, transparent);
 }
 
+/* ── Botões: receita "gordinha" (gradiente + contorno + lábio sólido embaixo).
+   Afundar no lábio é o "clique": translateY + lábio menor. ── */
 .btn {
-  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 12px;
   padding: 10px 14px;
   font-weight: 700;
-  font-size: 13px;
-  transition: transform 0.08s ease, filter 0.12s ease;
+  font-size: 14px;
+  color: #fff;
+  border: 2px solid var(--ink);
+  background: linear-gradient(#6189ff, #3358e0 60%, #2747c4);
+  box-shadow: inset 0 0 0 1px rgb(200 215 255 / 50%), inset 0 2px 0 rgb(255 255 255 / 28%), 0 4px 0 #1a3291;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 28%);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
 }
 
 .btn:not(:disabled):hover {
@@ -1051,54 +1410,119 @@ button {
 }
 
 .btn:not(:disabled):active {
-  transform: scale(0.96);
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 1px rgb(200 215 255 / 50%), inset 0 2px 0 rgb(255 255 255 / 28%), 0 1px 0 #1a3291;
 }
 
 .btn:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
+  filter: grayscale(0.4);
   cursor: default;
 }
 
-.btn-reroll {
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-}
-
-.btn-lock {
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  padding: 10px 12px;
-  font-size: 15px;
-  line-height: 1;
+/* botão só de ícone (cadeado, reroll): quadrado, ícone 27px */
+.btn-icon {
+  padding: 6px 8px;
   flex-shrink: 0;
 }
 
-.btn-lock-on {
-  background: color-mix(in srgb, var(--accent) 26%, var(--bg-2));
-  border-color: var(--accent);
+.btn-reroll-cost {
+  font-size: 17px;
+  text-shadow: var(--text-ol);
 }
 
-/* loja travada: moldura âmbar sinaliza que as ofertas persistem */
-.shop-locked {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
-}
-
-.btn-battle {
-  background: var(--accent);
-  color: #3a2500;
-}
-
-/* reroll grátis (modificador Ronrom Livre, v0.16) */
+/* reroll grátis (modificador Ronrom Livre, v0.16): verde, com o "grátis" escrito */
 .btn-reroll-free {
-  background: color-mix(in srgb, var(--ok) 26%, var(--bg-2));
-  border-color: var(--ok);
-  color: var(--ok);
-  font-weight: 800;
+  background: linear-gradient(#5be38a, #22a855 60%, #178a43);
+  box-shadow: inset 0 0 0 1px rgb(200 255 215 / 50%), inset 0 2px 0 rgb(255 255 255 / 28%), 0 4px 0 #0d5e2c;
 }
 
+.btn-reroll-free .btn-reroll-cost {
+  font-size: 12px;
+}
+
+/* loja travada: o cadeado fecha e o botão fica dourado */
+.btn-lock-on {
+  background: linear-gradient(#ffe07a, #ffc233 55%, #f0a51c);
+  box-shadow: inset 0 0 0 1px rgb(255 245 200 / 70%), inset 0 2px 0 rgb(255 255 255 / 45%), 0 4px 0 #9a5f00;
+}
+
+.btn-lock-on:not(:disabled):active {
+  box-shadow: inset 0 0 0 1px rgb(255 245 200 / 70%), inset 0 2px 0 rgb(255 255 255 / 45%), 0 1px 0 #9a5f00;
+}
+
+/* loja travada: moldura dourada sinaliza que as ofertas persistem */
+.shop-locked {
+  box-shadow: inset 0 0 0 2px var(--accent), inset 0 3px 0 rgb(255 255 255 / 10%), 0 4px 0 rgb(0 0 0 / 50%);
+}
+
+/* ação principal fora da loja (Continuar, Jogar de novo, Iniciar): ouro */
+.btn-battle {
+  color: #3a2200;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 45%);
+  background: linear-gradient(#ffe07a, #ffc233 55%, #f0a51c);
+  box-shadow: inset 0 0 0 1px rgb(255 245 200 / 70%), inset 0 2px 0 rgb(255 255 255 / 45%), 0 4px 0 #9a5f00;
+}
+
+.btn-battle:not(:disabled):active {
+  box-shadow: inset 0 0 0 1px rgb(255 245 200 / 70%), inset 0 2px 0 rgb(255 255 255 / 45%), 0 1px 0 #9a5f00;
+}
+
+/* Batalhar (na loja): o vermelho da ação de luta, com a pata e o cronômetro */
 .shop-footer .btn-battle {
+  position: relative;
   flex: 1;
+  min-width: 0;
+  font-size: 19px;
+  color: #fff;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 30%);
+  background: linear-gradient(#ff6b6b, #e03131 58%, #c92a2a);
+  box-shadow: inset 0 0 0 1px rgb(255 200 200 / 60%), inset 0 2px 0 rgb(255 255 255 / 32%), 0 4px 0 #a51111,
+    0 6px 14px rgb(0 0 0 / 35%);
+}
+
+.shop-footer .btn-battle:not(:disabled):active {
+  box-shadow: inset 0 0 0 1px rgb(255 200 200 / 60%), inset 0 2px 0 rgb(255 255 255 / 32%), 0 1px 0 #a51111;
+}
+
+/* telas baixas (iPhone SE, Androids 640px): a loja é o bloco mais alto da tela,
+   então é ela que cede — carta e banco menores devolvem altura ao tabuleiro */
+@media (max-height: 700px) {
+  .shop-card {
+    min-height: 126px;
+  }
+
+  .shop-portrait {
+    height: 46px;
+    margin-top: 4px;
+  }
+
+  .shop-portrait .fig {
+    transform: scale(0.8);
+    transform-origin: 50% 100%;
+  }
+
+  .bench-slot {
+    width: 58px;
+    height: 58px;
+  }
+}
+
+/* cronômetro da preparação: selo no canto do botão, não disputa a largura */
+.btn-timer {
+  position: absolute;
+  top: -9px;
+  right: -6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 9px;
+  color: #fff;
+  text-shadow: none;
+  background: linear-gradient(#2e3a78, #1c2352);
+  border: 1.5px solid var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── Ready-up online ("1/2 prontos", só com 2+ humanos) ── */
@@ -1106,51 +1530,51 @@ button {
 /* contador dentro do botão Batalhar: quantos dos humanos esperados já apertaram */
 .btn-ready-count {
   display: inline-block;
-  margin-left: 6px;
-  padding: 1px 6px;
+  padding: 2px 6px;
   border-radius: 8px;
-  background: rgb(0 0 0 / 22%);
-  font-size: 11px;
-  font-weight: 800;
+  background: rgb(0 0 0 / 25%);
+  font-size: 12px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums; /* 1/2 → 2/2 não muda a largura */
-  vertical-align: 1px;
 }
 
 /* eu já apertei: o botão passa a ser ESTADO (desabilitado), então precisa vencer
-   o opacity 0.4 do .btn:disabled — senão a informação fica ilegível justo quando
-   é a única coisa que o jogador tem para olhar */
-.btn-battle-ready:disabled {
+   o opacity/grayscale do .btn:disabled — senão a informação fica ilegível justo
+   quando é a única coisa que o jogador tem para olhar */
+.shop-footer .btn-battle-ready:disabled {
   opacity: 1;
-  background: color-mix(in srgb, var(--ok) 30%, var(--bg-2));
-  border: 1px solid var(--ok);
-  color: var(--ok);
-}
-
-.btn-battle-ready .btn-ready-count {
-  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  filter: none;
+  color: #fff;
+  background: linear-gradient(#5be38a, #22a855 60%, #178a43);
+  box-shadow: inset 0 0 0 1px rgb(200 255 215 / 50%), inset 0 2px 0 rgb(255 255 255 / 28%), 0 4px 0 #0d5e2c;
 }
 
 /* ocupa o lugar do botão Batalhar durante o playback (loja comprável, mas a
    batalha já está rolando) */
 .shop-battle-hint {
   flex: 1;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--text-dim);
   font-style: italic;
 }
 
 /* ── Drag-and-drop ── */
 
+/* o ponteiro pega o gato "pelo cangote": a caixa (60px) sobe acima do dedo */
 .drag-ghost {
   position: fixed;
-  left: -28px;
-  top: -28px;
+  left: -30px;
+  top: -48px;
   z-index: 100;
   pointer-events: none;
-  opacity: 0.9;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 50%));
+  filter: drop-shadow(0 10px 8px rgb(0 0 0 / 45%));
+}
+
+.drag-ghost .fig-img {
+  transform: translateX(-50%) scale(1.08) rotate(-4deg);
 }
 
 .drag-source {
@@ -1163,23 +1587,51 @@ button {
   border-radius: 50%;
 }
 
-.bench-highlight .bench-slot {
-  border-color: var(--ok);
+/* soltar em cima de um igual funde: a base acende em ouro e o gato brilha */
+.merge-target .fig-base {
+  box-shadow: inset 0 0 0 3px var(--accent), 0 0 14px var(--accent);
 }
 
+.merge-target .fig-img {
+  filter: drop-shadow(0 1.5px 0 rgb(0 0 0 / 45%)) drop-shadow(0 0 7px var(--accent)) brightness(1.12);
+}
+
+.bench-highlight .bench-slot {
+  box-shadow: inset 0 3px 0 rgb(0 0 0 / 45%), inset 0 0 0 2px var(--ok);
+}
+
+/* arrastando um gato: a loja vira o balcão de venda */
 .sell-zone {
-  min-height: 108px;
-  display: grid;
-  place-items: center;
-  border: 2px dashed var(--danger);
-  border-radius: 10px;
-  color: var(--danger);
+  min-height: 148px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 11px;
+  border: 2px dashed color-mix(in srgb, var(--danger) 75%, #fff);
+  background: color-mix(in srgb, var(--danger) 12%, rgb(12 17 46 / 80%));
+  color: #ffd0d4;
   font-weight: 700;
+  transition: background 0.12s;
+}
+
+.sell-label {
   font-size: 14px;
 }
 
+.sell-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 28px;
+  color: #fff;
+  text-shadow: var(--text-ol), 0 2px 0 var(--ink);
+}
+
 .sell-zone-hover {
-  background: color-mix(in srgb, var(--danger) 22%, var(--panel));
+  border-style: solid;
+  background: linear-gradient(#ff6b6b, #c92a2a);
   color: #fff;
 }
 
@@ -2092,8 +2544,12 @@ button {
 
 /* ── Multiplayer: entrada na Home, lobby e estados de conexão (Fase 4c) ── */
 .home-online {
-  background: var(--elixir);
-  color: #2a0f45;
+  background: linear-gradient(#d996ff, #b45cf0 55%, #9a3fd8);
+  box-shadow: inset 0 0 0 1px rgb(240 210 255 / 60%), inset 0 2px 0 rgb(255 255 255 / 35%), 0 4px 0 #5e1f8c;
+}
+
+.home-online:not(:disabled):active {
+  box-shadow: inset 0 0 0 1px rgb(240 210 255 / 60%), inset 0 2px 0 rgb(255 255 255 / 35%), 0 1px 0 #5e1f8c;
 }
 
 /* Card único que agrupa o fluxo de criar/entrar (contraste sobre a arte do pátio
@@ -2214,8 +2670,6 @@ button {
 }
 
 .ol-join-btn {
-  background: var(--bg-2);
-  border: 1px solid var(--line);
   padding: 11px 18px;
   flex-shrink: 0;
 }
@@ -2568,23 +3022,24 @@ button {
 .tip-coach {
   position: fixed;
   left: 50%;
-  /* ACIMA da loja, não sobre ela: com 150px o coach cobria a metade de cima dos
-     cards (custo e nome) — justo o que metade das dicas manda olhar (comprar,
-     ★↑, 🔒, loja na batalha). A loja ocupa 203px do rodapé (medido em 375×667 e
-     375×812), então 211px deixa 8px de folga; a sobreposição que sobra é a do
-     banco, a faixa mais barata de cobrir por 2 segundos. */
-  bottom: 211px;
+  /* ACIMA da loja, nunca sobre ela: o coach que cobria a metade de cima das
+     cartas escondia justo o que metade das dicas manda olhar (custo, ★↑, cadeado).
+     A loja publica a própria altura em --shop-h (ela muda com a tela e com a
+     Vitrine Farta); o rodapé da tela soma 8px + a área segura. A sobreposição que
+     sobra é a do banco, a faixa mais barata de cobrir por 2 segundos. */
+  bottom: calc(var(--shop-h) + 16px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 48;
   width: min(92vw, 380px);
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--bg-2);
-  border: 1px solid var(--accent);
-  border-radius: 12px;
-  padding: 10px 12px;
-  box-shadow: 0 8px 20px rgb(0 0 0 / 50%);
+  background: linear-gradient(var(--panel-hi), var(--panel));
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  padding: 9px 10px;
+  box-shadow: inset 0 0 0 1.5px var(--accent), inset 0 2px 0 rgb(255 255 255 / 12%), 0 4px 0 rgb(0 0 0 / 45%),
+    0 10px 22px rgb(0 0 0 / 50%);
   cursor: pointer;
   animation: tip-in 0.2s ease-out;
 }
@@ -2595,13 +3050,12 @@ button {
 }
 
 .tip-icon {
-  font-size: 18px;
   flex-shrink: 0;
 }
 
 .tip-text {
   flex: 1;
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.35;
   color: var(--text);
 }
@@ -2611,17 +3065,19 @@ button {
 .tip-dismiss {
   flex-shrink: 0;
   align-self: flex-end;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  border-radius: 8px;
-  padding: 5px 8px;
-  margin: -2px -2px -2px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: #3a2200;
+  background: linear-gradient(#ffe07a, #ffc233 55%, #f0a51c);
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 45%), 0 3px 0 #9a5f00;
+  padding: 5px 9px;
 }
 
 .tip-dismiss:active {
-  transform: scale(0.94);
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 45%), 0 1px 0 #9a5f00;
 }
 
 /* ── Scout de oponente (bottom sheet) ── */
@@ -2694,15 +3150,18 @@ button {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 130px;
+  /* acima da loja (ver .tip-coach): o aviso não pode cobrir o que motivou ele */
+  bottom: calc(var(--shop-h) + 16px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  background: var(--danger);
+  background: linear-gradient(#ff6b6b, #c92a2a);
   color: #fff;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  border-radius: 10px;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 30%);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
   padding: 8px 14px;
   max-width: 90vw;
   z-index: 50;
-  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 25%), 0 3px 0 #7a0c0c, 0 8px 16px rgb(0 0 0 / 40%);
 }

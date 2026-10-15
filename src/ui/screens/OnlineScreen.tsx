@@ -23,11 +23,14 @@ import { Bench } from '../components/Bench.js';
 import { Shop } from '../components/Shop.js';
 import { BattleView } from '../components/BattleView.js';
 import { UnitChip } from '../components/UnitChip.js';
+import { UnitFigure } from '../components/UnitFigure.js';
 import { UnitDetails } from '../components/UnitDetails.js';
 import { TraitDetails } from '../components/TraitDetails.js';
 import { PlayerScout } from '../components/PlayerScout.js';
 import { ProfileMilestone } from '../components/Profile.js';
 import { TipCoach } from '../components/TipCoach.js';
+import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
+import { PixelIcon } from '../components/PixelIcon.js';
 
 interface Props {
   intent: ConnectIntent;
@@ -449,10 +452,7 @@ function RemoteMatch({
 
   return (
     <div className="match-screen online-screen">
-      <div className="arena-backdrop" aria-hidden="true">
-        <div className="ab-moon" />
-        <div className="ab-vignette" />
-      </div>
+      <ArenaBackdrop />
 
       <PlayersBar
         players={players}
@@ -469,7 +469,8 @@ function RemoteMatch({
 
       {view.modifier.id !== 'padrao' && (
         <button className="modifier-chip" onClick={() => setRevealMod(true)} title={view.modifier.desc}>
-          ⚡ {view.modifier.nome}
+          <PixelIcon name="bolt" size={18} />
+          {view.modifier.nome}
         </button>
       )}
 
@@ -583,7 +584,7 @@ function RemoteMatch({
 
       {drag && (
         <div className="drag-ghost" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}>
-          <UnitChip unitId={drag.payload.unitId} stars={drag.payload.kind === 'unit' ? drag.payload.stars : 1} sizePx={56} />
+          <UnitFigure unitId={drag.payload.unitId} stars={drag.payload.kind === 'unit' ? drag.payload.stars : 1} sizePx={60} still />
         </div>
       )}
       {detail?.kind === 'unit' && (
@@ -642,7 +643,10 @@ function RemoteMatch({
       {revealMod && view.modifier.id !== 'padrao' && (
         <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
           <span className="modifier-reveal-tag">Modificador da partida</span>
-          <span className="modifier-reveal-name">⚡ {view.modifier.nome}</span>
+          <span className="modifier-reveal-name">
+            <PixelIcon name="bolt" size={27} />
+            {view.modifier.nome}
+          </span>
           <span className="modifier-reveal-desc">{view.modifier.desc}</span>
         </div>
       )}

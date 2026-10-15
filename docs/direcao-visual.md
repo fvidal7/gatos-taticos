@@ -1,0 +1,128 @@
+# Gatos Táticos — Direção visual "noite"
+
+Guia da reforma visual (out/2026). Referência de linguagem: Kanto Tactics
+(einoow.com/kanto-tactics). Copiamos a **linguagem**, que é convenção do
+gênero, e **nunca os assets**: o Kanto usa arte de terceiros, e nada dele
+entra no repo.
+
+Só a camada de apresentação muda (`src/ui`). Core, servidor, bots e balance
+ficam intocados — regra nº 1.
+
+## Decisões (Felipe, 14/10/2026)
+
+| Tema | Decisão |
+|---|---|
+| Mundo | **Noite**: telhados da cidade, céu azul-noite, janelas acesas |
+| Tabuleiro | **2.5D em CSS**, sem three.js. O Kanto usa 3D de verdade (three.js + react-three-fiber, ~260 KB gzip), mas o 2.5D chega perto, mantém o DnD por `elementsFromPoint` e não pesa no PWA |
+| Piso | Telhas de barro do lado do jogador; ardósia azulada do lado inimigo (na batalha) |
+| Logo | **Plaquinha de coleira em forma de peixe** com "GATOS / TÁTICOS" gravado |
+| Unidades | Os 16 PNGs atuais, **em pé** sobre o tabuleiro (sem a moeda do `UnitChip`) |
+| Ícones, UI, cenário, efeitos | **Código** (CSS/SVG). O Gemini fica só com o que pede detalhe pintado |
+| Animação | **Código**, ao vivo, sobre o PNG estático, presa ao relógio do replay |
+
+## Paleta e receita "gordinha"
+
+Base azul-noite fria e acentos quentes (ouro, telha, janela acesa). O
+contraste quente × frio é o que separa os planos; o tema roxo anterior não
+tinha nenhum.
+
+Tokens no `:root` de `src/ui/index.css`: `--ink`, `--panel`/`--panel-hi`,
+`--accent` (ouro), `--rim`, `--lip`, `--text-ol`.
+
+Toda peça interativa segue a mesma receita:
+
+- **contorno escuro**: `border: 2px solid var(--ink)`;
+- **realce interno**: `--rim` (aro claro de 1px + brilho no topo);
+- **lábio sólido embaixo**: `0 4px 0 <cor escura do botão>`. O clique
+  "afunda" o botão: `translateY(3px)` com o lábio caindo para 1px.
+
+Os botões têm uma cor por papel:
+
+- azul: ação comum;
+- ouro (`.btn-battle`): ação principal fora da loja;
+- vermelho: Batalhar;
+- verde: grátis/pronto;
+- roxo: online.
+
+A fonte é **Fredoka** em tudo. Número sobre arte leva `text-shadow:
+var(--text-ol)`.
+
+## Ícones (`src/ui/icons/pixel.ts`)
+
+- O pipeline é único, e é ele que garante a consistência:
+  1. Cada ícone é uma **grade 16×16 de caracteres**, só com preenchimento, ou
+     uma função que a gera por matemática.
+  2. Ganha **contorno automático** de 1px (4-vizinhança).
+  3. É centralizado em 18×18.
+  4. Vira SVG `crispEdges` e um data URI cacheado (uma `<img>` por ícone).
+- Paleta única (`PAL`). Grade desenhada à mão **nunca** traz contorno; `'k'`
+  dentro dela é só detalhe interno (fechadura, pupila).
+- Tamanhos em **múltiplos de 9** (18, 27, 36) caem em pixel inteiro em telas
+  2×.
+- O trait → ícone fica em `traitIcon()`. Ícone novo = grade nova + entrada no
+  `ICONS`; `badIconRows()` acusa linha fora de 16 colunas.
+
+## Tabuleiro 2.5D (`PrepBoard`)
+
+- O `hexLayout(..., squash)` achata o plano na **projeção** (0,76). Os centros
+  já saem achatados, então gatos, números e efeitos ficam em pé. Não use
+  `transform: scaleY` no tabuleiro inteiro: isso amassa os números de dano.
+- Cada hex é uma peça extrudada: o elemento é a **lateral** e o `::before` é a
+  **face** (`--fh`, `--d` inline). As fileiras de baixo vêm depois no DOM e
+  cobrem a lateral das de cima.
+- O raio sai do **menor** entre os limites de largura e de altura. Só pela
+  largura, em 360×640 a caixa encolhia como item flex e as peças vazavam por
+  cima do banco.
+- Ordem de pintura das unidades: `zIndex = 10 + row` (local; a fileira de baixo
+  fica na frente).
+
+## Gato em pé (`UnitFigure`)
+
+- A caixa é a **pegada no chão**. A arte (128%) sobe acima dela, com os pés na
+  base.
+- A **base** é uma elipse escura com aro na cor do custo: é a informação que a
+  moeda carregava.
+- A estrela também aparece no tamanho: 2★ fica com 138% e 3★ com 150%, mais
+  brilho dourado.
+- **Respiração** em CSS (amassa e estica de leve), desencontrada por
+  `idleSeed` (uid). Fusão = pop da arte + anel que se abre no chão.
+
+## O que é código e o que é Gemini
+
+| Código | Gemini (pipeline de `art-prompts.md`) |
+|---|---|
+| UI, tabuleiro, efeitos, animação, ícones, logo, objetos simples | Arte pintada: cenário detalhado, e refazer os 3 sprites com "Z" desenhado (Ragdoll, Norueguês, Savannah) |
+
+O cenário da partida (`ArenaBackdrop`) saiu em código: silhueta é forma pura.
+Ele vira peça do Gemini só se o playtest pedir mais detalhe.
+
+## Animação (etapa 2)
+
+Web Animations API, sem biblioteca, presa ao **relógio da cena**: `clock +=
+dt × speed`, congelado durante o hit-stop. É o mesmo modelo do `BattleView`.
+
+- A velocidade 1×/2× vira `playbackRate`.
+- O hit-stop pausa `document.getAnimations()` por 60–110 ms.
+- Repertório de "marionete" sobre o PNG:
+  - pulo com squash & stretch;
+  - antecipação → investida → tranco;
+  - flash branco;
+  - morte com giro e "poof";
+  - acordar com "!";
+  - estrelinhas de atordoamento;
+  - partículas em pixel.
+
+Quadro a quadro está fora por enquanto: o Gemini não mantém consistência
+entre quadros. Se o playtest pedir mais vida, o próximo passo barato é
+**piscar**, com uma versão de olhos fechados feita *editando* o PNG atual.
+
+## Etapas
+
+1. **Preparação** (feita): tokens, ícones, telhado 2.5D, gatos em pé, loja em
+   cartas-retrato, banco com encaixes e cenário noturno.
+2. **Batalha**: tabuleiro inteiro em 2.5D (ardósia do lado inimigo) e a
+   animação acima.
+3. **Logo** (plaquinha de peixe), **Home** e as demais telas: overlays, sheets,
+   pódio, lobby e histórico.
+4. **Acabamento**: peso do PWA (fontes locais), Android fraco e
+   reduced-motion.

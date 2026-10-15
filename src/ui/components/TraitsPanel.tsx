@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { traitById } from '../../core/data.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { PlayerState } from '../../core/types.js';
+import { traitIcon } from '../icons/pixel.js';
 import { traitColor } from '../traitColor.js';
+import { PixelIcon } from './PixelIcon.js';
 
 interface Props {
   player: PlayerState;
@@ -10,8 +12,11 @@ interface Props {
   onSelectTrait(traitId: string): void;
 }
 
-/** Traits ativos do tabuleiro do jogador (contagem vem do core). Cada chip
- *  usa a cor da trait e abre o detalhe ao toque. */
+/** Traits do tabuleiro do jogador (contagem vem do core). Cada chip traz o ícone
+ *  da trait num selo da cor dela e abre o detalhe ao toque. Só a trait ATIVA
+ *  escreve o nome: as que ainda não ativaram ficam compactas (ícone + N/M) —
+ *  com o nome por extenso, 5 traits quebravam em 3 linhas e roubavam a altura
+ *  do tabuleiro. O nome completo está a um toque, no detalhe. */
 export function TraitsPanel({ player, version, onSelectTrait }: Props) {
   const active = useMemo(
     () =>
@@ -45,8 +50,13 @@ export function TraitsPanel({ player, version, onSelectTrait }: Props) {
             className={`trait-chip${on ? ' trait-on' : ''}${maxed ? ' trait-max' : ''}`}
             style={{ ['--tc' as string]: traitColor(t.traitId) }}
             onClick={() => onSelectTrait(t.traitId)}
+            title={t.nome}
+            aria-label={`${t.nome}: ${t.count} de ${target}${on ? ', ativa' : ''}`}
           >
-            <span className="trait-chip-name">{t.nome}</span>
+            <span className="trait-chip-icon">
+              <PixelIcon name={traitIcon(t.traitId)} size={18} />
+            </span>
+            {on && <span className="trait-chip-name">{t.nome}</span>}
             <span className="trait-chip-prog">
               {maxed ? t.count : `${t.count}/${target}`}
               {on ? ' ✓' : ''}

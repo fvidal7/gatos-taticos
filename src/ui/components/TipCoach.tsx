@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PixelIcon } from './PixelIcon.js';
 import {
   markTipShown,
   markTipUnderstood,
@@ -69,7 +70,7 @@ export function TipCoach({ round, active }: Props) {
   };
   return (
     <div className="tip-coach" onClick={hide}>
-      <span className="tip-icon">💡</span>
+      <PixelIcon name="bulb" size={27} className="tip-icon" />
       <span className="tip-text">{tip.text}</span>
       <button
         type="button"
@@ -113,7 +114,7 @@ export function TipsToggle() {
       aria-label={on ? 'Desligar dicas' : 'Ligar dicas'}
       title={on ? 'Dicas ligadas — toque para desligar' : 'Dicas desligadas — toque para ligar'}
     >
-      💡
+      <PixelIcon name="bulb" size={18} />
     </button>
   );
 }
