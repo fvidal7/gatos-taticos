@@ -1,4 +1,4 @@
-# Gatos Táticos — Direção visual "noite"
+# Gatos Táticos — Direção visual "quintal de dia"
 
 Guia da reforma visual (out/2026). Referência de linguagem: Kanto Tactics
 (einoow.com/kanto-tactics). Copiamos a **linguagem**, que é convenção do
@@ -8,13 +8,19 @@ entra no repo.
 Só a camada de apresentação muda (`src/ui`). Core, servidor, bots e balance
 ficam intocados — regra nº 1.
 
-## Decisões (Felipe, 14/10/2026)
+## Decisões (Felipe, 14–15/10/2026)
 
 | Tema | Decisão |
 |---|---|
-| Mundo | **Noite**: telhados da cidade, céu azul-noite, janelas acesas |
+| Mundo | **Dia, no quintal**: céu claro com sol e nuvens, morros, árvores, cerca de madeira e gramado |
 | Tabuleiro | **2.5D em CSS**, sem three.js. O Kanto usa 3D de verdade (three.js + react-three-fiber, ~260 KB gzip), mas o 2.5D chega perto, mantém o DnD por `elementsFromPoint` e não pesa no PWA |
-| Piso | Telhas de barro do lado do jogador; ardósia azulada do lado inimigo (na batalha) |
+| Piso | Canteiro de **grama** do lado do jogador e **terra batida** do lado inimigo (na batalha), com lateral de terra |
+
+**Histórico:** a primeira escolha foi **noite** (telhados, telha de barro e
+ardósia). Ela foi implementada nas etapas 1 e 2, testada no celular e
+**trocada por dia em 15/10/2026**. O preview de dia com grama e terra (o demo
+da animação) ficou bem melhor. O nome do branch (`visual-noite`) ficou da
+primeira escolha.
 | Logo | **Plaquinha de coleira em forma de peixe** com "GATOS / TÁTICOS" gravado |
 | Unidades | Os 16 PNGs atuais, **em pé** sobre o tabuleiro (sem a moeda do `UnitChip`) |
 | Ícones, UI, cenário, efeitos | **Código** (CSS/SVG). O Gemini fica só com o que pede detalhe pintado |
@@ -22,9 +28,9 @@ ficam intocados — regra nº 1.
 
 ## Paleta e receita "gordinha"
 
-Base azul-noite fria e acentos quentes (ouro, telha, janela acesa). O
-contraste quente × frio é o que separa os planos; o tema roxo anterior não
-tinha nenhum.
+O **mundo é claro** (céu, gramado, canteiro) e a **interface é azul-marinho**
+por cima, como no gênero: é esse contraste que separa jogo e HUD. Os acentos
+são quentes: ouro nas estrelas e na rodada, vermelho no Batalhar.
 
 Tokens no `:root` de `src/ui/index.css`: `--ink`, `--panel`/`--panel-hi`,
 `--accent` (ouro), `--rim`, `--lip`, `--text-ol`.
@@ -93,13 +99,25 @@ var(--text-ol)`.
 |---|---|
 | UI, tabuleiro, efeitos, animação, ícones, logo, objetos simples | Arte pintada: cenário detalhado, e refazer os 3 sprites com "Z" desenhado (Ragdoll, Norueguês, Savannah) |
 
-O cenário da partida (`ArenaBackdrop`) saiu em código: silhueta é forma pura.
-Ele vira peça do Gemini só se o playtest pedir mais detalhe.
+O cenário da partida (`ArenaBackdrop`) saiu em código: céu, sol, nuvens que
+passeiam, morros, árvores, cerca e gramado são formas simples. Ele vira peça do
+Gemini só se o playtest pedir mais detalhe.
+
+## Carta da loja
+
+A carta é uma janelinha do quintal: céu claro, o **gato grande** em pé numa
+ilhota de grama (o canteiro em miniatura) e o nome na faixa de baixo. O custo
+fica no canto de cima, e os **traits só como ícones** empilhados sob ele.
+
+A moldura interna leva a cor do custo, mas o fundo é o mesmo céu em toda
+carta: tingido pelo custo, o cinza do custo 1 lia como "desabilitada". A 1ª
+versão tinha o gato pequeno e duas linhas de texto de trait, que pesavam mais
+que ele; o Felipe achou pouco agradável.
 
 ## Batalha e animação (`BattleView` + `battle/fx.ts`)
 
 O tabuleiro inteiro fica em 2.5D, com a mesma geometria da preparação
-(`board25.ts`): telha do meu lado e ardósia do inimigo. As peças são
+(`board25.ts`): grama do meu lado e terra do inimigo. As peças são
 desenhadas em ordem de **y de tela**, porque o espelhamento inverte a ordem
 das fileiras globais. O z-index da unidade é `10 + y`.
 
@@ -150,10 +168,10 @@ entre quadros. Se o playtest pedir mais vida, o próximo passo barato é
 
 ## Etapas
 
-1. **Preparação** (feita): tokens, ícones, telhado 2.5D, gatos em pé, loja em
-   cartas-retrato, banco com encaixes e cenário noturno.
-2. **Batalha** (feita): tabuleiro inteiro em 2.5D, com ardósia do lado
-   inimigo, e a animação acima.
+1. **Preparação** (feita): tokens, ícones, canteiro 2.5D, gatos em pé, loja em
+   cartas-retrato, banco com encaixes e cenário do quintal.
+2. **Batalha** (feita): tabuleiro inteiro em 2.5D, com terra do lado inimigo,
+   e a animação acima.
 3. **Logo** (plaquinha de peixe), **Home** e as demais telas: overlays, sheets,
    pódio, lobby e histórico.
 4. **Acabamento**: peso do PWA (fontes locais), Android fraco e

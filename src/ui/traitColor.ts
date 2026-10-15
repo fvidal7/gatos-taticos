@@ -11,13 +11,6 @@ export function traitName(traitId: string): string {
   return traitById(traitId).nome;
 }
 
-/** Nome curto para espaço apertado (carta da loja): sem o "Gato " das origens —
- *  "Gato de Rua" → "de Rua" leria mal, então o "de " também cai. O ícone ao lado
- *  já diz que é trait. */
-export function traitShortName(traitId: string): string {
-  return traitName(traitId).replace(/^Gato (de )?/, '');
-}
-
 /**
  * Descrição da habilidade do trait (GDD §3.10.4). Os thresholds repetem a mesma
  * habilidade (o ✓4 é o ✓2 com stats melhores), então basta o primeiro que a

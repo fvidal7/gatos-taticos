@@ -4,7 +4,7 @@
 // avançamos num relógio próprio a 10 ticks/s (1× ou 2×).
 // Tabuleiro completo 5×8 em coordenadas GLOBAIS, em 2.5D (a mesma geometria da
 // preparação, board25.ts); o lado do jogador é espelhado só em PIXELS, para
-// ficar embaixo — telha do meu lado, ardósia do lado inimigo.
+// ficar embaixo — grama do meu lado, terra do lado inimigo.
 //
 // Duas camadas de animação:
 //  - declarativa (React + CSS): posição, sono, atordoamento, números, anéis de
@@ -506,7 +506,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
             tiles.map((t) => (
               <div
                 key={`${t.cell.col},${t.cell.row}`}
-                className={`tile25${t.mine ? '' : ' tile-slate'}${(t.cell.col + t.cell.row) % 2 ? ' tile-alt' : ''}`}
+                className={`tile25${t.mine ? '' : ' tile-foe'}${(t.cell.col + t.cell.row) % 2 ? ' tile-alt' : ''}`}
                 style={tileStyle(t.x, t.y, layout, depth, padTop)}
               />
             ))}

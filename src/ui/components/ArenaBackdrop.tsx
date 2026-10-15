@@ -1,11 +1,11 @@
-// ── Cenário da arena: telhados da cidade à noite, desenhados em código ───────
-// Silhueta é forma pura — o caso em que código vale tanto quanto arte pintada.
-// Duas camadas de prédios (a de trás mais clara, a da frente com telhado,
-// chaminé, antena e janelas acesas), lua, nuvens e estrelas. A cena é montada
-// uma vez por um gerador de semente fixa: o mesmo céu em toda partida, porque é
-// cenário e não sorteio — nada aqui toca regra de jogo.
-// viewBox 480×900 com `slice`: o horizonte cai atrás do tabuleiro em telas de
-// 667 a 900px de altura; o resto da tela é coberto pelo HUD.
+// ── Cenário da arena: quintal de dia, desenhado em código ────────────────────
+// Céu claro com sol e nuvens que passeiam devagar, morros e uma fileira de
+// árvores ao fundo, a cerca de madeira do quintal e o gramado — o tabuleiro de
+// grama "brota" dele. Tudo SVG gerado por um gerador de semente fixa: o mesmo
+// quintal em toda partida, porque é cenário e não sorteio — nada aqui toca
+// regra de jogo.
+// viewBox 480×900 com `slice`: a cerca cai atrás do topo do tabuleiro em telas
+// de 667 a 900px de altura; o resto da tela é coberto pelo HUD.
 
 import { memo } from 'react';
 
@@ -19,109 +19,92 @@ function lcg(seed: number) {
   };
 }
 
-interface Layer {
-  top: [number, number]; // faixa da altura dos telhados
-  width: [number, number];
-  color: string;
-  win: string; // cor da janela acesa
-  lit: number; // fração de janelas acesas
-  winW: number;
-  winH: number;
-  detail: boolean; // telhado de duas águas, chaminé, antena (camada da frente)
+/** Nuvem fofa: círculos brancos com a barriga sombreada. */
+function cloud(x: number, y: number, s: number, cls: string): string {
+  const puffs: [number, number, number][] = [
+    [0, 0, 16],
+    [18, -8, 20],
+    [40, -2, 17],
+    [56, 6, 12],
+    [-14, 6, 11],
+  ];
+  const shade = puffs.map(([dx, dy, r]) => `<circle cx="${dx}" cy="${dy + 4}" r="${r}"/>`).join('');
+  const body = puffs.map(([dx, dy, r]) => `<circle cx="${dx}" cy="${dy}" r="${r}"/>`).join('');
+  return `<g class="${cls}" transform="translate(${x} ${y}) scale(${s})"><g fill="#cfe8fb">${shade}</g><g fill="#ffffff">${body}</g><rect x="-26" y="6" width="96" height="14" rx="7" fill="#ffffff"/></g>`;
 }
 
-/** Gato sentado (silhueta com olhos acesos), com a base em (x, y). */
-const cat = (x: number, y: number, color: string) =>
-  `<g transform="translate(${x} ${y - 32})"><g fill="${color}"><circle cx="5" cy="9" r="7"/><path d="M-1 5l1-9 5 6zM11 5l-1-9-5 6z"/><ellipse cx="5" cy="22" rx="8" ry="10"/></g>` +
-  `<path d="M12 29c8 0 9-8 5-12" stroke="${color}" stroke-width="3" fill="none" stroke-linecap="round"/>` +
-  `<circle cx="2.5" cy="8.5" r="1.2" fill="#ffe14d"/><circle cx="7.5" cy="8.5" r="1.2" fill="#ffe14d"/></g>`;
-
-function skyline(rnd: () => number, L: Layer): string {
-  const out: string[] = [];
-  const glow: string[] = [];
-  let catDone = !L.detail;
-  let x = -12;
-  while (x < W + 12) {
-    const w = Math.round(L.width[0] + rnd() * (L.width[1] - L.width[0]));
-    const top = Math.round(L.top[0] + rnd() * (L.top[1] - L.top[0]));
-    out.push(`<rect x="${x}" y="${top}" width="${w}" height="${900 - top}" fill="${L.color}"/>`);
-    if (L.detail) {
-      const kind = rnd();
-      // um gato no primeiro telhado plano da esquerda (o de duas águas não tem onde sentar)
-      if (!catDone && x > 30 && kind >= 0.38) {
-        out.push(cat(x + 6, top, L.color));
-        catDone = true;
-      }
-      if (kind < 0.38) {
-        // duas águas
-        const peak = top - Math.round(10 + rnd() * 12);
-        out.push(`<path d="M${x - 2} ${top}L${x + w / 2} ${peak}L${x + w + 2} ${top}Z" fill="${L.color}"/>`);
-      } else if (kind < 0.6) {
-        // caixa d'água
-        const cx = x + Math.round(w * (0.25 + rnd() * 0.4));
-        out.push(`<rect x="${cx}" y="${top - 16}" width="14" height="11" rx="2" fill="${L.color}"/>`);
-        out.push(`<path d="M${cx + 2} ${top - 5}v5M${cx + 12} ${top - 5}v5" stroke="${L.color}" stroke-width="2"/>`);
-      }
-      if (rnd() < 0.55) {
-        const cx = x + Math.round(w * (0.15 + rnd() * 0.6));
-        out.push(`<rect x="${cx}" y="${top - 13}" width="7" height="14" fill="${L.color}"/>`);
-      }
-      if (rnd() < 0.3) {
-        const ax = x + Math.round(w * (0.2 + rnd() * 0.6));
-        out.push(`<path d="M${ax} ${top}v-22M${ax - 6} ${top - 16}h12M${ax - 4} ${top - 10}h8" stroke="${L.color}" stroke-width="1.6"/>`);
-      }
-    }
-    // janelas: grade dentro do prédio, só algumas acesas
-    for (let wy = top + 10; wy < top + 200; wy += L.winH + 7) {
-      for (let wx = x + 6; wx < x + w - L.winW - 4; wx += L.winW + 6) {
-        if (rnd() > L.lit) continue;
-        out.push(`<rect x="${wx}" y="${wy}" width="${L.winW}" height="${L.winH}" fill="${L.win}"/>`);
-        if (L.detail && rnd() < 0.35) glow.push(`<circle cx="${wx + L.winW / 2}" cy="${wy + L.winH / 2}" r="11" fill="url(#ab-glow)"/>`);
-      }
-    }
-    x += w + Math.round(rnd() * 4);
+/** Morro: curva suave cobrindo a largura toda a partir de `y`. */
+function hills(rnd: () => number, y: number, amp: number, fill: string): string {
+  let d = `M-20 ${y}`;
+  let x = -20;
+  while (x < W + 20) {
+    const w = 90 + rnd() * 90;
+    const peak = y - amp * (0.4 + rnd() * 0.6);
+    d += ` Q${x + w / 2} ${peak} ${x + w} ${y}`;
+    x += w;
   }
-  return glow.join('') + out.join('');
+  return `<path d="${d} L${W + 40} 900 L-20 900 Z" fill="${fill}"/>`;
 }
 
 function scene(): string {
-  const rnd = lcg(20261014);
+  const rnd = lcg(20261015);
   const out: string[] = [
     `<defs>
       <linearGradient id="ab-sky" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#050a24"/>
-        <stop offset=".16" stop-color="#0c1748"/>
-        <stop offset=".25" stop-color="#1a2b6e"/>
-        <stop offset=".31" stop-color="#3d4583"/>
-        <stop offset=".35" stop-color="#8a6070"/>
-        <stop offset=".38" stop-color="#c9805c"/>
-        <stop offset=".42" stop-color="#121640"/>
-        <stop offset="1" stop-color="#05081c"/>
+        <stop offset="0" stop-color="#4fb0ff"/>
+        <stop offset=".2" stop-color="#86ceff"/>
+        <stop offset=".34" stop-color="#c4ecff"/>
+        <stop offset=".4" stop-color="#e8f8ff"/>
       </linearGradient>
-      <radialGradient id="ab-moon"><stop offset="0" stop-color="#fff4cf" stop-opacity=".32"/><stop offset="1" stop-color="#fff4cf" stop-opacity="0"/></radialGradient>
-      <radialGradient id="ab-glow"><stop offset="0" stop-color="#ffbe55" stop-opacity=".5"/><stop offset="1" stop-color="#ffbe55" stop-opacity="0"/></radialGradient>
+      <linearGradient id="ab-grass" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#a6dc78"/>
+        <stop offset=".35" stop-color="#86c75c"/>
+        <stop offset="1" stop-color="#5a9a3c"/>
+      </linearGradient>
+      <radialGradient id="ab-sun"><stop offset="0" stop-color="#fff6c4" stop-opacity=".75"/><stop offset="1" stop-color="#fff6c4" stop-opacity="0"/></radialGradient>
     </defs>`,
     `<rect width="${W}" height="900" fill="url(#ab-sky)"/>`,
+    // sol com halo
+    `<circle cx="392" cy="168" r="78" fill="url(#ab-sun)"/>`,
+    `<circle cx="392" cy="168" r="26" fill="#fff3a6"/><circle cx="392" cy="168" r="20" fill="#ffe46b"/>`,
+    // nuvens (as de cima andam devagar; ver .ab-drift no CSS)
+    cloud(70, 128, 0.9, 'ab-drift'),
+    cloud(268, 212, 0.7, 'ab-drift ab-drift-slow'),
+    cloud(410, 92, 0.6, 'ab-drift ab-drift-slow'),
   ];
-  for (let i = 0; i < 48; i++) {
-    const cx = (rnd() * W).toFixed(1);
-    const cy = (rnd() * 250).toFixed(1);
-    const r = (0.5 + rnd() * 1.1).toFixed(2);
-    const o = (0.35 + rnd() * 0.6).toFixed(2);
-    out.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" opacity="${o}"${i % 7 === 0 ? ' class="ab-twinkle"' : ''}/>`);
+  // morro do fundo (azulado pela distância) + árvores + morro mais perto
+  out.push(hills(rnd, 300, 46, '#b9e3b0'));
+  const trees: string[] = [];
+  for (let x = -10; x < W + 10; x += 18 + rnd() * 16) {
+    const r = 11 + rnd() * 9;
+    const y = 318 - rnd() * 10;
+    trees.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${rnd() < 0.5 ? '#5ea84a' : '#4f9840'}"/>`);
   }
-  // lua com crateras e halo
+  out.push(`<g>${trees.join('')}</g>`);
+  out.push(hills(rnd, 336, 22, '#94d06c'));
+  // cerca de madeira do quintal: tábuas de ponta + duas travessas
+  const fence: string[] = [];
+  for (let x = -14; x < W + 14; x += 22) {
+    fence.push(`<path d="M${x} 384V350l7-8 7 8V384Z" fill="#d79a5a" stroke="#7a4a22" stroke-width="2" stroke-linejoin="round"/>`);
+  }
   out.push(
-    `<circle cx="378" cy="168" r="96" fill="url(#ab-moon)"/>`,
-    `<circle cx="378" cy="168" r="30" fill="#f6f1d6"/>`,
-    `<circle cx="368" cy="160" r="5" fill="#e1dabb"/><circle cx="388" cy="177" r="7" fill="#e6dfc1"/><circle cx="371" cy="183" r="3" fill="#e1dabb"/>`,
+    `<rect x="-10" y="355" width="${W + 20}" height="6" fill="#b97b40" stroke="#7a4a22" stroke-width="2"/>`,
+    fence.join(''),
+    `<rect x="-10" y="370" width="${W + 20}" height="6" fill="#b97b40" stroke="#7a4a22" stroke-width="2"/>`,
   );
-  // nuvens finas cortando a lua e o céu
-  out.push(
-    `<g fill="#2c3b7c" opacity=".6"><ellipse cx="318" cy="201" rx="64" ry="8"/><ellipse cx="350" cy="194" rx="34" ry="8"/><ellipse cx="96" cy="128" rx="58" ry="7"/><ellipse cx="124" cy="122" rx="28" ry="7"/></g>`,
-  );
-  out.push(skyline(rnd, { top: [238, 300], width: [24, 56], color: '#18225a', win: '#ffd88a', lit: 0.22, winW: 3, winH: 4, detail: false }));
-  out.push(skyline(rnd, { top: [292, 352], width: [34, 78], color: '#0a1032', win: '#ffc35a', lit: 0.16, winW: 4, winH: 6, detail: true }));
+  // gramado + tufos e florzinhas espalhados
+  out.push(`<rect x="0" y="380" width="${W}" height="520" fill="url(#ab-grass)"/>`);
+  const tufts: string[] = [];
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W;
+    const y = 392 + rnd() * 500;
+    if (rnd() < 0.75) {
+      tufts.push(`<path d="M${x.toFixed(1)} ${y.toFixed(1)}l-3-7M${x.toFixed(1)} ${y.toFixed(1)}l1-9M${x.toFixed(1)} ${y.toFixed(1)}l4-6" stroke="#4f8f34" stroke-width="2" stroke-linecap="round"/>`);
+    } else {
+      tufts.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="${rnd() < 0.5 ? '#ffffff' : '#ffe46b'}"/>`);
+    }
+  }
+  out.push(`<g>${tufts.join('')}</g>`);
   return out.join('');
 }
 

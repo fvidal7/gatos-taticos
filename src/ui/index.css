@@ -1,8 +1,8 @@
 /* ── Base mobile-first do Merge Arena ─────────────────────────────────────── */
 
-/* Direção visual "noite" (docs/direcao-visual.md): azul-noite frio como base e
-   luz quente (ouro, telha, janela acesa) como acento. O contraste quente × frio
-   é o que separa os planos — o tema roxo de antes não tinha nenhum.
+/* Direção visual (docs/direcao-visual.md): o MUNDO é um quintal de dia (céu,
+   gramado, canteiro de grama e terra) e a INTERFACE é azul-marinho por cima,
+   como no gênero — o mundo claro e o HUD escuro separam os planos.
    Linguagem "gordinha" de jogo mobile: toda peça interativa tem contorno escuro
    (--ink), realce interno (--rim) e um lábio sólido embaixo (--lip). */
 :root {
@@ -90,17 +90,17 @@ button {
   overflow: hidden;
 }
 
-/* ── Identidade da arena: telhados da cidade à noite (ArenaBackdrop) ──────────
+/* ── Identidade da arena: quintal de dia (ArenaBackdrop) ──────────────────────
    Camada decorativa em z-index -1: pinta acima do fundo do body e ABAIXO de
    todo o conteúdo em fluxo (HUD, tabuleiro, painéis). É um SVG gerado em código
-   (silhuetas + janelas acesas + lua), sem nenhum arquivo de imagem. */
+   (céu, sol, nuvens, morros, cerca, gramado), sem nenhum arquivo de imagem. */
 .arena-backdrop {
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: #05081c;
+  background: #86ceff;
 }
 
 .ab-svg {
@@ -110,24 +110,30 @@ button {
   height: 100%;
 }
 
-.ab-twinkle {
-  animation: ab-twinkle 3.2s ease-in-out infinite;
+/* nuvens passeando: vai e volta devagar, cada uma num ritmo */
+.ab-drift {
+  animation: ab-drift 38s ease-in-out infinite alternate;
 }
 
-@keyframes ab-twinkle {
-  0%, 100% { opacity: 0.9; }
-  50% { opacity: 0.2; }
+.ab-drift-slow {
+  animation-duration: 56s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes ab-drift {
+  from { translate: -18px 0; }
+  to { translate: 22px 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ab-twinkle { animation: none; }
+  .ab-drift { animation: none; }
 }
 
-/* vinheta: foca o centro (onde fica o tabuleiro) e funde as bordas no fundo */
+/* vinheta leve: foca o centro (onde fica o tabuleiro) sem escurecer o dia */
 .ab-vignette {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse 82% 60% at 50% 46%, transparent 42%, rgb(12 7 26 / 55%) 100%);
+  background: radial-gradient(ellipse 90% 64% at 50% 46%, transparent 55%, rgb(20 40 80 / 22%) 100%);
 }
 
 /* ── PlayersBar ── */
@@ -735,11 +741,12 @@ button {
   touch-action: none;
 }
 
-/* ── Tabuleiro 2.5D: telhado de telhas de barro sob a lua ─────────────────────
-   Cada hex é uma peça extrudada: o elemento é a LATERAL (recortada com a altura
-   da face + a espessura --d) e o ::before é a FACE (o hexágono achatado, --fh).
-   As fileiras de baixo vêm depois no DOM e cobrem a lateral das de cima — só a
-   borda do telhado fica à mostra. --fh/--d chegam inline do PrepBoard. */
+/* ── Tabuleiro 2.5D: canteiro de grama (meu lado) e terra (lado inimigo) ─────
+   Cada hex é uma peça extrudada: o elemento é a LATERAL de terra (recortada com
+   a altura da face + a espessura --d) e o ::before é a FACE (o hexágono
+   achatado, --fh). As fileiras de baixo vêm depois no DOM e cobrem a lateral
+   das de cima — só a borda do canteiro fica à mostra, como uma ilha que brota do
+   gramado. --fh/--d chegam inline (board25.ts). */
 .board25 {
   background: none;
   /* largura e altura vêm calculadas (PrepBoard): não encolhe como item flex e,
@@ -748,8 +755,8 @@ button {
   align-self: center;
 }
 
-/* o telhado fica perto do banco (como o chão da cena) e a cidade aparece atrás,
-   no espaço que sobra em cima — em vez de um vão morto entre telhado e banco */
+/* o canteiro fica perto do banco (como o chão da cena) e o quintal aparece
+   atrás, no espaço que sobra em cima — em vez de um vão morto entre os dois */
 .board-wrap.board-wrap25 {
   justify-content: flex-end;
   padding-bottom: 6px;
@@ -757,7 +764,7 @@ button {
 
 .tile25 {
   position: absolute;
-  background: linear-gradient(#5a2a1f, #2c1210);
+  background: linear-gradient(#6e4627, #3c2414);
   clip-path: polygon(
     50% 0,
     100% calc(var(--fh) * 0.25),
@@ -776,32 +783,44 @@ button {
   width: 100%;
   height: var(--fh);
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  /* luar frio de cima + escamas de telha (padrão SVG de 12×10) + barro queimado.
-     Escuro de propósito: o gato é o protagonista e vários são laranja. */
-  --telha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10'%3E%3Cg fill='none' stroke-width='1.6'%3E%3Cpath d='M0 10a6 6 0 0 1 12 0M-6 5a6 6 0 0 1 12 0M6 5a6 6 0 0 1 12 0' stroke='%231e0600' stroke-opacity='.38'/%3E%3Cpath d='M1.5 9.2a4.6 4.6 0 0 1 9 0M-4.5 4.2a4.6 4.6 0 0 1 9 0M7.5 4.2a4.6 4.6 0 0 1 9 0' stroke='%23ffd2b4' stroke-opacity='.13' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E");
+  /* tufinhos claros (padrão SVG 14×12) sobre o verde, realce em cima e sombra
+     embaixo — o bisel que faz a peça "saltar" */
+  --tufo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='12'%3E%3Cpath d='M3 10l-1-3M3 10l1-4M10 5l-1-3M10 5l1-3' stroke='%23ffffff' stroke-opacity='.22' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  --pedra: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Ccircle cx='4' cy='4' r='1.4' fill='%23000' fill-opacity='.13'/%3E%3Ccircle cx='11' cy='10' r='1.7' fill='%23fff' fill-opacity='.16'/%3E%3C/svg%3E");
   background:
-    linear-gradient(160deg, rgb(170 190 255 / 20%), transparent 50%),
-    var(--telha) 0 0 / 12px 10px,
-    linear-gradient(#9c5139, #713322);
-  box-shadow: inset 0 3px 0 rgb(255 215 195 / 24%), inset 0 -4px 0 rgb(30 6 0 / 28%);
+    var(--tufo) 0 0 / 14px 12px,
+    linear-gradient(#93d862, #6cbd44);
+  box-shadow: inset 0 4px 0 rgb(255 255 255 / 20%), inset 0 -5px 0 rgb(0 0 0 / 13%);
   transition: filter 0.12s;
 }
 
 .tile25.tile-alt::before {
   background:
-    linear-gradient(160deg, rgb(170 190 255 / 20%), transparent 50%),
-    var(--telha) 6px 5px / 12px 10px,
-    linear-gradient(#8c4733, #632c1e);
+    var(--tufo) 7px 6px / 14px 12px,
+    linear-gradient(#84cc56, #5fb03c);
 }
 
-/* fileira da frente (onde a luta começa): a telha mais clara marca a linha */
+/* lado inimigo (batalha): terra batida */
+.tile25.tile-foe::before {
+  background:
+    var(--pedra) 0 0 / 16px 14px,
+    linear-gradient(#e9bd7c, #d09b58);
+}
+
+.tile25.tile-foe.tile-alt::before {
+  background:
+    var(--pedra) 8px 7px / 16px 14px,
+    linear-gradient(#dfb06c, #c58e4b);
+}
+
+/* fileira da frente (onde a luta começa): a grama mais clara marca a linha */
 .tile25.tile-front::before {
-  filter: brightness(1.12) saturate(1.05);
+  filter: brightness(1.08) saturate(1.05);
 }
 
 .tile25.tile-drop::before {
   background:
-    repeating-linear-gradient(180deg, transparent 0 7px, rgb(120 80 0 / 25%) 7px 9px),
+    var(--tufo) 0 0 / 14px 12px,
     linear-gradient(#fff2a0, #ffc93f);
   filter: none;
 }
@@ -1115,25 +1134,25 @@ button {
   gap: 7px;
 }
 
-/* carta-retrato: moldura interna na cor do custo (--cc, inline), gato em pé no
-   centro, traits com ícone e o nome numa faixa embaixo. O fundo é o MESMO azul
-   em toda carta — tingido pelo custo, o cinza do custo 1 lia como "desabilitada". */
+/* carta-retrato: uma janelinha do quintal — céu claro, o gato GRANDE em pé numa
+   ilhota de grama, custo e traits (só ícones) nos cantos e o nome na faixa de
+   baixo. A moldura interna leva a cor do custo (--cc, inline); o fundo é o mesmo
+   céu em toda carta (tingido pelo custo, o cinza do custo 1 lia como
+   "desabilitada"). */
 .shop-card {
   flex: 1;
   min-width: 0;
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  min-height: 148px;
-  padding: 6px 4px 0;
+  min-height: 132px;
   overflow: hidden;
   border: 2px solid var(--ink);
   border-radius: 11px;
   background:
-    radial-gradient(ellipse 70% 46% at 50% 40%, rgb(160 200 255 / 30%), transparent 70%),
-    linear-gradient(#3b66c4, #1f3a85 60%, #182c66);
-  box-shadow: inset 0 0 0 3px var(--cc), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%);
+    radial-gradient(ellipse 60% 30% at 50% 22%, rgb(255 255 255 / 45%), transparent 70%),
+    linear-gradient(#c4e9ff, #93d3ff 55%, #74c2f6);
+  box-shadow: inset 0 0 0 3px var(--cc), inset 0 0 0 5px rgb(0 0 0 / 14%), 0 3px 0 rgb(0 0 0 / 50%);
   touch-action: none;
   cursor: pointer;
   transition: transform 0.08s;
@@ -1152,11 +1171,11 @@ button {
 
 @keyframes pair-glow {
   0%, 100% {
-    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%),
+    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 14%), 0 3px 0 rgb(0 0 0 / 50%),
       0 0 6px color-mix(in srgb, var(--accent) 35%, transparent);
   }
   50% {
-    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%),
+    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 14%), 0 3px 0 rgb(0 0 0 / 50%),
       0 0 14px color-mix(in srgb, var(--accent) 70%, transparent);
   }
 }
@@ -1180,7 +1199,7 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .shop-card.shop-card-pair {
     animation: none;
-    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 28%), 0 3px 0 rgb(0 0 0 / 50%),
+    box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 5px rgb(0 0 0 / 14%), 0 3px 0 rgb(0 0 0 / 50%),
       0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
   }
 }
@@ -1216,60 +1235,68 @@ button {
   border-radius: 9px;
 }
 
+/* o gato ocupa a carta: pisa numa ilhota de grama (o canteiro do tabuleiro em
+   miniatura, com a lateral de terra), um pouco à direita para os ícones de
+   trait não cobrirem o rosto */
 .shop-portrait {
-  height: 62px;
-  margin-top: 6px;
+  position: relative;
+  flex: 1;
+  min-height: 96px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding: 0 0 9px 12px;
 }
 
-/* traits SEMPRE empilhados (um por linha): ícone no selo da cor + nome */
+.shop-portrait::before {
+  content: '';
+  position: absolute;
+  left: 14%;
+  right: 4%;
+  bottom: 5px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 30%, #a3e472, #5fae3d 72%);
+  box-shadow: 0 3px 0 #6e4627, 0 5px 0 rgb(0 0 0 / 16%);
+}
+
+.shop-portrait .fig {
+  z-index: 1;
+}
+
+/* a moldura já diz o custo: na carta a base colorida do gato sai */
+.shop-card .fig-base {
+  display: none;
+}
+
+/* traits só como ícone, empilhados sob o custo (o nome está no title e no
+   detalhe do trait) */
 .shop-traits {
+  position: absolute;
+  top: 27px;
+  left: 6px;
+  z-index: 3;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  margin-top: 5px;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.shop-trait {
-  display: flex;
-  align-items: center;
   gap: 3px;
-  max-width: 100%;
-  min-width: 0;
 }
 
 .shop-trait-icon {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   border: 1.5px solid var(--ink);
   background: linear-gradient(color-mix(in srgb, var(--tc), #fff 22%), var(--tc));
-}
-
-.shop-trait-name {
-  min-width: 0;
-  font-size: 10px;
-  font-weight: 600;
-  color: #e4ebff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-shadow: 0 1px 0 var(--ink);
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 35%), 0 2px 0 rgb(0 0 0 / 30%);
 }
 
 /* nome na faixa escura do pé da carta, com reticências se não couber
    (min-width: 0 é o que permite o ellipsis num filho flex) */
 .shop-name {
   align-self: stretch;
-  margin: auto -4px 0;
+  margin: 0;
   padding: 4px 6px 5px;
   font-size: 12px;
   font-weight: 700;
@@ -1489,12 +1516,11 @@ button {
    então é ela que cede — carta e banco menores devolvem altura ao tabuleiro */
 @media (max-height: 700px) {
   .shop-card {
-    min-height: 126px;
+    min-height: 112px;
   }
 
   .shop-portrait {
-    height: 46px;
-    margin-top: 4px;
+    min-height: 78px;
   }
 
   .shop-portrait .fig {
@@ -1636,8 +1662,8 @@ button {
 }
 
 /* ── Batalha ──────────────────────────────────────────────────────────────────
-   Tabuleiro inteiro em 2.5D (a geometria da preparação), telha do meu lado e
-   ardósia do lado inimigo. A camada declarativa (posição, sono, atordoamento,
+   Tabuleiro inteiro em 2.5D (a geometria da preparação), grama do meu lado e
+   terra do lado inimigo. A camada declarativa (posição, sono, atordoamento,
    números, anéis) é CSS; os instantes (investida, tranco, flash, pulo, morte,
    projétil, partículas) são Web Animations em battle/fx.ts. O BattleView põe
    TODA animação daqui no ritmo do replay (playbackRate) e as congela juntas no
@@ -1714,25 +1740,6 @@ button {
   position: relative;
   flex-shrink: 0;
   align-self: center;
-}
-
-/* ardósia do lado inimigo: a mesma peça, telha azul-acinzentada */
-.tile25.tile-slate {
-  background: linear-gradient(#2c3350, #141a2e);
-}
-
-.tile25.tile-slate::before {
-  background:
-    linear-gradient(160deg, rgb(190 210 255 / 22%), transparent 50%),
-    var(--telha) 0 0 / 12px 10px,
-    linear-gradient(#5f6d92, #3d4767);
-}
-
-.tile25.tile-slate.tile-alt::before {
-  background:
-    linear-gradient(160deg, rgb(190 210 255 / 22%), transparent 50%),
-    var(--telha) 6px 5px / 12px 10px,
-    linear-gradient(#55628a, #343d5c);
 }
 
 /* unidade: a caixa é a pegada do gato (UnitFigure). A viagem entre casas é a
