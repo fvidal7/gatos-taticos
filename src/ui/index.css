@@ -1250,7 +1250,10 @@ button {
 }
 
 /* faixa de cima, estilo carta de jogo: custo à esquerda, traits (só ícone) à
-   direita. Sobre o retrato, os ícones cobriam o rosto da maioria dos gatos. */
+   direita. Sobre o retrato, os ícones cobriam o rosto da maioria dos gatos.
+   A faixa leva a COR DO CUSTO (--cc, inline): bloco de cor que se lê de longe,
+   sem tocar no retrato. A cor só reforça — o número segue no selo, para quem
+   não distingue verde de cinza; o dourado fica para o custo 5 quando vier. */
 .shop-card-top {
   position: relative;
   z-index: 2;
@@ -1259,7 +1262,8 @@ button {
   justify-content: space-between;
   gap: 3px;
   padding: 2px 3px 2px 2px;
-  background: linear-gradient(#232c5c, #18203f);
+  background: linear-gradient(color-mix(in srgb, var(--cc), #fff 18%), color-mix(in srgb, var(--cc), #000 22%));
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 25%);
   border-bottom: 2px solid var(--ink);
 }
 

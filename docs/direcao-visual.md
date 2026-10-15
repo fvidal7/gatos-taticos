@@ -122,8 +122,10 @@ Gemini só se o playtest pedir mais detalhe.
 
 A carta é uma janelinha do quintal, no **estilo carta de jogo**:
 
-- **faixa escura no topo**, com o custo à esquerda e os traits (só ícones) à
-  direita;
+- **faixa no topo, na cor do custo** (1 cinza, 2 verde, 3 azul, 4 roxo; o
+  dourado fica para o futuro custo 5), com o custo à esquerda e os traits (só
+  ícones) à direita. A cor só reforça: o número segue no selo, para quem não
+  distingue verde de cinza;
 - o **gato grande** em pé numa ilhota de grama (o canteiro em miniatura), com
   o retrato livre — nada encosta nele;
 - o nome na faixa de baixo.
@@ -142,6 +144,10 @@ faixa. A carta tem 160 px (142 px em tela baixa).
    cortava nomes longos; (B) cantos de baixo, sobre a grama; (C) faixa de cima;
    (D) trilho lateral. **Ficou a C**, a mais limpa, mesmo custando ~28 px de
    altura do tabuleiro.
+4. Faltava diferenciar o custo pela cor (só havia o aro fino). Foram
+   comparados moldura grossa, faixa de cima colorida, céu por raridade e brilho
+   em escala, cada um com uma carta de cada custo. **Ficou a faixa de cima
+   colorida.**
 
 ## Batalha e animação (`BattleView` + `battle/fx.ts`)
 
