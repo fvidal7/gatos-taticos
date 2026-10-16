@@ -1,14 +1,16 @@
 // ── Cliente de rede (Fase 4c). ──────────────────────────────────────────────
-// O análogo do controller local (useMatch), mas do outro lado do fio: conecta
-// ao servidor Colyseus, guarda a última VISÃO (privada) e os resultados de
-// rodada, e expõe send/ready/start. A UI nunca muta estado — manda ações, o
-// estado chega do servidor autoritativo. O modo offline (useMatch) fica intacto.
+// O análogo do servidor de bolso do offline (useLocalMatch), mas do outro lado
+// do fio: conecta ao servidor Colyseus, guarda a última VISÃO (privada) e os
+// resultados de rodada, e expõe send/ready/start. A UI nunca muta estado —
+// manda ações, o estado chega do servidor autoritativo. A OnlineScreen adapta
+// isto ao MatchFeed da tela de partida (a mesma do offline).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Client, type Room } from 'colyseus.js';
 import { serverUrl } from './config.js';
 import { getIdentity } from '../identity.js';
-import { dataFingerprint } from '../../core/data.js';
+import { dataFingerprint, loadConfig } from '../../core/data.js';
+import type { FeedPhase } from '../state/feed.js';
 import {
   C2S,
   PROTOCOL_VERSION,
@@ -34,7 +36,8 @@ export interface RemoteMatch {
   seatId: number | null;
   lobby: LobbyState | null;
   view: MatchView | null;
-  phase: PhaseMsg | null;
+  /** fase do servidor, com o prazo da preparação já no relógio local */
+  phase: FeedPhase | null;
   /** última rodada resolvida; `roundNonce` muda a cada uma (dispara o playback) */
   round: RoundResult | null;
   roundNonce: number;
@@ -61,7 +64,7 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
   const [seatId, setSeatId] = useState<number | null>(null);
   const [lobby, setLobby] = useState<LobbyState | null>(null);
   const [view, setView] = useState<MatchView | null>(null);
-  const [phase, setPhase] = useState<PhaseMsg | null>(null);
+  const [phase, setPhase] = useState<FeedPhase | null>(null);
   const [round, setRound] = useState<RoundResult | null>(null);
   const [roundNonce, setRoundNonce] = useState(0);
   const [reject, setReject] = useState<string | null>(null);
@@ -114,7 +117,14 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
           if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__view = m;
           setView(m);
         });
-        room.onMessage(S2C.phase, (m: PhaseMsg) => setPhase(m));
+        room.onMessage(S2C.phase, (m: PhaseMsg) =>
+          setPhase({
+            phase: m.phase,
+            round: m.round,
+            // o servidor é a autoridade do prazo; aqui é só a contagem na tela
+            endsAt: m.phase === 'prep' ? Date.now() + loadConfig().prep.seconds * 1000 : null,
+          }),
+        );
         room.onMessage(S2C.round, (m: RoundResult) => {
           if (import.meta.env.DEV) {
             // espelho de depuração do que chegou pelo fio (como window.__match

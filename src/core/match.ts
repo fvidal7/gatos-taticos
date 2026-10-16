@@ -280,6 +280,26 @@ export class Match {
     return unit;
   }
 
+  /**
+   * Compra e já posiciona: o gesto de arrastar da loja para uma casa, numa ação
+   * só. Precisa existir no core porque no online o uid da compra nasce no
+   * servidor — o cliente não tinha como mandar o `place` depois, e lá arrastar
+   * para o tabuleiro só comprava. A compra vale mesmo que a casa não possa
+   * receber a unidade (limite de campo, casa ocupada, fase de batalha): ela fica
+   * no banco e o motivo volta como AVISO, não como erro. Se a compra fundiu com
+   * uma cópia que já estava em campo, a unidade já está no lugar dela.
+   */
+  buyAndPlace(playerId: number, slotIdx: number, cell: Cell): { unit: UnitInstance; notice: string | null } {
+    const unit = this.buy(playerId, slotIdx);
+    if (!this.player(playerId).bench.some((u) => u.uid === unit.uid)) return { unit, notice: null };
+    try {
+      this.place(playerId, unit.uid, cell); // valida tudo antes de mutar
+      return { unit, notice: null };
+    } catch (e) {
+      return { unit, notice: (e as Error).message };
+    }
+  }
+
   /** Devolve ao pool as ofertas ainda visíveis (não compradas) de um jogador —
    *  usado antes de trocar a loja (reroll, virada de rodada) ou ao eliminar. */
   private returnShopToPool(p: PlayerState): void {

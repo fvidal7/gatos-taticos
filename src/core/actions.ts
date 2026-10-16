@@ -16,6 +16,7 @@ import type { Cell } from './types.js';
 
 export type MatchAction =
   | { type: 'buy'; slot: number }
+  | { type: 'buyAndPlace'; slot: number; cell: Cell }
   | { type: 'sell'; uid: number }
   | { type: 'reroll' }
   | { type: 'setShopLock'; locked: boolean }
@@ -51,6 +52,8 @@ export function parseAction(raw: unknown): MatchAction {
   switch (a.type) {
     case 'buy':
       return { type: 'buy', slot: int('slot') };
+    case 'buyAndPlace':
+      return { type: 'buyAndPlace', slot: int('slot'), cell: cell() };
     case 'sell':
       return { type: 'sell', uid: int('uid') };
     case 'reroll':
@@ -76,38 +79,44 @@ export function parseAction(raw: unknown): MatchAction {
 /**
  * Aplica uma ação em nome de `playerId`, delegando ao método validado de Match.
  * Propaga o Error do core quando a ação é inválida — o chamador (servidor)
- * decide o que fazer com a rejeição. Não retorna valor: o efeito é a mutação do
- * estado, que o servidor rebroadcasta via viewFor.
+ * decide o que fazer com a rejeição. O efeito é a mutação do estado, que o
+ * servidor rebroadcasta via viewFor.
+ *
+ * Devolve um AVISO quando a ação valeu com ressalva (hoje só o buyAndPlace: a
+ * compra entrou, mas a casa não pôde receber a unidade) — o estado mudou, então
+ * o chamador rebroadcasta E mostra o aviso. null = nada a dizer.
  */
-export function applyAction(match: Match, playerId: number, action: MatchAction): void {
+export function applyAction(match: Match, playerId: number, action: MatchAction): string | null {
   switch (action.type) {
     case 'buy':
       match.buy(playerId, action.slot);
-      return;
+      return null;
+    case 'buyAndPlace':
+      return match.buyAndPlace(playerId, action.slot, action.cell).notice;
     case 'sell':
       match.sell(playerId, action.uid);
-      return;
+      return null;
     case 'reroll':
       match.reroll(playerId);
-      return;
+      return null;
     case 'setShopLock':
       match.setShopLock(playerId, action.locked);
-      return;
+      return null;
     case 'place':
       match.place(playerId, action.uid, action.cell);
-      return;
+      return null;
     case 'bench':
       match.bench(playerId, action.uid);
-      return;
+      return null;
     case 'merge':
       match.merge(playerId, action.src, action.dst);
-      return;
+      return null;
     case 'swap':
       match.swap(playerId, action.a, action.b);
-      return;
+      return null;
     case 'mergeOrSwap':
       match.mergeOrSwap(playerId, action.src, action.dst);
-      return;
+      return null;
     default: {
       const _exhaustive: never = action;
       throw new Error(`Ação desconhecida: ${JSON.stringify(_exhaustive)}`);

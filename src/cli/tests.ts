@@ -685,9 +685,10 @@ test('posicionamento: célula tem de ser INTEIRA (NaN, fração e string passava
   assert.equal(p.board.length, 1, 'nada entrou no campo');
 });
 
-test('actions: parseAction devolve uma cópia limpa das 9 ações válidas', () => {
+test('actions: parseAction devolve uma cópia limpa das 10 ações válidas', () => {
   const validas: MatchAction[] = [
     { type: 'buy', slot: 0 },
+    { type: 'buyAndPlace', slot: 1, cell: { col: 2, row: 0 } },
     { type: 'sell', uid: 3 },
     { type: 'reroll' },
     { type: 'setShopLock', locked: false },
@@ -725,9 +726,34 @@ test('actions: parseAction recusa formato inválido antes de qualquer regra', ()
     { type: 'place', uid: 1, cell: { col: Number.NaN, row: 0 } },
     { type: 'place', uid: 1, cell: { col: '2', row: '0' } },
     { type: 'merge', src: 1 },
+    { type: 'buyAndPlace', slot: 0 },
   ]) {
     assert.throws(() => parseAction(raw), /malformada|desconhecida/, JSON.stringify(raw));
   }
+});
+
+test('actions: buyAndPlace compra E posiciona; se a casa não recebe, fica no banco com aviso', () => {
+  const m = humanMatch(4321);
+  const p = m.state.players[0];
+  p.elixir = 50;
+  // posiciona direto (casa livre, abaixo do limite)
+  const unitId = p.shop[0]!;
+  assert.equal(applyAction(m, 0, { type: 'buyAndPlace', slot: 0, cell: { col: 2, row: 0 } }), null);
+  assert.deepEqual(p.board.find((b) => b.unit.unitId === unitId)?.cell, { col: 2, row: 0 });
+  // lota o campo (limite 3 na rodada 1) e tenta de novo: a compra vale, a casa não
+  m.place(0, giveUnit(m, p, 'frajola').uid, { col: 0, row: 0 });
+  m.place(0, giveUnit(m, p, 'bengal').uid, { col: 1, row: 0 });
+  const slot = p.shop.findIndex((u, i) => i > 0 && u !== null && !p.board.some((b) => b.unit.unitId === u));
+  assert.ok(slot > 0, 'há uma oferta que não funde com o campo');
+  const antes = p.bench.length;
+  const aviso = applyAction(m, 0, { type: 'buyAndPlace', slot, cell: { col: 3, row: 0 } });
+  assert.match(aviso ?? '', /limite/);
+  assert.equal(p.bench.length, antes + 1, 'a unidade comprada ficou no banco');
+  assert.equal(p.board.length, 3);
+  // sem elixir a COMPRA falha, e aí é erro de verdade (nada muda)
+  p.elixir = 0;
+  const outro = p.shop.findIndex((u) => u !== null);
+  if (outro >= 0) assert.throws(() => applyAction(m, 0, { type: 'buyAndPlace', slot: outro, cell: { col: 4, row: 0 } }), /elixir/);
 });
 
 test('dados: a impressão digital é estável e muda com qualquer número', () => {

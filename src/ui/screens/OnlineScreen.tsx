@@ -1,100 +1,20 @@
 // ── Tela de partida ONLINE (Fase 4c). ───────────────────────────────────────
-// Espelha a MatchScreen (offline), mas o estado vem do servidor autoritativo e
-// as ações vão pelo fio (rm.send). Reusa os MESMOS componentes de apresentação:
-// para eles, `me` é um PlayerState reconstruído da visão privada do meu assento.
-// O avanço de rodada é dirigido pelas mensagens 'round'/'phase' do servidor, não
-// por timer local nem por tap de "Continuar" (a MatchScreen offline segue intacta).
+// A casca da conexão e do lobby. A partida em si é a MESMA tela do offline
+// (MatchStage): o useRemoteMatch vira um MatchFeed — visão, rodada e fase vêm
+// do servidor autoritativo, e as ações vão pelo fio (rm.send). O avanço de
+// rodada é dirigido pelas mensagens 'round'/'phase' do servidor.
 
-import { useEffect, useRef, useState } from 'react';
-import { loadConfig, unitById } from '../../core/data.js';
-import { computePairings, isPveRound } from '../../core/match.js';
-import { resolveTraits } from '../../core/traits.js';
-import type { LootDrop, PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
-import type { PlayerView } from '../../core/view.js';
-import type { CompUnit, ProfileStats } from '../../core/record.js';
-import { useDnd, type DragPayload, type DropTarget } from '../dnd.js';
-import { recordMatch } from '../profile.js';
-import { sfx } from '../sfx.js';
+import { useEffect, useState } from 'react';
+import type { MatchFeed } from '../state/feed.js';
 import { useRemoteMatch, type ConnectIntent } from '../net/useRemoteMatch.js';
-import { PlayersBar, type PlayerHud } from '../components/PlayersBar.js';
-import { TraitsPanel } from '../components/TraitsPanel.js';
-import { PrepBoard } from '../components/PrepBoard.js';
-import { Bench } from '../components/Bench.js';
-import { Shop } from '../components/Shop.js';
-import { BattleView } from '../components/BattleView.js';
-import { RoundSummary } from '../components/RoundSummary.js';
-import { Podium } from '../components/Podium.js';
-import { LootReveal } from '../components/LootReveal.js';
-import { UnitFigure } from '../components/UnitFigure.js';
-import { UnitDetails } from '../components/UnitDetails.js';
-import { TraitDetails } from '../components/TraitDetails.js';
-import { PlayerScout } from '../components/PlayerScout.js';
-import { TipCoach } from '../components/TipCoach.js';
 import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
 import { PixelIcon } from '../components/PixelIcon.js';
+import { MatchStage } from './MatchStage.js';
 
 interface Props {
   intent: ConnectIntent;
   onExit(): void;
 }
-
-/** Carry do jogador (maior estrela, custo desempata) para o avatar do HUD. */
-function carryOf(board: PlayerView['board']): string | null {
-  let best: string | null = null;
-  let score = -1;
-  for (const b of board) {
-    const s = b.unit.stars * 1000 + unitById(b.unit.unitId).custo;
-    if (s > score) {
-      score = s;
-      best = b.unit.unitId;
-    }
-  }
-  return best;
-}
-
-/** Reconstrói um PlayerState a partir da visão privada do próprio assento —
- *  todos os campos privados vêm preenchidos quando self=true. */
-function toPlayerState(pv: PlayerView): PlayerState {
-  return {
-    id: pv.id,
-    nome: pv.nome,
-    isBot: pv.isBot,
-    hp: pv.hp,
-    elixir: pv.elixir ?? 0,
-    alive: pv.alive,
-    bench: pv.bench ?? [],
-    board: pv.board,
-    shop: pv.shop ?? [],
-    shopLocked: pv.shopLocked ?? false,
-    freeRerollsLeft: pv.freeRerollsLeft ?? 0,
-    placement: pv.placement,
-    streak: pv.streak,
-  };
-}
-
-const hudOf = (players: PlayerView[]): PlayerHud[] =>
-  players.map((p) => ({
-    id: p.id,
-    nome: p.nome,
-    hp: p.hp,
-    alive: p.alive,
-    placement: p.placement,
-    streak: p.streak,
-    carryUnitId: carryOf(p.board),
-  }));
-
-/** Dano sofrido por jogador na rodada (fantasma não recebe) — o "−N" do fim da
- *  batalha. Mesma soma do onBattleEnded offline. */
-function damageByPlayer(round: RoundResult): Record<number, number> {
-  const dmg: Record<number, number> = {};
-  for (const b of round.battles) {
-    if (b.damage.a > 0) dmg[b.pairing.a] = (dmg[b.pairing.a] ?? 0) + b.damage.a;
-    if (b.damage.b > 0 && !b.pairing.ghost) dmg[b.pairing.b] = (dmg[b.pairing.b] ?? 0) + b.damage.b;
-  }
-  return dmg;
-}
-
-type UiPhase = 'prep' | 'battle' | 'summary' | 'over';
 
 /**
  * Casca: conexão, lobby e a decisão de qual dos dois está no ar.
@@ -157,477 +77,49 @@ function RemoteMatch({
   onExit(): void;
   onRematch(): void;
 }) {
-  const cfg = loadConfig();
-  const { view, seatId, phase, round, roundNonce, reject, rejectNonce, readyUp } = rm;
-
-  const [ui, setUi] = useState<UiPhase>('prep');
-  const [playRound, setPlayRound] = useState<RoundResult | null>(null);
-  const [myBattle, setMyBattle] = useState<PairingBattle | null>(null);
-  const [secondsLeft, setSecondsLeft] = useState(cfg.prep.seconds);
-  const [toast, setToast] = useState<string | null>(null);
-  const [detail, setDetail] = useState<
-    | { kind: 'unit'; unitId: string; stars: number }
-    | { kind: 'trait'; traitId: string; count: number }
-    | { kind: 'player'; playerId: number }
-    | null
-  >(null);
-  const scout = (playerId: number) => setDetail({ kind: 'player', playerId });
-  // Modificador da partida (v0.16): revelado uma vez quando a 1ª visão chega e
-  // re-exibível pelo chip. O ref evita reabrir a cada nova visão do servidor.
-  const [revealMod, setRevealMod] = useState(false);
-  const modShownRef = useRef(false);
-  // Congela o HUD no fim da batalha: enquanto toca, mostra o HP de ANTES; ao
-  // terminar, o HP real cai com o "−N" voando (damageFlash). Espelha o offline.
-  const [battleEnded, setBattleEnded] = useState(false);
-  const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
-  // Juice de fusão: uid que subiu de estrela (detectado por diff entre visões).
-  const [pulse, setPulse] = useState<{ uid: number; nonce: number } | null>(null);
-  const prevUnitsRef = useRef<Map<number, number> | null>(null);
-  // Prêmio da rodada PvE (v0.17): revelado na caixa de papelão (LootReveal) ao
-  // fim do playback; o gato "aterrissa" no banco na entrega. `delivered` esconde
-  // o gato 'novo' do banco até lá.
-  const [loot, setLoot] = useState<{ drop: LootDrop; won: boolean } | null>(null);
-  const [lootDelivered, setLootDelivered] = useState(false);
-  // Perfil local: agregado JÁ COM esta partida, preenchido no 'over'.
-  const [profileStats, setProfileStats] = useState<ProfileStats | null>(null);
-  // Tabuleiro com que entrei na última batalha. A visão chega SEMPRE pós-batalha
-  // e a eliminação zera o board (match.ts), então a comp tem de ser fotografada
-  // na preparação — depois não existe mais.
-  const compRef = useRef<CompUnit[]>([]);
-  // Como a partida acabou PARA MIM: latch na rodada que me eliminou, porque ela
-  // segue sem mim e `view.round` no fim é a duração dos outros.
-  const finalRef = useRef<{ rounds: number; comp: CompUnit[] } | null>(null);
-
-  const me = view && seatId !== null ? toPlayerState(view.players[seatId]) : null;
-
-  // Nova rodada resolvida → toca a MINHA batalha (ou vai direto ao resumo).
-  useEffect(() => {
-    if (!round || roundNonce === 0 || seatId === null) return;
-    setPlayRound(round);
-    if (round.eliminated.includes(seatId)) {
-      finalRef.current = { rounds: round.round, comp: compRef.current };
-    }
-    const mine = round.battles.find(
-      (b) => b.pairing.a === seatId || (b.pairing.b === seatId && !b.pairing.ghost),
-    );
-    setMyBattle(mine ?? null);
-    setBattleEnded(false);
-    setDamageFlash(null);
-    // prêmio PvE: guarda para revelar ao fim do playback (PvP tem loot undefined)
-    setLootDelivered(false);
-    setLoot(mine?.loot ? { drop: mine.loot, won: mine.result.winner === 'A' } : null);
-    setUi(mine ? 'battle' : 'summary');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roundNonce]);
-
-  // Fase do servidor dita o resto: 'over' encerra; 'prep' abre a próxima
-  // preparação (a 'battle' já foi tratada pelo efeito da rodada acima).
-  useEffect(() => {
-    if (!phase) return;
-    if (phase.phase === 'over') setUi('over');
-    else if (phase.phase === 'prep') {
-      setUi('prep');
-      setSecondsLeft(cfg.prep.seconds);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
-
-  // Fotografia da comp durante a preparação — ver compRef.
-  useEffect(() => {
-    if (ui === 'prep' && me?.alive) {
-      compRef.current = me.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ui, view]);
-
-  // Registro da partida no perfil local. Efeito próprio (e não dentro do 'over'
-  // acima) porque a fase e a visão chegam pelo fio em ordem não garantida: aqui
-  // ele espera a colocação existir. Idempotente pelo matchId — StrictMode dispara
-  // duas vezes em dev, e uma reconexão pode reentregar a mesma visão.
-  useEffect(() => {
-    if (ui !== 'over' || !view || seatId === null || profileStats) return;
-    const placement = view.players[seatId]?.placement;
-    if (placement === null || placement === undefined) return;
-    const fim = finalRef.current ?? { rounds: view.round, comp: compRef.current };
-    setProfileStats(
-      recordMatch({
-        mode: 'online',
-        seed: view.seed,
-        placement,
-        rounds: fim.rounds,
-        modifier: view.modifier.id,
-        comp: fim.comp,
-      }),
-    );
-  }, [ui, view, seatId, profileStats]);
-
-  // Recusa do servidor → toast.
-  useEffect(() => {
-    if (!reject) return;
-    setToast(reject);
-    const t = setTimeout(() => setToast(null), 2500);
-    return () => clearTimeout(t);
-  }, [rejectNonce]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Contagem visual da preparação (o servidor é a autoridade; isto é só dica).
-  useEffect(() => {
-    if (ui !== 'prep' || secondsLeft <= 0) return;
-    const t = setTimeout(() => setSecondsLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [ui, secondsLeft]);
-
-  // Modificador: revela uma vez, quando a 1ª visão com modificador não-padrão
-  // chega (offline sabe disso no mount; aqui a visão é assíncrona).
-  useEffect(() => {
-    const mod = view?.modifier;
-    if (mod && mod.id !== 'padrao' && !modShownRef.current) {
-      modShownRef.current = true;
-      setRevealMod(true);
-    }
-  }, [view]);
-
-  useEffect(() => {
-    if (!revealMod) return;
-    const t = setTimeout(() => setRevealMod(false), 3800);
-    return () => clearTimeout(t);
-  }, [revealMod]);
-
-  // Fusão: compara os meus uid→estrela entre visões consecutivas. Estrela só
-  // sobe por fusão (compra/mergeOrSwap), então um aumento = juice + som. Offline
-  // compara antes/depois na hora da ação; aqui a ação é assíncrona pelo fio.
-  useEffect(() => {
-    if (!view || seatId === null) return;
-    const mine = view.players[seatId];
-    if (!mine) return;
-    const units = new Map<number, number>();
-    for (const u of mine.bench ?? []) units.set(u.uid, u.stars);
-    for (const b of mine.board) units.set(b.unit.uid, b.unit.stars);
-    const prev = prevUnitsRef.current;
-    // A fusão-loot (PvE) também sobe uma estrela, mas tem seu próprio reveal (a
-    // caixa, que pulsa na entrega). Lido do round, não do estado assíncrono.
-    const lootFusaoUid = round?.battles.find((b) => b.pairing.a === seatId)?.loot;
-    const skipUid = lootFusaoUid?.kind === 'fusao' ? lootFusaoUid.uid : null;
-    if (prev) {
-      for (const [uid, stars] of units) {
-        if (uid === skipUid) continue;
-        const before = prev.get(uid);
-        if (before !== undefined && stars > before) {
-          setPulse({ uid, nonce: Date.now() });
-          stars >= 3 ? sfx.merge3() : sfx.merge();
-          break;
-        }
-      }
-    }
-    prevUnitsRef.current = units;
-  }, [view, seatId, round]);
-
-  useEffect(() => {
-    if (!pulse) return;
-    const t = setTimeout(() => setPulse(null), 600);
-    return () => clearTimeout(t);
-  }, [pulse]);
-
-  useEffect(() => {
-    if (!damageFlash) return;
-    const t = setTimeout(() => setDamageFlash(null), 1600);
-    return () => clearTimeout(t);
-  }, [damageFlash]);
-
-  // Entrega o prêmio: fecha a caixa e faz o gato "aterrissar" no banco (para de
-  // esconder + pulsa). Toque ou timer chamam. (O servidor já pôs a unidade no
-  // banco — a view já a tem; isto é só a coreografia.)
-  const deliverLoot = () => {
-    if (!loot || lootDelivered) return;
-    setLootDelivered(true);
-    if (loot.drop.uid !== null) setPulse({ uid: loot.drop.uid, nonce: Date.now() });
+  const feed: MatchFeed = {
+    mode: 'online',
+    meId: rm.seatId,
+    view: rm.view,
+    phase: rm.phase,
+    round: rm.round,
+    roundNonce: rm.roundNonce,
+    notice: rm.reject,
+    noticeNonce: rm.rejectNonce,
+    readyUp: rm.readyUp,
+    // otimista: a recusa, se vier, chega depois como `reject`
+    send: (action) => {
+      rm.send(action);
+      return true;
+    },
+    ready: rm.ready,
   };
-
-  // Reveal da caixa: aparece quando a batalha PvE termina. Som quando abre +
-  // entrega agendada; um toque adianta.
-  const lootRevealing = ui === 'battle' && battleEnded && !!loot && !lootDelivered;
-  useEffect(() => {
-    if (!lootRevealing) return;
-    const s = setTimeout(() => sfx.loot(), 550);
-    const d = setTimeout(() => deliverLoot(), 3200);
-    return () => {
-      clearTimeout(s);
-      clearTimeout(d);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lootRevealing]);
-
-  // ── Ações (vão pelo fio) ────────────────────────────────────────────────────
-  const buy = (slot: number) => {
-    rm.send({ type: 'buy', slot });
-    sfx.buy();
-  };
-  const onDrop = (p: DragPayload, t: DropTarget) => {
-    if (p.kind === 'shop') {
-      // Sem encadear posição: o uid da compra nasce no servidor. Arrastar da
-      // loja compra (cai no banco); posicionar é um 2º gesto a partir do banco.
-      buy(p.slot);
-      return;
-    }
-    if (t.kind === 'sell') {
-      rm.send({ type: 'sell', uid: p.uid });
-      sfx.sell();
-      return;
-    }
-    if (!me || phase?.phase !== 'prep') return; // tabuleiro só mexe na prep
-    if (t.kind === 'cell') {
-      const cur = me.board.find((b) => b.unit.uid === p.uid);
-      if (cur && cur.cell.col === t.cell.col && cur.cell.row === t.cell.row) return;
-      rm.send({ type: 'place', uid: p.uid, cell: t.cell });
-      sfx.place();
-    } else if (t.kind === 'bench') {
-      if (p.from === 'board') rm.send({ type: 'bench', uid: p.uid });
-    } else if (t.kind === 'unit') {
-      rm.send({ type: 'mergeOrSwap', src: p.uid, dst: t.uid });
-    }
-  };
-  const onTap = (p: DragPayload) => {
-    if (p.kind === 'shop') {
-      buy(p.slot);
-      return;
-    }
-    setDetail({ kind: 'unit', unitId: p.unitId, stars: p.stars });
-  };
-  const { drag, start } = useDnd(onDrop, onTap);
-
-  const openTrait = (traitId: string) => {
-    if (!me) return;
-    const active = resolveTraits(
-      me.board.map((b) => ({ unitId: b.unit.unitId, stars: b.unit.stars, cell: b.cell })),
-    ).active;
-    setDetail({ kind: 'trait', traitId, count: active.find((tr) => tr.traitId === traitId)?.count ?? 0 });
-  };
-
-  const dropCell = drag?.target?.kind === 'cell' ? drag.target.cell : null;
-  const mergeUid = drag?.target?.kind === 'unit' ? drag.target.uid : null;
-
-  if (!me || !view) return <OnlineWait text="Entrando na partida…" />;
-
-  const humanSide: Side = myBattle && myBattle.pairing.b === seatId ? 'B' : 'A';
-  const nameOf = (id: number) => (id === seatId ? 'Você' : view.players[id]?.nome ?? `Jogador ${id + 1}`);
-
-  // Próximo oponente (⚔️): o pareamento é puro (ids vivos + rodada), então o
-  // cliente o reconstrói do mesmo jeito que o offline usa match.pairings().
-  const nextOpp = (() => {
-    if (ui !== 'prep' || !me.alive || isPveRound(view.round)) return null;
-    const aliveIds = view.players.filter((p) => p.alive).map((p) => p.id);
-    const pr = computePairings(aliveIds, view.round).find(
-      (p) => p.a === seatId || (p.b === seatId && !p.ghost),
-    );
-    if (!pr) return null;
-    return { id: pr.a === seatId ? pr.b : pr.a, ghost: pr.ghost };
-  })();
-
-  // Ready-up: só aparece com 2+ humanos esperados. Com um humano só (o resto
-  // bots), apertar Batalhar resolve a rodada no mesmo instante — "1/1" seria um
-  // ruído que pisca. O numerador já vem filtrado pelos esperados (Arena).
-  const readyHud =
-    readyUp && readyUp.humans.length >= 2
-      ? {
-          count: readyUp.ready.length,
-          total: readyUp.humans.length,
-          mine: seatId !== null && readyUp.ready.includes(seatId),
-        }
-      : null;
-
-  // Durante o playback (antes de terminar), congela o HUD no HP de ANTES da
-  // rodada: HP atual + dano da rodada (a view já é pós-batalha), e quem foi
-  // eliminado ainda aparece vivo. No fim, volta ao HP real + "−N".
-  const liveHud = hudOf(view.players);
-  const showFrozen = ui === 'battle' && !battleEnded;
-  const players = showFrozen && playRound
-    ? (() => {
-        const dmg = damageByPlayer(playRound);
-        const elim = new Set(playRound.eliminated);
-        return liveHud.map((h) => ({
-          ...h,
-          hp: h.hp + (dmg[h.id] ?? 0),
-          alive: h.alive || elim.has(h.id),
-        }));
-      })()
-    : liveHud;
-
+  // Quem já pediu revanche, entre os que continuam na sala. Some quando estou
+  // sozinho: "1 de 1 quer jogar de novo" não informa nada.
+  const naSala = rm.lobby?.seats.filter((s) => s.connected) ?? [];
+  const querem = naSala.filter((s) => s.readyForNext).length;
   return (
-    <div className="match-screen online-screen">
-      <ArenaBackdrop />
-
-      <PlayersBar
-        players={players}
-        round={view.round}
-        meId={seatId ?? -1}
-        onSelectPlayer={scout}
-        muted={sfx.muted}
-        onToggleMute={() => sfx.setMuted(!sfx.muted)}
-        damage={showFrozen ? null : damageFlash}
-        maxHp={view.maxHp}
-        nextOppId={nextOpp?.id ?? null}
-        nextOppGhost={nextOpp?.ghost ?? false}
-      />
-
-      {/* modificador e traits na MESMA linha; some na batalha (ver MatchScreen) */}
-      {!(ui === 'battle' && myBattle) && (
-        <div className="hud-row">
-          {view.modifier.id !== 'padrao' && (
-            <button className="modifier-chip" onClick={() => setRevealMod(true)} title={view.modifier.desc}>
-              <PixelIcon name="bolt" size={18} />
-              {view.modifier.nome}
-            </button>
+    <MatchStage
+      feed={feed}
+      onExit={onExit}
+      className="online-screen"
+      waiting={<OnlineWait text="Entrando na partida…" />}
+      podiumActions={
+        <>
+          {naSala.length > 1 && querem > 0 && (
+            <p className="rematch-count">
+              {querem} de {naSala.length} querem jogar de novo
+            </p>
           )}
-          <TraitsPanel player={me} version={roundNonce} onSelectTrait={openTrait} />
-        </div>
-      )}
-
-      {ui === 'battle' && myBattle ? (
-        <BattleView
-          result={myBattle.result}
-          humanSide={humanSide}
-          title={
-            myBattle.pairing.wave ? (
-              `Você vs ${myBattle.pairing.wave}`
-            ) : (
-              <>
-                Você vs {nameOf(myBattle.pairing.a === seatId ? myBattle.pairing.b : myBattle.pairing.a)}
-                {myBattle.pairing.ghost && <PixelIcon name="ghost" size={18} title="fantasma: não leva dano" />}
-              </>
-            )
-          }
-          onEnded={() => {
-            if (playRound) {
-              const dmg = damageByPlayer(playRound);
-              if (Object.keys(dmg).length > 0) setDamageFlash(dmg);
-              if (seatId !== null && dmg[seatId]) sfx.damage();
-            }
-            setBattleEnded(true);
-          }}
-          onDone={() => setUi('summary')}
-        />
-      ) : (
-        <PrepBoard
-          player={me}
-          boardLimit={view.boardLimit}
-          onDragStart={start}
-          dropCell={dropCell}
-          mergeUid={mergeUid}
-          draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
-          pulseUid={pulse?.uid ?? null}
-        />
-      )}
-
-      <Bench
-        player={me}
-        onDragStart={start}
-        highlight={drag !== null && (drag.payload.kind === 'shop' || drag.payload.from === 'board')}
-        mergeUid={mergeUid}
-        draggingUid={drag?.payload.kind === 'unit' ? drag.payload.uid : null}
-        pulseUid={pulse?.uid ?? null}
-        hideUid={loot && loot.drop.kind === 'novo' && !lootDelivered ? loot.drop.uid : null}
-      />
-
-      {(ui === 'prep' || ui === 'battle') && (
-        <Shop
-          player={me}
-          round={view.round}
-          mode={ui === 'prep' ? 'prep' : 'battle'}
-          locked={me.shopLocked}
-          onToggleLock={() => rm.send({ type: 'setShopLock', locked: !me.shopLocked })}
-          onReroll={() => {
-            rm.send({ type: 'reroll' });
-            sfx.reroll();
-          }}
-          onBattle={() => rm.ready()}
-          readyUp={readyHud}
-          secondsLeft={secondsLeft}
-          onDragStart={start}
-          sellDrag={drag?.payload.kind === 'unit' ? drag.payload : null}
-          sellHover={drag?.target?.kind === 'sell'}
-        />
-      )}
-
-      {ui === 'summary' && playRound && (
-        <RoundSummary
-          round={playRound}
-          meId={seatId ?? -1}
-          nameOf={nameOf}
-          placementOf={(id) => view.players[id]?.placement ?? null}
-        />
-      )}
-
-      {ui === 'over' && (
-        <Podium
-          rows={view.players.map((p) => ({ id: p.id, nome: p.nome, placement: p.placement, me: p.id === seatId }))}
-          myPlacement={view.players[seatId!]?.placement ?? null}
-          stats={profileStats}
-        >
-          {(() => {
-            // Quem já pediu revanche, entre os que continuam na sala. Some
-            // quando estou sozinho: "1 de 1 quer jogar de novo" não informa nada.
-            const naSala = rm.lobby?.seats.filter((s) => s.connected) ?? [];
-            const querem = naSala.filter((s) => s.readyForNext).length;
-            return naSala.length > 1 && querem > 0 ? (
-              <p className="rematch-count">
-                {querem} de {naSala.length} querem jogar de novo
-              </p>
-            ) : null;
-          })()}
           <button className="btn btn-battle" onClick={onRematch}>
             Jogar de novo
           </button>
-          <button className="btn" onClick={onExit}>Sair</button>
-        </Podium>
-      )}
-
-      {drag && (
-        <div className="drag-ghost" style={{ transform: `translate(${drag.x}px, ${drag.y}px)` }}>
-          <UnitFigure unitId={drag.payload.unitId} stars={drag.payload.kind === 'unit' ? drag.payload.stars : 1} sizePx={60} still />
-        </div>
-      )}
-      {detail?.kind === 'unit' && (
-        <UnitDetails
-          unitId={detail.unitId}
-          stars={detail.stars}
-          poolLeft={view.pool[detail.unitId]}
-          onClose={() => setDetail(null)}
-        />
-      )}
-      {detail?.kind === 'trait' && (
-        <TraitDetails traitId={detail.traitId} count={detail.count} onClose={() => setDetail(null)} />
-      )}
-      {detail?.kind === 'player' && (() => {
-        const pv = view.players[detail.playerId];
-        if (!pv) return null;
-        return (
-          <PlayerScout
-            nome={pv.nome}
-            board={pv.board}
-            hp={pv.hp}
-            alive={pv.alive}
-            placement={pv.placement}
-            maxHp={view.maxHp}
-            isMe={pv.id === seatId}
-            onClose={() => setDetail(null)}
-          />
-        );
-      })()}
-      {lootRevealing && loot && <LootReveal drop={loot.drop} won={loot.won} onDeliver={deliverLoot} />}
-      {revealMod && view.modifier.id !== 'padrao' && (
-        <div className="modifier-reveal" onClick={() => setRevealMod(false)}>
-          <span className="modifier-reveal-tag">Modificador da partida</span>
-          <span className="modifier-reveal-name">
-            <PixelIcon name="bolt" size={27} />
-            {view.modifier.nome}
-          </span>
-          <span className="modifier-reveal-desc">{view.modifier.desc}</span>
-        </div>
-      )}
-      <TipCoach round={view.round} active={ui === 'prep'} />
-      {toast && (
-        <div className="toast" onClick={() => setToast(null)}>{toast}</div>
-      )}
-    </div>
+          <button className="btn" onClick={onExit}>
+            Sair
+          </button>
+        </>
+      }
+    />
   );
 }
 

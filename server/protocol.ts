@@ -19,7 +19,7 @@ export type ArenaPhase = 'prep' | 'battle' | 'over';
  * jogo têm a própria impressão digital (`dataFingerprint` do core), conferida
  * junto na entrada da sala.
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2; // 2: ação buyAndPlace
 
 /** Código do erro de entrada por versão diferente (ServerError do onAuth). O
  *  cliente o reconhece para oferecer "Recarregar" em vez de só "Voltar". */

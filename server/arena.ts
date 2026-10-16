@@ -102,14 +102,18 @@ export class Arena {
    *  confere o formato antes de qualquer regra. */
   action(seatId: number, raw: unknown): void {
     if (this.disposed) return;
+    let notice: string | null;
     try {
-      applyAction(this.match, seatId, parseAction(raw));
+      notice = applyAction(this.match, seatId, parseAction(raw));
     } catch (e) {
       this.reject(seatId, (e as Error).message);
       return;
     }
     // Ação válida pode ter mudado o board (público): rebroadcast a todos.
     this.broadcastViews();
+    // Valeu com ressalva (comprou, mas a casa não recebeu): avisa pelo mesmo
+    // canal da recusa — para o jogador é o mesmo toast.
+    if (notice) this.reject(seatId, notice);
   }
 
   /** Jogador pronto (pulou a preparação). Quando todos os humanos vivos estão
