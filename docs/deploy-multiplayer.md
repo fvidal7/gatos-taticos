@@ -65,30 +65,25 @@ npm run server     # servidor em ws://localhost:2567
 npm run dev        # PWA em http://localhost:5173
 ```
 
-> ⚠️ **`npm run dev` NÃO usa o servidor local se houver `.env.local`.** O `vercel`
-> CLI gera esse arquivo ao puxar as envs do projeto, e ele traz
-> `VITE_SERVER_URL=wss://…railway.app` — que **vence** em dev (precedência do Vite:
-> `.env.[mode].local` > `.env.[mode]` > `.env.local` > `.env`, e a env do shell
-> vence todas). Resultado: você testa contra o deploy de PRODUÇÃO sem perceber, e
-> se ele estiver atrasado em relação ao código local a partida se comporta como
-> uma versão antiga (já aconteceu: a Railway rodando thresholds 2/3/4 depois do
-> repo ter descido as habilidades para o ✓2 — nenhuma habilidade disparava).
->
-> Para forçar o servidor local por uma sessão, sem mexer no `.env.local`:
+> **Em dev o cliente usa o servidor LOCAL por padrão** (`ws://<host>:2567`), mesmo
+> que exista `.env.local`. Até out/2026 não era assim: o `vercel env pull` grava um
+> `.env.local` com `VITE_SERVER_URL=wss://…railway.app`, que vence em dev, e o
+> cliente local falava com a PRODUÇÃO sem ninguém perceber — com a Railway atrasada
+> em relação ao código, nenhuma habilidade disparava e parecia bug de UI. Agora o
+> `serverUrl()` (`src/ui/net/config.ts`) só lê `VITE_SERVER_URL` no build de
+> produção. Para testar contra outro servidor em dev, peça explicitamente:
 >
 > ```bash
-> printf 'VITE_SERVER_URL=ws://localhost:2567\n' > .env.development.local
+> VITE_DEV_SERVER_URL=wss://gatos-taticos-production.up.railway.app npm run dev
 > ```
 >
-> …e apague o arquivo quando terminar (ele tem prioridade sobre tudo o mais).
-> Como conferir contra quem você está jogando: no console, `__round` (espelho de
-> depuração da rodada recebida, só em DEV) — os `activeThreshold` que aparecem lá
-> têm de bater com os `count` do `data/traits.json` local.
+> Versão diferente entre cliente e servidor nem entra na sala (handshake, acima).
 
 Na Home → **Jogar online** → **Criar sala** mostra um código; em outra aba/aparelho,
 **Entrar** com o código cai na mesma sala. Assentos vazios viram bots ao **Iniciar**.
-Para testar no celular pela rede local: `npm run dev:lan` e `npm run server`
-(defina `VITE_SERVER_URL=ws://<ip-do-pc>:2567` no `.env` para o celular achar o PC).
+Para testar no celular pela rede local: `npm run dev:lan` e `npm run server` — o
+cliente procura o servidor no mesmo host da página, então o celular acha o PC
+sozinho.
 
 ## Notas da v1 (decisões §10.7)
 
