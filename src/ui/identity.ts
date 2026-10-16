@@ -11,8 +11,9 @@ const ACCOUNT_KEY = 'gatos:accountId';
 const NAME_KEY = 'gatos:displayName';
 
 /** Limite do apelido, compartilhado por todos os campos que o editam (o painel
- *  online e a tela de histórico) — dois lugares com o mesmo 16 solto divergem. */
-export const MAX_NAME = 16;
+ *  online e a tela de histórico) — dois lugares com o mesmo 16 solto divergem.
+ *  Mora no contrato de fio porque o servidor corta no mesmo número. */
+export { MAX_NAME } from '../../server/protocol.js';
 
 /** Como o jogador é chamado quando não escolheu apelido. O servidor usa um
  *  fallback DIFERENTE de propósito (`Jogador N`, por assento): num lobby de 4,

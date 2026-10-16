@@ -359,7 +359,17 @@ export class Match {
   place(playerId: number, uid: number, cell: Cell): void {
     const cfg = loadConfig();
     const p = this.actingPlayer(playerId);
-    if (cell.col < 0 || cell.col >= cfg.grid.cols || cell.row < 0 || cell.row >= cfg.grid.rowsPerSide) {
+    // Inteiro antes do intervalo: NaN, fração e string passam pelos `<`/`>=`.
+    // Do fio, `{col: NaN}` dava uma unidade que ninguém alcança (a batalha ia a
+    // empate por tempo) e `{col: "2"}` empilhava dois gatos na mesma casa.
+    if (
+      !Number.isInteger(cell.col) ||
+      !Number.isInteger(cell.row) ||
+      cell.col < 0 ||
+      cell.col >= cfg.grid.cols ||
+      cell.row < 0 ||
+      cell.row >= cfg.grid.rowsPerSide
+    ) {
       throw new Error(`Célula local fora do campo: (${cell.col},${cell.row})`);
     }
     if (p.board.some((b) => b.cell.col === cell.col && b.cell.row === cell.row)) {

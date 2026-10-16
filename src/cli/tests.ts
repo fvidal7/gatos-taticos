@@ -7,9 +7,11 @@ import { createGrid } from '../core/grid.js';
 import { createRng } from '../core/rng.js';
 import { resolveTraits } from '../core/traits.js';
 import { simulateBattle, playerDamage, baseDamageForRound } from '../core/battle.js';
-import { initGameData, loadConfig, loadTraits, loadUnits, resetDataCache, traitById, unitById, type GameData } from '../core/data.js';
+import {
+  dataFingerprint, initGameData, loadConfig, loadTraits, loadUnits, resetDataCache, traitById, unitById, type GameData,
+} from '../core/data.js';
 import { createMatch, boardLimit, copiesInvested, bumpStreak, streakBonus, isPveRound, type Match } from '../core/match.js';
-import { applyAction } from '../core/actions.js';
+import { applyAction, parseAction, type MatchAction } from '../core/actions.js';
 import { viewFor } from '../core/view.js';
 import {
   accrue, avgPlacement, byMode, emptyStats, matchIdFor, summarize, topCount, topRate,
@@ -665,6 +667,84 @@ test('posicionamento: respeita limite de campo e célula ocupada', () => {
   assert.throws(() => m.place(0, us[0].uid, { col: 0, row: 4 }), /fora do campo/);
   m.bench(0, us[0].uid); // campo → banco abre vaga
   m.place(0, us[3].uid, { col: 3, row: 0 });
+});
+
+test('posicionamento: célula tem de ser INTEIRA (NaN, fração e string passavam no intervalo)', () => {
+  const m = humanMatch();
+  const p = m.state.players[0];
+  const u = giveUnit(m, p, 'frajola');
+  const v = giveUnit(m, p, 'bengal');
+  m.place(0, v.uid, { col: 2, row: 0 });
+  for (const cell of [
+    { col: Number.NaN, row: 0 }, // a unidade que ninguém alcança: a batalha ia a empate
+    { col: 1.5, row: 0.5 },
+    { col: '2', row: '0' }, // "2" !== 2: empilhava dois gatos na casa (2,0)
+  ]) {
+    assert.throws(() => m.place(0, u.uid, cell as never), /fora do campo/);
+  }
+  assert.equal(p.board.length, 1, 'nada entrou no campo');
+});
+
+test('actions: parseAction devolve uma cópia limpa das 9 ações válidas', () => {
+  const validas: MatchAction[] = [
+    { type: 'buy', slot: 0 },
+    { type: 'sell', uid: 3 },
+    { type: 'reroll' },
+    { type: 'setShopLock', locked: false },
+    { type: 'place', uid: 3, cell: { col: 4, row: 3 } },
+    { type: 'bench', uid: 3 },
+    { type: 'merge', src: 3, dst: 4 },
+    { type: 'swap', a: 3, b: 4 },
+    { type: 'mergeOrSwap', src: 3, dst: 4 },
+  ];
+  for (const a of validas) assert.deepEqual(parseAction(a), a);
+  // campo a mais não entra no estado
+  assert.deepEqual(parseAction({ type: 'reroll', extra: 'x' }), { type: 'reroll' });
+  assert.deepEqual(parseAction({ type: 'place', uid: 1, cell: { col: 0, row: 0, z: 9 } }), {
+    type: 'place',
+    uid: 1,
+    cell: { col: 0, row: 0 },
+  });
+});
+
+test('actions: parseAction recusa formato inválido antes de qualquer regra', () => {
+  for (const raw of [
+    undefined,
+    null,
+    42,
+    'buy',
+    {},
+    { type: 'hackear' },
+    { type: 'buy' },
+    { type: 'buy', slot: '0' },
+    { type: 'buy', slot: 0.5 },
+    { type: 'sell', uid: Number.NaN },
+    { type: 'setShopLock', locked: 1 },
+    { type: 'place', uid: 1 },
+    { type: 'place', uid: 1, cell: null },
+    { type: 'place', uid: 1, cell: { col: Number.NaN, row: 0 } },
+    { type: 'place', uid: 1, cell: { col: '2', row: '0' } },
+    { type: 'merge', src: 1 },
+  ]) {
+    assert.throws(() => parseAction(raw), /malformada|desconhecida/, JSON.stringify(raw));
+  }
+});
+
+test('dados: a impressão digital é estável e muda com qualquer número', () => {
+  const original: GameData = { units: loadUnits(), traits: loadTraits(), config: loadConfig() };
+  const fp = dataFingerprint();
+  assert.match(fp, /^[0-9a-f]{8}$/);
+  assert.equal(dataFingerprint(), fp, 'mesma injeção → mesma impressão');
+  // JSON lido de novo (como o servidor faz) dá a mesma impressão
+  initGameData(JSON.parse(JSON.stringify(original)) as GameData);
+  assert.equal(dataFingerprint(), fp);
+  // um único número de balanceamento diferente → outra impressão
+  const mexido = JSON.parse(JSON.stringify(original)) as GameData;
+  mexido.config.economy.rerollCost += 1;
+  initGameData(mexido);
+  assert.notEqual(dataFingerprint(), fp);
+  initGameData(original);
+  assert.equal(dataFingerprint(), fp);
 });
 
 test('mergeOrSwap: campo↔campo não fundível troca as células', () => {

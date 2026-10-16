@@ -84,6 +84,7 @@ export interface GameData {
 }
 
 let data: GameData | null = null;
+let fingerprint: string | null = null;
 
 /** Injeta os dados de jogo (uma vez por processo). Valida referências cruzadas. */
 export function initGameData(d: GameData): void {
@@ -96,6 +97,29 @@ export function initGameData(d: GameData): void {
     }
   }
   data = d;
+  fingerprint = null;
+}
+
+/**
+ * Impressão digital dos dados de jogo: FNV-1a (32 bits, hex) do JSON dos três
+ * arquivos. Cliente e servidor a comparam na entrada da sala — com dados
+ * diferentes, os dois simulariam regras diferentes em silêncio (já aconteceu: o
+ * servidor no ar rodava thresholds antigos e nenhuma habilidade disparava).
+ * O JSON lido do disco e o importado pelo Vite dão o mesmo texto (mesmas
+ * chaves, na mesma ordem, e os mesmos números).
+ */
+export function dataFingerprint(): string {
+  if (fingerprint === null) {
+    const d = required();
+    const text = JSON.stringify([d.units, d.traits, d.config]);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    fingerprint = h.toString(16).padStart(8, '0');
+  }
+  return fingerprint;
 }
 
 function required(): GameData {
@@ -134,4 +158,5 @@ export function traitById(id: string): TraitDef {
 /** Desfaz a injeção (útil em testes que trocam os dados). */
 export function resetDataCache(): void {
   data = null;
+  fingerprint = null;
 }

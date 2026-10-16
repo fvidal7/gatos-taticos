@@ -6,23 +6,20 @@
 //   • rotear mensagens do cliente (ação/pronto/iniciar) para o assento certo;
 //   • reconexão: bot assume ao cair, humano retoma o assento ao voltar.
 
-import { Room, type Client } from 'colyseus';
-import { Arena, type ArenaHooks, type SeatInit } from './arena.js';
-import { hostSeat } from './lobby.js';
-import { loadConfig } from '../src/core/data.js';
-import { C2S, S2C, type ActionMsg, type JoinOptions, type LobbyState } from './protocol.js';
+import { Room, ServerError, type Client } from 'colyseus';
+import { Arena, type ArenaHooks, type Clock, type SeatInit } from './arena.js';
+import { hostSeat, sanitizeJoin, versionMismatch } from './lobby.js';
+import { dataFingerprint, loadConfig } from '../src/core/data.js';
+import { C2S, ERR_VERSION, S2C, type LobbyState } from './protocol.js';
 
 // Pacing de orquestração do servidor (não é balance — não vai no config de jogo).
 const SUMMARY_SECONDS = 4;
 const BATTLE_WINDOW_CAP_SECONDS = 25;
 const RECONNECT_SECONDS = 30;
 
-// Relógio de produção: envolve o setTimeout global (o Arena usa um relógio
-// injetado para ser testável sem tempo real).
-const REAL_CLOCK = {
-  setTimeout: (fn: () => void, ms: number): unknown => setTimeout(fn, ms),
-  clearTimeout: (h: unknown): void => clearTimeout(h as ReturnType<typeof setTimeout>),
-};
+/** O que chegou no canal de ação: só o envelope é tipado aqui — o conteúdo é
+ *  conferido pelo parseAction do core. */
+type ActionEnvelope = { action?: unknown } | null | undefined;
 
 interface SeatSlot {
   accountId: string;
@@ -44,9 +41,11 @@ export class ArenaRoom extends Room {
   onCreate(options: { seed?: number } = {}): void {
     this.seed = options.seed ?? (Date.now() & 0x7fffffff);
 
-    this.onMessage(C2S.action, (client, msg: ActionMsg) => {
+    this.onMessage(C2S.action, (client, msg: ActionEnvelope) => {
       const seat = this.seatOfSession.get(client.sessionId);
-      if (seat !== undefined && this.arena) this.arena.action(seat, msg.action);
+      // `msg?.`: um `send('action')` sem corpo chegava como undefined e o
+      // `msg.action` derrubava o PROCESSO — todas as salas de uma vez.
+      if (seat !== undefined && this.arena) this.arena.action(seat, msg?.action);
     });
     this.onMessage(C2S.ready, (client) => {
       const seat = this.seatOfSession.get(client.sessionId);
@@ -74,7 +73,20 @@ export class ArenaRoom extends Room {
     });
   }
 
-  onJoin(client: Client, options: JoinOptions): void {
+  /**
+   * Porta da sala: cliente e servidor precisam estar na MESMA versão (contrato
+   * de fio + dados de jogo). Com versões diferentes os dois simulariam regras
+   * diferentes sem erro nenhum — foi o que aconteceu quando o servidor no ar
+   * rodava thresholds antigos. Recusar aqui vira uma mensagem clara na tela do
+   * jogador (com o botão de recarregar), em vez de um bug fantasma.
+   */
+  onAuth(_client: Client, options: unknown): boolean {
+    const erro = versionMismatch(options, dataFingerprint());
+    if (erro) throw new ServerError(ERR_VERSION, erro);
+    return true;
+  }
+
+  onJoin(client: Client, options: unknown): void {
     // Assento livre = nunca ocupado OU abandonado (o dono saiu / caiu de vez).
     // O slot abandonado não é apagado no retorno ao lobby de propósito: uma
     // reconexão pendente ainda aponta para ele, e o nome de quem caiu continua
@@ -85,8 +97,7 @@ export class ArenaRoom extends Room {
       return;
     }
     this.seats[seatId] = {
-      accountId: options?.accountId || `guest-${client.sessionId}`,
-      displayName: (options?.displayName ?? '').trim() || `Jogador ${seatId + 1}`,
+      ...sanitizeJoin(options, client.sessionId, seatId),
       client,
       // Quem entra durante um lobby de revanche veio para jogar: já conta como
       // pronto, senão travaria o auto-início de todo mundo esperando um botão
@@ -123,6 +134,7 @@ export class ArenaRoom extends Room {
     if (consented) {
       const slot = this.seats[seatId];
       if (slot) slot.client = null;
+      this.arena.abandon(seatId);
       this.broadcastLobby();
       return;
     }
@@ -144,8 +156,26 @@ export class ArenaRoom extends Room {
       // Reconexão expirou: o bot fica com o assento até o fim.
       const slot = this.seats[seatId];
       if (slot) slot.client = null;
+      this.arena?.abandon(seatId);
       this.broadcastLobby();
     }
+  }
+
+  /** Sala descartada (o Colyseus faz isso quando o último cliente sai). */
+  onDispose(): void {
+    this.arena?.dispose();
+    this.arena = null;
+  }
+
+  /**
+   * Rede de segurança: com este método definido, o Colyseus passa a capturar o
+   * que escapar de handlers de mensagem, do relógio da sala e dos ciclos de vida
+   * — sem ele, um throw num handler subia até o socket e derrubava o processo.
+   * A recusa de versão no onAuth passa por aqui também, mas é esperada.
+   */
+  onUncaughtException(err: Error & { cause?: unknown }, methodName: string): void {
+    if (err.cause instanceof ServerError && err.cause.code === ERR_VERSION) return;
+    console.error(`[sala ${this.roomId}] erro em ${methodName}:`, err.cause ?? err);
   }
 
   /**
@@ -188,7 +218,7 @@ export class ArenaRoom extends Room {
     this.arena = new Arena({
       seed: this.seed,
       seats: seatInits,
-      clock: REAL_CLOCK,
+      clock: this.roomClock(),
       hooks: this.hooks(),
       prepSeconds: cfg.prep.seconds,
       summarySeconds: SUMMARY_SECONDS,
@@ -196,6 +226,20 @@ export class ArenaRoom extends Room {
     });
     this.broadcastLobby();
     this.arena.start();
+  }
+
+  /**
+   * Relógio de produção: o da PRÓPRIA sala, e não o setTimeout global. O da
+   * sala é zerado quando ela é descartada (a partida não segue rodando sem
+   * ninguém) e passa pelo onUncaughtException (um erro na resolução da rodada
+   * não derruba o processo). Granularidade de ~50 ms (o tique da sala), que
+   * sobra para timers de segundos.
+   */
+  private roomClock(): Clock {
+    return {
+      setTimeout: (fn, ms) => this.clock.setTimeout(fn, ms),
+      clearTimeout: (h) => (h as { clear(): void }).clear(),
+    };
   }
 
   private hooks(): ArenaHooks {

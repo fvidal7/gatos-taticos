@@ -8,9 +8,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Client, type Room } from 'colyseus.js';
 import { serverUrl } from './config.js';
 import { getIdentity } from '../identity.js';
+import { dataFingerprint } from '../../core/data.js';
 import {
   C2S,
+  PROTOCOL_VERSION,
   S2C,
+  type JoinOptions,
   type LobbyState,
   type MatchAction,
   type MatchView,
@@ -69,7 +72,12 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
     let cancelled = false;
     const client = new Client(serverUrl());
     const id = getIdentity();
-    const opts = { accountId: id.accountId, displayName: id.displayName };
+    const opts: JoinOptions = {
+      accountId: id.accountId,
+      displayName: id.displayName,
+      protocol: PROTOCOL_VERSION,
+      data: dataFingerprint(),
+    };
     const joining = intent.mode === 'create' ? client.create('arena', opts) : client.joinById(intent.code, opts);
 
     joining

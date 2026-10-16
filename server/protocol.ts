@@ -13,10 +13,30 @@ import type { RoundResult } from '../src/core/types.js';
 // sem puxar arena.ts nem o Colyseus para o bundle do browser.
 export type ArenaPhase = 'prep' | 'battle' | 'over';
 
-/** Opções do join (cliente → servidor): a identidade de convidado da §10. */
+/**
+ * Versão do CONTRATO de fio. Suba quando mudar canal, mensagem ou formato de
+ * ação — cliente e servidor de versões diferentes não se entendem. Os DADOS de
+ * jogo têm a própria impressão digital (`dataFingerprint` do core), conferida
+ * junto na entrada da sala.
+ */
+export const PROTOCOL_VERSION = 1;
+
+/** Código do erro de entrada por versão diferente (ServerError do onAuth). O
+ *  cliente o reconhece para oferecer "Recarregar" em vez de só "Voltar". */
+export const ERR_VERSION = 4409;
+
+/** Limite do apelido. Mora no contrato porque vale dos dois lados: o cliente
+ *  limita o campo, o servidor corta o que chegar (um cliente adulterado manda
+ *  o que quiser, e o apelido é retransmitido a todos da sala). */
+export const MAX_NAME = 16;
+
+/** Opções do join (cliente → servidor): a identidade de convidado da §10 e a
+ *  versão do cliente, que o servidor confere antes de dar o assento. */
 export interface JoinOptions {
   accountId: string; // id do convidado (localStorage)
   displayName: string; // apelido livre
+  protocol: number; // PROTOCOL_VERSION do cliente
+  data: string; // dataFingerprint() do cliente
 }
 
 /** Canais cliente → servidor. */
@@ -58,8 +78,8 @@ export interface LobbyState {
     displayName: string;
     connected: boolean;
     isBot: boolean;
-    /** Já pediu revanche (ou entrou durante o lobby de revanche). Quando todos
-     *  os conectados estão prontos, a próxima partida começa sozinha. */
+    /** Já pediu revanche (ou entrou durante o lobby de revanche). Só indicador
+     *  (✓/⏳ no lobby): a próxima partida começa quando o anfitrião inicia. */
     readyForNext: boolean;
   }[];
 }

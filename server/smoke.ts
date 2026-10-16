@@ -11,8 +11,19 @@ import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Client } from 'colyseus.js';
 import { initFromDisk } from '../src/cli/node-data.js';
+import { dataFingerprint } from '../src/core/data.js';
 import { ArenaRoom } from './room.js';
-import type { LobbyState, MatchView, PhaseMsg, ReadyMsg, RoundResult, SeatMsg } from './protocol.js';
+import {
+  ERR_VERSION,
+  PROTOCOL_VERSION,
+  type LobbyState,
+  type MatchView,
+  type PhaseMsg,
+  type ReadyMsg,
+  type RejectMsg,
+  type RoundResult,
+  type SeatMsg,
+} from './protocol.js';
 
 const PORT = 2569;
 
@@ -46,20 +57,33 @@ async function main(): Promise<void> {
     phases: [] as PhaseMsg[],
     rounds: [] as RoundResult[],
     readys: [] as ReadyMsg[],
+    rejects: [] as RejectMsg[],
   };
+  const version = { protocol: PROTOCOL_VERSION, data: dataFingerprint() };
 
   let failure: unknown = null;
   try {
-    const room = await client.joinOrCreate('arena', { accountId: 'guest-smoke', displayName: 'Smoke' });
+    const room = await client.joinOrCreate('arena', { accountId: 'guest-smoke', displayName: 'Smoke', ...version });
     room.onMessage('seat', (m: SeatMsg) => (got.seat = m));
     room.onMessage('lobby', (m: LobbyState) => (got.lobby = m));
     room.onMessage('view', (m: MatchView) => (got.view = m));
     room.onMessage('phase', (m: PhaseMsg) => got.phases.push(m));
     room.onMessage('round', (m: RoundResult) => got.rounds.push(m));
     room.onMessage('ready', (m: ReadyMsg) => got.readys.push(m));
+    room.onMessage('reject', (m: RejectMsg) => got.rejects.push(m));
 
     await waitUntil('assento atribuído', () => got.seat !== null);
     assert.equal(got.seat!.seatId, 0, 'primeiro a entrar é o assento 0 (host)');
+
+    // Versão diferente não entra na sala (no lobby, antes do start: depois a
+    // sala tranca e a recusa seria por outro motivo). O código do erro é o que o
+    // cliente reconhece para oferecer "Recarregar".
+    await waitUntil('lobby recebido', () => got.lobby !== null);
+    const outro = new Client(`ws://localhost:${PORT}`);
+    await assert.rejects(
+      outro.joinById(got.lobby!.code, { accountId: 'guest-velho', displayName: 'Velho', protocol: 0, data: 'x' }),
+      (e: { code?: number; message?: string }) => e.code === ERR_VERSION && /vers/i.test(e.message ?? ''),
+    );
 
     room.send('start'); // host inicia; assentos vazios viram bots
     await waitUntil('fase prep após start', () => got.phases.some((p) => p.phase === 'prep'));
@@ -72,6 +96,13 @@ async function main(): Promise<void> {
     // ready-up pelo fio: a prep abre 0/1 (só um humano; os bots não contam)
     await waitUntil('ready-up publicado', () => got.readys.length >= 1);
     assert.deepEqual(got.readys.at(-1), { ready: [], humans: [0] }, 'prep nasce 0/1');
+
+    // Lixo no canal de ação vira recusa — antes, um `send('action')` sem corpo
+    // derrubava o processo inteiro, e uma célula NaN entrava no tabuleiro.
+    room.send('action');
+    room.send('action', { action: { type: 'place', uid: 1, cell: { col: Number.NaN, row: 0 } } });
+    await waitUntil('lixo recusado', () => got.rejects.length >= 2);
+    assert.match(got.rejects[0].message, /malformada/);
 
     room.send('ready'); // pula a prep → resolve na hora (1 humano)
     await waitUntil('rodada resolvida', () => got.rounds.length >= 1);

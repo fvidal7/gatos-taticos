@@ -11,7 +11,8 @@ import { initFromDisk } from '../src/cli/node-data.js';
 import type { MatchView } from '../src/core/view.js';
 import type { RoundResult } from '../src/core/types.js';
 import { Arena, type ArenaHooks, type ArenaPhase, type Clock, type SeatInit, type TimerHandle } from './arena.js';
-import { hostSeat } from './lobby.js';
+import { hostSeat, sanitizeJoin, versionMismatch } from './lobby.js';
+import { MAX_NAME, PROTOCOL_VERSION } from './protocol.js';
 
 initFromDisk();
 
@@ -90,6 +91,28 @@ test('lobby: host é o menor assento CONECTADO (o criador pode ter saído)', () 
   assert.equal(hostSeat([false, false, false, false]), null); // sala sem ninguém
 });
 
+test('lobby: identidade do join é saneada (o cliente pode mandar qualquer coisa)', () => {
+  const ok = sanitizeJoin({ accountId: 'guest_abc', displayName: '  Felino  ' }, 'sess', 0);
+  assert.deepEqual(ok, { accountId: 'guest_abc', displayName: 'Felino' });
+  // apelido cortado por caractere, sem quebrar emoji, e sem caractere de controle
+  const longo = sanitizeJoin({ displayName: '\u0007' + '🐱'.repeat(30) }, 'sess', 1);
+  assert.equal(Array.from(longo.displayName).length, MAX_NAME);
+  assert.ok(Array.from(longo.displayName).every((c) => c === '🐱'));
+  // lixo vira os fallbacks: id descartável da sessão e "Jogador N" pelo assento
+  assert.deepEqual(sanitizeJoin(undefined, 'sess', 2), { accountId: 'guest-sess', displayName: 'Jogador 3' });
+  assert.equal(sanitizeJoin({ accountId: 'x'.repeat(65) }, 'sess', 0).accountId, 'guest-sess');
+  assert.equal(sanitizeJoin({ accountId: 42, displayName: { a: 1 } }, 'sess', 3).displayName, 'Jogador 4');
+});
+
+test('lobby: versão do cliente precisa bater (protocolo e dados)', () => {
+  assert.equal(versionMismatch({ protocol: PROTOCOL_VERSION, data: 'abc' }, 'abc'), null);
+  assert.match(versionMismatch({ protocol: PROTOCOL_VERSION, data: 'velho' }, 'abc')!, /vers/);
+  assert.match(versionMismatch({ protocol: PROTOCOL_VERSION + 1, data: 'abc' }, 'abc')!, /vers/);
+  // cliente anterior ao handshake (não manda nada) também é recusado
+  assert.match(versionMismatch({ accountId: 'g', displayName: 'n' }, 'abc')!, /vers/);
+  assert.match(versionMismatch(undefined, 'abc')!, /vers/);
+});
+
 const HUMAN: SeatInit = { accountId: 'guest-0', displayName: 'Você' };
 const BOT = (n: number): SeatInit => ({ accountId: null, displayName: `Bot ${n}` });
 
@@ -112,6 +135,8 @@ test('arena: a batalha decisiva toca antes de "over" (janela de replay na últim
   // Regressão: antes, a última rodada chamava finish() no mesmo tick do resultado,
   // e o cliente pulava a batalha final direto para a classificação. Agora a fase
   // 'battle' é segurada pela janela de replay também na rodada que encerra a partida.
+  // Quatro assentos humanos: a rodada decisiva tem sempre alguém assistindo (com
+  // um humano só, ele costuma cair antes, e as rodadas só de bots não têm janela).
   const clock = new FakeClock();
   const timed: { phase: ArenaPhase; at: number }[] = [];
   const hooks: ArenaHooks = {
@@ -120,9 +145,10 @@ test('arena: a batalha decisiva toca antes de "over" (janela de replay na últim
     onPhase: (phase) => timed.push({ phase, at: clock.now }),
     onReject: () => {},
   };
+  const humano = (n: number): SeatInit => ({ accountId: `guest-${n}`, displayName: `P${n}` });
   const arena = new Arena({
     seed: 4242,
-    seats: [HUMAN, BOT(1), BOT(2), BOT(3)],
+    seats: [humano(0), humano(1), humano(2), humano(3)],
     clock,
     hooks,
     prepSeconds: 30,
@@ -232,6 +258,92 @@ test('arena: quem desconecta sai do DENOMINADOR do ready-up', () => {
   arena.setConnected(1, false);
   assert.deepEqual(captured.readys.at(-1), { ready: [0], humans: [0] }, '1/1 — o caído não é mais esperado');
   assert.equal(captured.rounds.length, 1, 'a saída destravou o resolve');
+});
+
+// ── Entrada não confiável e ciclo de vida ────────────────────────────────────
+test('arena: lixo no canal de ação vira recusa, sem lançar nem mexer no estado', () => {
+  const { arena, captured } = makeArena(321, [HUMAN, BOT(1), BOT(2), BOT(3)]);
+  arena.start();
+  arena.action(0, { type: 'buy', slot: 0 });
+  const p = arena.match.state.players[0];
+  const uid = (p.bench[0] ?? p.board[0]?.unit)!.uid;
+  const antes = JSON.stringify(arena.match.state);
+  const lixo: unknown[] = [
+    undefined,
+    null,
+    'buy',
+    { type: 'place', uid, cell: { col: Number.NaN, row: 0 } }, // NaN: unidade que ninguém alcança
+    { type: 'place', uid, cell: { col: 1.5, row: 0 } },
+    { type: 'place', uid, cell: { col: '2', row: '0' } }, // string: dois gatos na mesma casa
+    { type: 'setShopLock', locked: 'sim' },
+    { type: 'buy', slot: '0' },
+    { type: 'hackear' },
+  ];
+  for (const raw of lixo) assert.doesNotThrow(() => arena.action(0, raw));
+  assert.equal(captured.rejects.length, lixo.length, 'cada lixo vira uma recusa');
+  assert.equal(JSON.stringify(arena.match.state), antes, 'nenhum lixo mudou o estado');
+});
+
+test('arena: sem plateia (o único humano abandonou), o resto corre sem esperar', () => {
+  const { arena, clock } = makeArena(4242, [HUMAN, BOT(1), BOT(2), BOT(3)]);
+  arena.start();
+  arena.setConnected(0, false);
+  arena.abandon(0); // saiu de propósito / a reconexão expirou
+  clock.runUntilIdle();
+  assert.equal(arena.currentPhase, 'over');
+  assert.equal(clock.now, 0, 'nenhuma preparação nem janela de replay esperou');
+});
+
+test('arena: desconectado SEM abandonar não acelera (pode voltar a tempo)', () => {
+  const { arena, clock, captured } = makeArena(4242, [HUMAN, BOT(1), BOT(2), BOT(3)]);
+  arena.start();
+  arena.setConnected(0, false); // trancou a tela: a reconexão ainda está aberta
+  assert.equal(captured.rounds.length, 0, 'a preparação não foi pulada');
+  clock.runUntilIdle();
+  assert.ok(clock.now >= 30_000, 'a preparação esperou o relógio');
+});
+
+test('arena: eliminado o último humano, ele vê a própria derrota e o resto acelera', () => {
+  const clock = new FakeClock();
+  const timed: { phase: ArenaPhase; round: number; at: number }[] = [];
+  const rounds: RoundResult[] = [];
+  const arena = new Arena({
+    seed: 4242,
+    seats: [HUMAN, BOT(1), BOT(2), BOT(3)],
+    clock,
+    hooks: {
+      onView: () => {},
+      onRoundResult: (r) => rounds.push(r),
+      onPhase: (phase, round) => timed.push({ phase, round, at: clock.now }),
+    },
+    prepSeconds: 30,
+    summarySeconds: 4,
+    battleWindowCapSeconds: 25,
+  });
+  arena.start();
+  clock.runUntilIdle();
+  assert.equal(arena.currentPhase, 'over');
+  const morte = rounds.find((r) => r.eliminated.includes(0));
+  assert.ok(morte, 'o humano parado é eliminado em algum momento');
+  const batalhaDaMorte = timed.find((t) => t.phase === 'battle' && t.round === morte!.round)!;
+  const overAt = timed.find((t) => t.phase === 'over')!.at;
+  assert.ok(overAt > batalhaDaMorte.at, 'a batalha da eliminação teve a janela de replay');
+  const depois = timed.filter((t) => t.at > batalhaDaMorte.at);
+  assert.ok(
+    depois.every((t) => t.at === overAt),
+    'as rodadas só entre bots, depois dela, não esperaram nada',
+  );
+});
+
+test('arena: dispose cancela o timer pendente e ignora o que chegar depois', () => {
+  const { arena, clock, captured } = makeArena(555, [HUMAN, BOT(1), BOT(2), BOT(3)]);
+  arena.start();
+  arena.dispose();
+  assert.equal(clock.runUntilIdle(), 0, 'nenhum timer sobrou na fila');
+  arena.setReady(0);
+  arena.action(0, { type: 'reroll' });
+  assert.equal(captured.rounds.length, 0);
+  assert.equal(captured.rejects.length, 0);
 });
 
 test('arena: desconectar um humano faz o bot assumir o assento', () => {

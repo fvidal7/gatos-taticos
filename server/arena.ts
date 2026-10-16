@@ -12,7 +12,7 @@
 
 import { createMatch, type Match } from '../src/core/match.js';
 import { variedBot } from '../src/core/bot.js';
-import { applyAction, type MatchAction } from '../src/core/actions.js';
+import { applyAction, parseAction } from '../src/core/actions.js';
 import { viewFor, type MatchView } from '../src/core/view.js';
 import type { RoundResult } from '../src/core/types.js';
 import type { ArenaPhase } from './protocol.js';
@@ -62,6 +62,9 @@ export class Arena {
   private phase: ArenaPhase = 'prep';
   private timer: TimerHandle | null = null;
   private readonly ready = new Set<number>();
+  /** assentos humanos cujo dono não volta mais (saiu ou a reconexão expirou) */
+  private readonly abandoned = new Set<number>();
+  private disposed = false;
   private readonly opts: ArenaOptions;
 
   constructor(opts: ArenaOptions) {
@@ -93,10 +96,14 @@ export class Arena {
    *  comprável durante o playback (comprar/vender/rerolar/trancar aceitam
    *  ['prep','battle'] no actingPlayer) e só o tabuleiro é exclusivo da prep.
    *  Duplicar a regra aqui — como um `phase !== 'prep'` global — tirava do online
-   *  a loja durante a batalha que o offline tem. Recusa = o throw do core. */
-  action(seatId: number, action: MatchAction): void {
+   *  a loja durante a batalha que o offline tem. Recusa = o throw do core.
+   *
+   *  `raw` é o que veio do fio, sem garantia de forma: o parseAction (core)
+   *  confere o formato antes de qualquer regra. */
+  action(seatId: number, raw: unknown): void {
+    if (this.disposed) return;
     try {
-      applyAction(this.match, seatId, action);
+      applyAction(this.match, seatId, parseAction(raw));
     } catch (e) {
       this.reject(seatId, (e as Error).message);
       return;
@@ -108,7 +115,7 @@ export class Arena {
   /** Jogador pronto (pulou a preparação). Quando todos os humanos vivos estão
    *  prontos, a rodada resolve antes do timer — ninguém espera os bots. */
   setReady(seatId: number): void {
-    if (this.phase !== 'prep') return;
+    if (this.disposed || this.phase !== 'prep') return;
     this.ready.add(seatId);
     // Conta ANTES do resolve: quem está olhando vê o 2/2 e só então a batalha.
     this.emitReady();
@@ -119,6 +126,7 @@ export class Arena {
    *  assento (isBot=true) e joga como qualquer outro no resolveRound; reconectado
    *  → volta ao humano. Assento de bot puro ignora. */
   setConnected(seatId: number, connected: boolean): void {
+    if (this.disposed) return;
     const p = this.match.state.players[seatId];
     if (!p) throw new Error(`Assento inexistente: ${seatId}`);
     if (this.opts.seats[seatId].accountId === null) return; // assento de bot puro
@@ -135,6 +143,26 @@ export class Arena {
     if (this.phase === 'prep' && this.allHumansReady()) this.resolve();
   }
 
+  /**
+   * O dono do assento não volta mais: saiu de propósito ou a janela de
+   * reconexão expirou. O bot segue jogando por ele (já assumiu no
+   * setConnected), mas o assento deixa de contar como plateia — se não sobrar
+   * ninguém assistindo, o resto da partida acelera (ver `nobodyWatching`).
+   */
+  abandon(seatId: number): void {
+    if (this.disposed || this.opts.seats[seatId]?.accountId == null) return;
+    this.abandoned.add(seatId);
+    if (this.phase === 'prep' && this.nobodyWatching()) this.resolve();
+  }
+
+  /** Encerra a orquestração: cancela o timer pendente e ignora o que chegar
+   *  depois. O adaptador chama quando a sala é descartada — sem isso, a partida
+   *  seguia rodando entre bots, sem ninguém, até o fim. */
+  dispose(): void {
+    this.disposed = true;
+    this.clearTimer();
+  }
+
   // ── Loop de rodadas ─────────────────────────────────────────────────────────
 
   private enterPrep(): void {
@@ -143,31 +171,39 @@ export class Arena {
     this.broadcastViews();
     this.opts.hooks.onPhase('prep', this.match.state.round);
     this.emitReady(); // zera o contador da prep nova (0/N)
-    this.arm(this.opts.prepSeconds * 1000, () => this.resolve());
+    // Sem plateia, a preparação não espera ninguém (só bots decidem).
+    this.arm(this.nobodyWatching() ? 0 : this.opts.prepSeconds * 1000, () => this.resolve());
   }
 
   private resolve(): void {
-    if (this.phase !== 'prep') return;
+    if (this.disposed || this.phase !== 'prep') return;
     this.clearTimer();
+    // Medido ANTES da rodada: na batalha que elimina o último humano ainda há
+    // quem assista — ele vê a própria derrota na janela normal; as rodadas
+    // seguintes, só entre bots, passam sem janela.
+    const watched = !this.nobodyWatching();
     this.phase = 'battle';
     const result = this.match.resolveRound(variedBot); // bots (e assentos caídos) jogam aqui
     this.opts.hooks.onRoundResult(result);
     this.broadcastViews();
     this.opts.hooks.onPhase('battle', result.round);
-    // A janela de replay toca em TODA rodada — inclusive na decisiva. Se a
-    // partida acabou, ainda seguramos a fase 'battle' pela janela para o cliente
-    // ver a última batalha; só então emitimos 'over'. Sem isso, prep→'over' no
-    // mesmo tick fazia o cliente pular a batalha final direto para a classificação.
+    // A janela de replay toca em TODA rodada assistida — inclusive na decisiva.
+    // Se a partida acabou, ainda seguramos a fase 'battle' pela janela para o
+    // cliente ver a última batalha; só então emitimos 'over'. Sem isso,
+    // prep→'over' no mesmo tick fazia o cliente pular a batalha final direto
+    // para a classificação.
     const over = this.match.state.phase === 'over';
-    this.arm(this.battleWindowMs(result), () => (over ? this.finish() : this.nextRound()));
+    this.arm(watched ? this.battleWindowMs(result) : 0, () => (over ? this.finish() : this.nextRound()));
   }
 
   private nextRound(): void {
+    if (this.disposed) return;
     this.match.beginPrep(); // renda + loja nova (battle → prep)
     this.enterPrep();
   }
 
   private finish(): void {
+    if (this.disposed) return;
     this.phase = 'over';
     this.clearTimer();
     this.opts.hooks.onPhase('over', this.match.state.round);
@@ -183,6 +219,19 @@ export class Arena {
   private allHumansReady(): boolean {
     const humans = this.humanSeats();
     return humans.length > 0 && humans.every((id) => this.ready.has(id));
+  }
+
+  /**
+   * Nenhum assento humano VIVO que ainda possa assistir. Desconectado ainda
+   * conta (pode voltar na janela de reconexão — acelerar ali faria quem trancou
+   * a tela por 5 s voltar para uma partida acabada); só sai da conta quem
+   * abandonou ou foi eliminado. Aí o resto é bot contra bot: os eliminados vão
+   * direto ao pódio, como no offline, e uma sala vazia não fica rodando.
+   */
+  private nobodyWatching(): boolean {
+    return !this.match.state.players.some(
+      (p) => p.alive && this.opts.seats[p.id].accountId !== null && !this.abandoned.has(p.id),
+    );
   }
 
   /** Publica o ready-up (numerador e denominador). Filtra o numerador pelos

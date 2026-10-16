@@ -44,6 +44,18 @@ O servidor roda `npm start` (= `tsx server/index.ts`) e lê a porta de `PORT`
    (a env é inlined no BUILD — precisa existir antes do deploy).
 2. Redeploy: `npx vercel deploy --prod --yes`.
 
+## Publique os dois JUNTOS (handshake de versão)
+
+Na entrada da sala o servidor confere a versão do cliente: o `PROTOCOL_VERSION`
+(`server/protocol.ts`, contrato de fio) e a impressão digital dos dados de jogo
+(`dataFingerprint()` do core, um hash de `units.json` + `traits.json` +
+`config.json`). Se não baterem, recusa com o código `4409` e o jogador vê "versões
+diferentes — recarregue". Isso troca um bug fantasma (os dois lados simulando
+regras diferentes sem erro) por uma mensagem clara, mas tem uma consequência:
+**mexeu em qualquer número do `/data` ou no protocolo, publique servidor e cliente
+na mesma leva** — senão ninguém entra até o outro lado subir. Mudou o formato de
+mensagem ou de ação? Suba o `PROTOCOL_VERSION`.
+
 ## 3. Testar local (antes de deployar)
 
 Dois terminais:
