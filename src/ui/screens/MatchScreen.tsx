@@ -3,7 +3,7 @@ import { loadConfig, unitById } from '../../core/data.js';
 import type { CompUnit, ProfileStats } from '../../core/record.js';
 import { recordMatch } from '../profile.js';
 import { variedBot } from '../../core/bot.js';
-import { boardLimit, isPveRound } from '../../core/match.js';
+import { isPveRound } from '../../core/match.js';
 import { resolveTraits } from '../../core/traits.js';
 import type { Cell, LootDrop, PairingBattle, PlayerState, RoundResult, Side } from '../../core/types.js';
 import { HUMAN, useMatch } from '../state/useMatch.js';
@@ -101,8 +101,6 @@ export function MatchScreen({ seed, onExit }: Props) {
   // dano sofrido por jogador na rodada, para o "−N" voar sobre o card no fim
   // da batalha (o momento emocional que só caía na barra de HP).
   const [damageFlash, setDamageFlash] = useState<Record<number, number> | null>(null);
-  // novo limite de campo quando ele sobe (rodadas 3/5/7), para o banner
-  const [boardUp, setBoardUp] = useState<number | null>(null);
   // prêmio da rodada PvE (v0.17): revelado ao fim do playback como uma caixa de
   // papelão. `delivered` marca quando o gato aterrissa no banco (some do overlay
   // e pulsa o chip); antes disso, o chip 'novo' fica escondido do banco.
@@ -135,12 +133,6 @@ export function MatchScreen({ seed, onExit }: Props) {
     const t = setTimeout(() => setDamageFlash(null), 1600);
     return () => clearTimeout(t);
   }, [damageFlash]);
-
-  useEffect(() => {
-    if (boardUp === null) return;
-    const t = setTimeout(() => setBoardUp(null), 2600);
-    return () => clearTimeout(t);
-  }, [boardUp]);
 
   useEffect(() => {
     if (!revealMod) return;
@@ -262,9 +254,9 @@ export function MatchScreen({ seed, onExit }: Props) {
     if (match.state.phase === 'over') {
       setUi({ kind: 'over' });
     } else {
-      const beforeLimit = match.boardLimit;
-      match.beginPrep(); // battle → prep: é aqui que a renda entra e a loja troca
-      if (match.boardLimit > beforeLimit) setBoardUp(match.boardLimit); // rodadas 3/5/7
+      // battle → prep: é aqui que a renda entra e a loja troca. O limite de campo
+      // que sobe (rodadas 3/5/7) aparece só no contador do tabuleiro.
+      match.beginPrep();
       setSecondsLeft(cfg.prep.seconds);
       setUi({ kind: 'prep' });
     }
@@ -511,12 +503,6 @@ export function MatchScreen({ seed, onExit }: Props) {
           />
         );
       })()}
-      {boardUp !== null && (
-        <div className="board-up-banner">
-          <PixelIcon name="up" size={18} />
-          Campo aumentou para {boardUp}!
-        </div>
-      )}
       {lootRevealing && loot && <LootReveal drop={loot.drop} won={loot.won} onDeliver={deliverLoot} />}
       {revealMod && modifier.id !== 'padrao' && (
         <div className="modifier-reveal" onClick={() => setRevealMod(false)}>

@@ -329,20 +329,6 @@ const BOX = [
   '.CCCCCCCCCCCCCC.',
 ];
 
-const UP = [
-  '.......ee.......',
-  '......feee......',
-  '.....feeeee.....',
-  '....feeeeeee....',
-  '...feeeeeeeee...',
-  '..feeeeeeeeeee..',
-  '.....feeeeE.....',
-  '.....feeeeE.....',
-  '.....feeeeE.....',
-  '.....feeeeE.....',
-  '.....EEEEEE.....',
-];
-
 /** Ampulheta (aguardando): areia caindo do bojo de cima para o de baixo. */
 const HOURGLASS = [
   '..CCCCCCCCCCCC..',
@@ -605,7 +591,6 @@ const ICONS = {
   ghost: () => rows(GHOST),
   skull: () => rows(SKULL),
   box: () => rows(BOX),
-  up: () => rows(UP),
   target,
   check,
   hourglass: () => rows(HOURGLASS),
@@ -695,7 +680,7 @@ export function iconUrl(name: IconName): string {
 /** Grades desenhadas à mão com linha fora de 16 colunas (para checagem em dev). */
 export function badIconRows(): string[] {
   const hand: Record<string, string[]> = {
-    HEART, FLASK, LOCK, UNLOCK, PAW, STAR, CROWN, MOUSE, TRASH, BULB, FLAME, DROP, BOLT, TROPHY, GHOST, SKULL, BOX, UP,
+    HEART, FLASK, LOCK, UNLOCK, PAW, STAR, CROWN, MOUSE, TRASH, BULB, FLAME, DROP, BOLT, TROPHY, GHOST, SKULL, BOX,
     HOURGLASS, BACK,
   };
   return Object.entries(hand).flatMap(([k, r]) => r.flatMap((row, i) => (row.length === N ? [] : [`${k}[${i}]=${row.length}`])));

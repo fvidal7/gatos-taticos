@@ -255,7 +255,7 @@ entre quadros. Se o playtest pedir mais vida, o próximo passo barato é
    e a animação acima.
 3. **Logo e demais telas** (feita): logo da plaquinha de peixe, Home de dia,
    overlays, fichas, scout, pódio, lobby e histórico. Nenhum emoji sobra na
-   UI: tudo é ícone pixel (`icons/pixel.ts`, 33 ícones). Só a estrela ★ segue
+   UI: tudo é ícone pixel (`icons/pixel.ts`, 32 ícones). Só a estrela ★ segue
    como texto, em ouro com contorno.
 4. **Acabamento**: peso do PWA (fontes locais), Android fraco e
    reduced-motion.

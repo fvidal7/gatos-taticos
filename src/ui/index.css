@@ -810,44 +810,6 @@ button {
   color: var(--accent);
 }
 
-/* banner de "campo aumentou" (rodadas 3/5/7): painel do HUD com a seta verde */
-.board-up-banner {
-  position: fixed;
-  left: 50%;
-  top: 84px;
-  transform: translateX(-50%);
-  z-index: 45;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  background: linear-gradient(var(--panel-hi), var(--panel));
-  color: var(--text);
-  font-weight: 700;
-  font-size: 15px;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  padding: 6px 14px 6px 9px;
-  box-shadow: inset 0 0 0 1.5px var(--ok), inset 0 2px 0 rgb(255 255 255 / 12%), 0 4px 0 rgb(0 0 0 / 45%),
-    0 10px 20px rgb(0 0 0 / 35%);
-  animation: board-up 2.6s ease-out forwards;
-  pointer-events: none;
-}
-
-@keyframes board-up {
-  0% { opacity: 0; transform: translate(-50%, 10px); }
-  12%, 80% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, -8px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .board-up-banner { animation: board-up-fade 2.6s ease-out forwards; }
-}
-@keyframes board-up-fade {
-  0%, 80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
 .board {
   position: relative;
   width: 100%;
