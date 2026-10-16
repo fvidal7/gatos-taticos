@@ -5,6 +5,18 @@
    como no gênero — o mundo claro e o HUD escuro separam os planos.
    Linguagem "gordinha" de jogo mobile: toda peça interativa tem contorno escuro
    (--ink), realce interno (--rim) e um lábio sólido embaixo (--lip). */
+
+/* Fredoka LOCAL (eixo de peso variável, só o subconjunto latino, ~30 KB): entra
+   no cache do PWA, então o jogo abre offline com a fonte certa e não depende do
+   Google Fonts. O latino cobre tudo o que a UI escreve (acentos, ×, −, …). */
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2') format('woff2-variations');
+}
+
 :root {
   --ink: #0a0e1f;
   --bg: #0d1330;

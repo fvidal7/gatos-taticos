@@ -409,10 +409,12 @@ export function BattleView({ result, humanSide, title, onEnded, onDone, deadline
       const pt = feet(t);
       const d = fx.dir(pa, pt);
       const body = figOf(e.idx);
+      // com movimento reduzido o corpo não pula nem avança: o golpe fica no
+      // flash e no número (o projétil segue — é ele que diz quem atirou)
       if (unitById(a.unitId).alcance <= 1) {
-        if (body) fx.lunge(body, d, rate);
+        if (body && !reduced) fx.lunge(body, d, rate);
       } else {
-        if (body) fx.recoil(body, d, rate);
+        if (body && !reduced) fx.recoil(body, d, rate);
         const lead = Math.min(160, Math.max(70, (e.t - tickF) * (1000 / tps)));
         fx.projectile(ctx, chest(pa), chest(pt), a.side === humanSide ? SHOT_ALLY : SHOT_FOE, lead);
       }
@@ -438,7 +440,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone, deadline
         const body = figOf(e.target);
         if (body) {
           fx.flash(body, rate);
-          fx.knock(body, d, rate, !!e.crit);
+          if (!reduced) fx.knock(body, d, rate, !!e.crit);
         }
         const c = chest(pt);
         fx.burst(ctx, { x: c.x - d.x * 8, y: c.y - d.y * 8 }, {
@@ -455,7 +457,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone, deadline
         }
       } else if (e.type === 'move') {
         const body = figOf(e.idx);
-        if (body) fx.hop(body, rate);
+        if (body && !reduced) fx.hop(body, rate);
         const u = units.get(e.idx);
         if (u) {
           const from = toScreen(e.from);
@@ -464,17 +466,20 @@ export function BattleView({ result, humanSide, title, onEnded, onDone, deadline
       } else if (e.type === 'death') {
         const u = units.get(e.idx);
         const body = figOf(e.idx);
-        if (u && body) fx.die(body, u.side === humanSide ? -1 : 1, rate);
+        if (u && body) {
+          if (reduced) fx.vanish(body, rate);
+          else fx.die(body, u.side === humanSide ? -1 : 1, rate);
+        }
         if (u) fx.burst(ctx, chest(feet(u)), { n: 14, colors: ['#ffffff', '#d9dcef', '#b9bdd6'], size: 6, d0: 16, d1: 34, ms: 520 });
       } else if (e.type === 'wake') {
         const u = units.get(e.idx);
         const body = figOf(e.idx);
-        if (body) fx.startle(body, rate);
+        if (body && !reduced) fx.startle(body, rate);
         if (u) fx.popText(ctx, '!', { x: feet(u).x, y: feet(u).y - fig * (artTop(u.stars) + 0.15) }, 'bfx-bang');
       } else if (e.type === 'revive') {
         const u = units.get(e.idx);
         const body = figOf(e.idx);
-        if (body) fx.revive(body, rate);
+        if (body) fx.revive(body, rate, reduced);
         if (u) fx.burst(ctx, chest(feet(u)), { n: 12, colors: ['#fff3b0', '#ffd84d'], size: 5, d0: 14, d1: 30, ms: 560 });
       } else if (e.type === 'heal') {
         const u = units.get(e.idx);

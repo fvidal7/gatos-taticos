@@ -137,9 +137,16 @@ export function die(fig: HTMLElement, side: number, rate: number): void {
   );
 }
 
-/** Ressurreição: desfaz a morte e volta com um pop. */
-export function revive(fig: HTMLElement, rate: number): void {
+/** Morte com movimento reduzido (prefers-reduced-motion): só some. */
+export function vanish(fig: HTMLElement, rate: number): void {
+  play(fig, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-in', fill: 'forwards' }, rate);
+}
+
+/** Ressurreição: desfaz a morte e volta com um pop (sem o pop, com movimento
+ *  reduzido — basta desfazer). */
+export function revive(fig: HTMLElement, rate: number, reduced = false): void {
   for (const a of fig.getAnimations()) a.cancel();
+  if (reduced) return;
   play(
     fig,
     [

@@ -239,7 +239,9 @@ export function useRemoteMatch(intent: ConnectIntent): RemoteMatch {
           setError(
             intent.mode === 'reconnect'
               ? 'A partida não estava mais esperando por você.'
-              : (e.message ?? 'erro desconhecido'),
+              : // sem mensagem = a requisição nem chegou ao jogo (rede, servidor
+                // fora do ar): dizer isso ajuda mais que "erro desconhecido"
+                e.message || 'O servidor de jogo não respondeu. Tente de novo em instantes.',
           );
           setErrorCode(typeof e.code === 'number' ? e.code : null);
         });

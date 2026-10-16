@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { unitById } from '../../core/data.js';
 
 /** Iniciais do nome: o desenho de reserva quando a unidade ainda não tem arte. */
@@ -32,6 +33,9 @@ interface Props {
 export function UnitFigure({ unitId, stars, sizePx, pulse, idleSeed = 0, still, hideStars }: Props) {
   const def = unitById(unitId);
   const sprite = stars >= 3 && def.spriteStars3 ? def.spriteStars3 : def.sprite;
+  // Arte que não carregou (offline sem cache, arquivo faltando) cai para as
+  // iniciais, em vez do ícone de imagem quebrada do navegador.
+  const [quebrado, setQuebrado] = useState<string | null>(null);
   // razão áurea: seeds vizinhos (uids seguidos) caem em fases bem separadas
   const delay = -(((idleSeed * 0.618034) % 1) * 1.8);
   return (
@@ -40,8 +44,14 @@ export function UnitFigure({ unitId, stars, sizePx, pulse, idleSeed = 0, still, 
       style={{ width: sizePx, height: sizePx, ['--fs' as string]: `${sizePx}px`, ['--idle-delay' as string]: `${delay.toFixed(2)}s` }}
     >
       <span className="fig-base" aria-hidden="true" />
-      {sprite ? (
-        <img className="fig-img" src={`/sprites/${sprite}`} alt={def.nome} draggable={false} />
+      {sprite && quebrado !== sprite ? (
+        <img
+          className="fig-img"
+          src={`/sprites/${sprite}`}
+          alt={def.nome}
+          draggable={false}
+          onError={() => setQuebrado(sprite)}
+        />
       ) : (
         <span className="fig-initials">{initials(def.nome)}</span>
       )}

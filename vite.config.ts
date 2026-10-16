@@ -7,6 +7,12 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // O padrão só guarda js/css/html: aberto offline, o app subia com todos os
+      // gatos quebrados (os sprites ficam em public/) e a fonte do sistema. Os
+      // PNGs somam ~300 KB (cut_sprites_pixel.py), a fonte ~30 KB.
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,png,svg,woff2,webmanifest}'],
+      },
       manifest: {
         name: 'Gatos Táticos',
         short_name: 'Gatos Táticos',
