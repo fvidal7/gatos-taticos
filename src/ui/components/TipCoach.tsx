@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { iconUrl, type IconName } from '../icons/pixel.js';
 import { PixelIcon } from './PixelIcon.js';
 import {
   markTipShown,
@@ -71,7 +72,7 @@ export function TipCoach({ round, active }: Props) {
   return (
     <div className="tip-coach" onClick={hide}>
       <PixelIcon name="bulb" size={27} className="tip-icon" />
-      <span className="tip-text">{tip.text}</span>
+      <span className="tip-text">{withIcons(tip.text)}</span>
       <button
         type="button"
         className="tip-dismiss"
@@ -84,6 +85,20 @@ export function TipCoach({ round, active }: Props) {
       </button>
     </div>
   );
+}
+
+/** `{nome}` no texto da dica → o ícone pixel de mesmo nome, na linha do texto. */
+function withIcons(text: string): ReactNode[] {
+  return text.split(/\{(\w+)\}/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    // nome desconhecido fica como texto: melhor que um ícone quebrado
+    try {
+      iconUrl(part as IconName);
+    } catch {
+      return `{${part}}`;
+    }
+    return <PixelIcon key={i} name={part as IconName} size={18} className="tip-inline-icon" />;
+  });
 }
 
 /**

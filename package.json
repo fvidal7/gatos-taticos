@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Fase 1 — motor de simulação headless do autochess (GDD v0.2)",
+  "description": "Gatos Táticos — autobattler felino: core determinístico, PWA e servidor de jogo",
   "scripts": {
     "dev": "vite",
     "dev:lan": "vite --host",

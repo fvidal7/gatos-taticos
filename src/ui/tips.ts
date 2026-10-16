@@ -7,7 +7,10 @@
 // Cada dica aparece em até MAX_SHOWS partidas: quem não repara na primeira tem
 // mais duas chances. Tocar em "Entendi" a aposenta na hora; o resto da caixa só
 // a esconde nesta rodada (a caixa fica sobre o banco, e um toque perdido ali não
-// pode custar a dica para sempre). Quem não quer nenhuma desliga no 💡 do HUD.
+// pode custar a dica para sempre). Quem não quer nenhuma desliga na lâmpada do HUD.
+//
+// `{nome}` no texto vira o ícone pixel de mesmo nome (o TipCoach desenha): a dica
+// mostra o MESMO desenho que a tela, não um emoji parecido.
 //
 // Os ids são o que vai para o localStorage: mudar o TEXTO sem mudar o id não
 // reexibe a dica para quem já a aposentou. Id novo = todo mundo vê.
@@ -51,7 +54,7 @@ function allTips(): Tip[] {
     {
       id: 'scout',
       round: 2,
-      text: 'Toque num jogador no topo para espiar o tabuleiro dele. O ⚔️ marca seu próximo oponente.',
+      text: 'Toque num jogador no topo para espiar o tabuleiro dele. O {swords} marca seu próximo oponente.',
     },
     {
       id: 'juros',
@@ -66,7 +69,7 @@ function allTips(): Tip[] {
     {
       id: 'lock',
       round: 4,
-      text: 'O 🔒 tranca a loja: as ofertas ficam para a próxima rodada. Use quando aparecer o gato certo e faltar elixir.',
+      text: 'O {lock} tranca a loja: as ofertas ficam para a próxima rodada. Use quando aparecer o gato certo e faltar elixir.',
     },
   ];
 }

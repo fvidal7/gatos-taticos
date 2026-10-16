@@ -1,8 +1,19 @@
 # GDD — Autochess (nome provisório: "Gatos Táticos"; antes "Merge Arena")
 
-**Versão:** 0.20 · **Data:** 29/07/2026 · **Status:** Fases 1, 2 e 4 implementadas e validadas (multiplayer no ar); tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 em andamento — **diagnóstico refeito com o instrumento corrigido, e o conserto proposto é ✓4 = habilidade + matriz ALVO de custos (§3.10, PROPOSTA)**; **perfil local implementado (§11)**
+**Versão:** 0.21 · **Data:** 16/10/2026 · **Status:** Fases 1, 2 e 4 implementadas e validadas (o servidor de produção precisa ser republicado — ver v0.21); tema leva 2 aplicada (8 traits, 16 gatos); Fase 3 em andamento — matriz ALVO e as 8 habilidades **implementadas** (§3.10, passos 1–5; a mecânica mora no ✓2), teste 2 do §7 ainda reprovado (2,37×, piso no eixo econômico); perfil local implementado (§11)
 
 > **Nota de manutenção (v0.18):** o cabeçalho e o changelog do topo estavam congelados na v0.12, enquanto o corpo já avançou até v0.17 (§3.8 modificadores v0.16, §3.9 R1 PvE v0.17, streak v0.13 em §3.3) — mudanças que entraram como conteúdo mas não ganharam bloco de changelog aqui. Esta v0.18 apenas retoma o cabeçalho e adiciona a §10; **não reconstruí retroativamente os blocos v0.13–v0.17** (a rastreabilidade deles está no `CLAUDE.md`). Reconciliar isso é um item de limpeza à parte.
+
+**Mudanças da v0.21 — robustez do online e uma tela só (nenhuma regra de jogo mudou).** Uma revisão de qualidade, não de design; o que vale registrar aqui é o que mexe no contrato entre as partes:
+
+1. **O core passou a validar o FORMATO do que chega do fio** (`parseAction`): o tipo TS não existe em runtime, e o `place` aceitava célula `NaN` (unidade que ninguém alcança — empate garantido), fracionária e string (dois gatos na mesma casa). Regra nº 1 de sempre: a validação nasce no core, não no servidor.
+2. **Cliente e servidor conferem a versão na entrada da sala** (protocolo + impressão digital dos dados). Com versões diferentes os dois simulariam regras diferentes em silêncio — já aconteceu (§3.10.9). Consequência operacional: mudança no `/data` publica servidor e cliente juntos.
+3. **Arrastar da loja para uma casa é UMA ação** (`buyAndPlace`): no online o uid da compra nasce no servidor, então o gesto do §6 só comprava. A compra vale mesmo que a casa não receba a unidade (limite, ocupada) — ela fica no banco e o motivo volta como aviso.
+4. **Ritmo de quem não joga mais**: eliminado o último humano da sala, o resto (só bots) resolve sem preparação nem janela de replay, como o offline sempre fez — os eliminados vão direto ao pódio. Desconectado conta como plateia até a janela de reconexão expirar.
+5. **Reconexão de verdade** (§10.7): o servidor já guardava o assento por 30 s, mas o cliente nunca voltava. Agora volta sozinho — inclusive no LOBBY, onde trocar de app para mandar o código derrubava o socket e perdia o lugar. O código da sala virou 4 letras sem I/O, para ler em voz alta.
+6. **A janela de replay é informada ao cliente** (`msLeft` na mensagem de fase): a batalha que não caberia nela acelera, em vez de ser cortada no meio (~2% das batalhas a 1×, medido em 6.860 batalhas de bots).
+
+**Achado de operação (16/10/2026):** a URL do servidor em `.env.production` responde "Application not found" na Railway — o "Jogar online" de produção está fora do ar até o servidor ser republicado.
 
 **Mudanças da v0.20 — persistência entre partidas: a CAMADA 1 (perfil local) está no ar.** Nenhuma regra de jogo mudou; o jogo passou a lembrar do jogador. O desenho inteiro está na **§11**; em uma frase: **o que persiste hoje é estatística descritiva no device, e rating fica reservado ao servidor.** A decisão que faz a sequência valer a pena é a §10.7 — como a conta real da Fase 5 herda o **mesmo `accountId`**, as partidas gravadas hoje já pertencem à conta de amanhã, e o "merge no primeiro login" é upload, não reconciliação de identidade.
 
@@ -377,7 +388,7 @@ A **R1 é PvE**: cada jogador enfrenta a mesma **leva de creeps** (monstros neut
 
 ### 3.10 Capstone ✓4 = habilidade, e a matriz ALVO de custos (v0.19)
 
-> **Status: forma do capstone TRAVADA (decisão do Felipe, 27/07/2026, ver 3.10.0); matriz aplicada (3.10.6); sistema de habilidades ainda não implementado.** Esta seção é a "passada de design antes do código" que o §8 decisão 0 exige. Ela responde ao diagnóstico da v0.19 (topo): a magnitude do bônus já basta; o que mata o eixo de trait é o **custo de montagem**.
+> **Status: IMPLEMENTADO** — forma do capstone travada (3.10.0), matriz aplicada (3.10.6), máquina e as 8 habilidades no ar com a mecânica no ✓2 (3.10.4, 3.10.8) e na tela (3.10.9). O texto abaixo preserva a passada de design como foi escrita. Esta seção é a "passada de design antes do código" que o §8 decisão 0 exige. Ela responde ao diagnóstico da v0.19 (topo): a magnitude do bônus já basta; o que mata o eixo de trait é o **custo de montagem**.
 
 #### 3.10.0 O capstone é RARO por design — e o gate é o membro custo 4
 
@@ -786,7 +797,7 @@ O protótipo terá sucesso se, jogando contra bots: (a) a partida terminar em me
 
 ## 10. Identidade, sessão e multiplayer — a costura entre Fase 4 e Fase 5 (v0.18, PROPOSTA)
 
-> **Status: proposta de design, aguardando martelo do Felipe.** Nada implementado. Esta seção define a *costura de identidade* que a Fase 4 (multiplayer) precisa desenhar para que a Fase 5 (contas, amigos, cosméticos) seja aditiva, não um retrofit. É reação à pergunta "começamos o multiplayer só por seed de sala, ou já alinhamos com criação de contas?".
+> **Status: IMPLEMENTADA (v1 convidado, Fase 4)** — decisões em 10.7; robustez e reconexão na v0.21 (topo). O texto abaixo é a proposta como foi aprovada. Esta seção define a *costura de identidade* que a Fase 4 (multiplayer) precisa desenhar para que a Fase 5 (contas, amigos, cosméticos) seja aditiva, não um retrofit. É reação à pergunta "começamos o multiplayer só por seed de sala, ou já alinhamos com criação de contas?".
 
 ### 10.1 O princípio: identidade é uma costura, separada do netcode
 

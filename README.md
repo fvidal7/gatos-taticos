@@ -1,71 +1,57 @@
-# Merge Arena — Fase 1: motor de simulação headless
+# Gatos Táticos
 
-Implementação do `/core` e `/data` do GDD v0.2. TypeScript puro, zero dependências de runtime, batalhas 100% determinísticas.
+Autobattler felino para celular e browser (PWA): partidas de 4 jogadores, de 5 a
+8 minutos, decisões na preparação e combate automático. Joga-se contra 3 bots ou
+online, em sala por código. Codinome do repositório: merge-arena.
 
-## Comandos
+- **No ar:** https://gatos-taticos.vercel.app
+- **Design:** [`docs/GDD.md`](docs/GDD.md) (fonte de verdade das regras) e
+  [`docs/GDD-tema-gatos.md`](docs/GDD-tema-gatos.md) (o tema)
+- **Visual:** [`docs/direcao-visual.md`](docs/direcao-visual.md)
+- **Deploy do multiplayer:** [`docs/deploy-multiplayer.md`](docs/deploy-multiplayer.md)
+- **Guia de trabalho no código:** [`CLAUDE.md`](CLAUDE.md)
+
+## Rodando
+
+Requer Node 22.
 
 ```bash
-npm run battle        # roda uma batalha de demonstração no console (2 comps do GDD)
-npm test              # 16 testes das regras do GDD (traits, grid, estrelas, dano...)
-npm run determinism   # critério de aceite da Fase 1: 1000 batalhas idênticas
+npm install
+npm run dev        # o jogo em http://localhost:5173
+npm run server     # servidor de jogo (online) em ws://localhost:2567
 ```
 
-Requer Node 20+ com `tsx` disponível (`npm i -g tsx` ou `npm i -D tsx` + ajustar scripts).
+Em dev o cliente procura o servidor no mesmo host, porta 2567, então o "Jogar
+online" funciona com os dois comandos acima (e no celular pela rede local, com
+`npm run dev:lan`).
 
-> **Nota offline:** o projeto foi criado sem acesso ao registro npm, então
-> `src/types/node-shim.d.ts` substitui o `@types/node`. Com rede, rode
-> `npm i -D typescript tsx @types/node` e **delete o shim**.
+## Verificação
+
+```bash
+npm run typecheck    # core e servidor sem DOM; UI com DOM
+npm test             # regras do core
+npm run test:server  # orquestração do multiplayer (relógio falso, sem socket)
+npm run determinism  # 1000 batalhas com a mesma seed dão o mesmo resultado
+npm run smoke        # servidor e cliente reais conversando por socket
+npm run build        # build do PWA
+```
+
+A CI (`.github/workflows/ci.yml`) roda tudo isso a cada push. Para balanceamento:
+`npm run balance`, `npm run ablation` e as sondas descritas no `CLAUDE.md`.
 
 ## Estrutura
 
 ```
-data/
-  config.json     ← TODO número de balanceamento (renda, juros, odds, HP, grid, banco...)
-  traits.json     ← 6 traits com thresholds 2/4 e efeitos declarativos
-  units.json      ← as 12 unidades do MVP
-src/core/         ← motor puro, sem UI
-  grid.ts         ← hex odd-r por trás da interface Grid { neighbors, distance }
-  rng.ts          ← mulberry32 seedado (nenhum Math.random no core)
-  data.ts         ← carregamento + validação dos JSONs
-  traits.ts       ← contagem de unidades distintas, thresholds, efeitos por portador
-  battle.ts       ← simulação em ticks de 100ms → lista de BattleEvent + resultado
-  types.ts        ← contratos compartilhados
-src/cli/
-  run-battle.ts   ← demo com tabuleiro ASCII e linha do tempo
-  tests.ts        ← suíte de testes (node:assert)
-  determinism.ts  ← harness do critério de aceite
-  gen.ts          ← gerador seedado de times aleatórios (base da simulação em massa da Fase 3)
+data/         todo número de balanceamento (unidades, traits, economia, odds…)
+src/core/     o jogo: simulação determinística, partida, loja, bots, habilidades
+              (TypeScript puro, sem DOM — roda no browser, no servidor e nos CLIs)
+src/ui/       PWA em React; uma tela de partida para offline e online (MatchStage)
+server/       servidor autoritativo (Colyseus): orquestração, sala, contrato de fio
+src/cli/      testes, verificação de determinismo e ferramentas de balanceamento
+docs/         GDD, tema, direção visual, deploy, prompts de arte
+tools/        pipeline dos sprites
 ```
 
-## Contrato da simulação
-
-```ts
-simulateBattle({ boardA, boardB }) → {
-  winner: 'A' | 'B' | 'draw',
-  ticks, seconds,
-  survivors: { A: [...], B: [...] },
-  activeTraits: { A: [...], B: [...] },
-  events: BattleEvent[]   // spawn | move | attack | heal | death
-}
-```
-
-A UI da Fase 2 **só consome eventos** — nunca calcula regra. Coordenadas de
-entrada são locais ao jogador (row 0 = linha de frente); o motor converte e
-espelha o lado B.
-
-## Garantias de determinismo
-
-- Unidades processadas em ordem fixa de índice.
-- Alvo: menor distância hexagonal, desempate por menor índice.
-- Movimento: vizinhos avaliados em ordem fixa; só move se **melhora** a distância.
-- Frenesi (últimos 10s): velocidade de ataque ×2, conforme GDD.
-- Nenhum `Math.random()` — verificado por 1000 execuções com hash SHA-256 idêntico.
-
-Performance atual: **~0,6ms por batalha** — a simulação em massa da Fase 3
-consegue rodar na casa de 100 mil batalhas por minuto num laptop.
-
-## Próximos passos (Fase 2)
-
-UI React por cima deste motor: tabuleiro hexagonal, loja, banco, drag-and-drop
-e o loop de partida completo (rodadas, economia com juros leves, pareamento,
-bots) — o loop de partida também entra no `/core`, a UI continua só renderizando.
+A regra que organiza o resto: **a regra de jogo mora no core**. A UI e o
+servidor só mandam ações validadas por ele e mostram o que ele devolve; toda
+aleatoriedade usa RNG com seed; nenhum número de balanceamento fica no código.

@@ -15,16 +15,16 @@ ficam intocados — regra nº 1.
 | Mundo | **Dia, no quintal**: céu claro com sol e nuvens, morros, árvores, cerca de madeira e gramado |
 | Tabuleiro | **2.5D em CSS**, sem three.js. O Kanto usa 3D de verdade (three.js + react-three-fiber, ~260 KB gzip), mas o 2.5D chega perto, mantém o DnD por `elementsFromPoint` e não pesa no PWA |
 | Piso | Canteiro de **grama** do lado do jogador e **terra batida** do lado inimigo (na batalha), com lateral de terra |
+| Logo | **Plaquinha de coleira em forma de peixe** com "GATOS / TÁTICOS" gravado |
+| Unidades | Os 16 PNGs atuais, **em pé** sobre o tabuleiro (sem a moeda do `UnitChip`) |
+| Ícones, UI, cenário, efeitos | **Código** (CSS/SVG). O Gemini fica só com o que pede detalhe pintado |
+| Animação | **Código**, ao vivo, sobre o PNG estático, presa ao relógio do replay |
 
 **Histórico:** a primeira escolha foi **noite** (telhados, telha de barro e
 ardósia). Ela foi implementada nas etapas 1 e 2, testada no celular e
 **trocada por dia em 15/10/2026**. O preview de dia com grama e terra (o demo
 da animação) ficou bem melhor. O nome do branch (`visual-noite`) ficou da
 primeira escolha.
-| Logo | **Plaquinha de coleira em forma de peixe** com "GATOS / TÁTICOS" gravado |
-| Unidades | Os 16 PNGs atuais, **em pé** sobre o tabuleiro (sem a moeda do `UnitChip`) |
-| Ícones, UI, cenário, efeitos | **Código** (CSS/SVG). O Gemini fica só com o que pede detalhe pintado |
-| Animação | **Código**, ao vivo, sobre o PNG estático, presa ao relógio do replay |
 
 ## Paleta e receita "gordinha"
 
@@ -257,5 +257,13 @@ entre quadros. Se o playtest pedir mais vida, o próximo passo barato é
    overlays, fichas, scout, pódio, lobby e histórico. Nenhum emoji sobra na
    UI: tudo é ícone pixel (`icons/pixel.ts`, 32 ícones). Só a estrela ★ segue
    como texto, em ouro com contorno.
-4. **Acabamento**: peso do PWA (fontes locais), Android fraco e
-   reduced-motion.
+4. **Acabamento** (em parte feita, 16/10/2026):
+   - feito: **cache offline** com sprites, ícones e fonte (antes o service
+     worker só guardava js/css/html, e offline os gatos vinham quebrados);
+     **Fredoka local** (`@fontsource-variable/fredoka`, só o subconjunto
+     latino, ~30 KB); **online sob demanda** (o cliente de rede sai do JS
+     inicial: 141 → 101 KB gzip); sprite que não carrega cai para as iniciais;
+     **reduced-motion** também nos efeitos de corpo da batalha (pulo,
+     investida, tranco e susto não andam; a morte só some);
+   - falta: **Android fraco** — medir no aparelho antes de cortar efeito
+     (contagem de partículas, respiração, `filter` nos flashes).

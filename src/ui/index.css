@@ -3944,6 +3944,14 @@ button {
   color: var(--text);
 }
 
+/* ícone pixel no meio do texto da dica ({swords}, {lock}): o mesmo desenho
+   que a tela usa, na altura da linha */
+.tip-inline-icon {
+  display: inline-block;
+  vertical-align: -4px;
+  margin: 0 1px;
+}
+
 /* "Entendi" é o que APOSENTA a dica (o resto da caixa só a esconde nesta
    rodada), então precisa parecer botão e ter alvo de toque próprio. */
 .tip-dismiss {
