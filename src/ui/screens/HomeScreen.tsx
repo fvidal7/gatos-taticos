@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MAX_NAME, NOME_PADRAO, getDisplayName, setDisplayName } from '../identity.js';
+import { ROOM_CODE_LENGTH, normalizeRoomCode } from '../../../server/protocol.js';
+import { pendingSession } from '../net/session.js';
 import { ProfileChip } from '../components/Profile.js';
 import { ArenaBackdrop } from '../components/ArenaBackdrop.js';
 import { Logo } from '../components/Logo.js';
@@ -20,10 +22,35 @@ interface Props {
  */
 const HERO_UNIT_ID = 'persa';
 
+/** Código vindo do link de convite (?sala=XXXX), já normalizado. */
+function codeFromLink(): string {
+  try {
+    return normalizeRoomCode(new URLSearchParams(location.search).get('sala') ?? '').slice(0, ROOM_CODE_LENGTH);
+  } catch {
+    return '';
+  }
+}
+
 export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
-  const [online, setOnline] = useState(false);
+  // Link de convite: abre direto o painel online com o código preenchido — o
+  // convidado só confere o apelido e toca Entrar.
+  const [code, setCode] = useState(codeFromLink);
+  const [online, setOnline] = useState(() => code !== '');
   const [name, setName] = useState(getDisplayName());
-  const [code, setCode] = useState('');
+  // Partida online que a aba perdeu ao recarregar (o servidor ainda segura o
+  // assento por alguns segundos — ver net/session.ts).
+  const [pending, setPending] = useState(pendingSession);
+  // a oferta some quando o servidor deixa de guardar o assento
+  useEffect(() => {
+    if (!pending) return;
+    const t = setTimeout(() => setPending(null), Math.max(0, pending.expiresAt - Date.now()));
+    return () => clearTimeout(t);
+  }, [pending]);
+
+  // tira o ?sala= do endereço: recarregar a Home depois não reabre o convite
+  useEffect(() => {
+    if (location.search.includes('sala=')) history.replaceState(null, '', location.pathname);
+  }, []);
 
   // seed vem do relógio — aleatoriedade só na camada UI (o campo manual saiu da Home)
   const play = () => onPlay(Date.now() % 1_000_000);
@@ -34,10 +61,11 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
     commitName();
     onOnline({ mode: 'create' });
   };
+  const codeOk = code.length === ROOM_CODE_LENGTH;
   const joinRoom = () => {
-    if (code.trim() === '') return;
+    if (!codeOk) return;
     commitName();
-    onOnline({ mode: 'join', code: code.trim() });
+    onOnline({ mode: 'join', code });
   };
 
   return (
@@ -64,6 +92,12 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
         </div>
       </div>
       <div className="home-actions">
+        {pending && !online && (
+          <button className="btn btn-battle home-resume" onClick={() => onOnline({ mode: 'reconnect', token: pending.token })}>
+            <PixelIcon name="swords" size={27} />
+            Voltar à partida ({pending.code})
+          </button>
+        )}
         {!online ? (
           <>
             <button className="btn btn-battle home-play" onClick={play}>
@@ -105,11 +139,20 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
             </div>
 
             <div className="ol-join-row">
+              {/* O código é case-insensitive para quem digita: o campo normaliza
+                  (maiúsculas, só letras válidas) e não deixa o teclado do celular
+                  "corrigir" nada. */}
               <input
                 className="ol-code-input"
-                placeholder="código"
+                placeholder="ABCD"
+                aria-label="Código da sala"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={ROOM_CODE_LENGTH}
+                onChange={(e) => setCode(normalizeRoomCode(e.target.value).slice(0, ROOM_CODE_LENGTH))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') joinRoom();
                 }}
@@ -117,7 +160,7 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
               <button
                 className="btn ol-join-btn"
                 onClick={joinRoom}
-                disabled={code.trim() === ''}
+                disabled={!codeOk}
               >
                 Entrar
               </button>

@@ -3,7 +3,7 @@
 // REGRAS, e regra no adaptador de transporte não tem teste. Aqui não entra nem
 // Colyseus nem estado — só arrays de booleanos indexados por assento.
 
-import { MAX_NAME, PROTOCOL_VERSION } from './protocol.js';
+import { MAX_NAME, PROTOCOL_VERSION, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from './protocol.js';
 
 /**
  * Quem pode iniciar a partida: o MENOR assento com cliente conectado.
@@ -59,4 +59,19 @@ export function versionMismatch(options: unknown, serverData: string): string | 
     'Seu jogo e o servidor estão em versões diferentes. ' +
     'Recarregue a página; se continuar, o servidor ainda não foi atualizado.'
   );
+}
+
+/**
+ * Sorteia um código de sala que ainda não está em uso. `pick(n)` devolve um
+ * inteiro em [0, n) — o adaptador passa o `randomInt` do node:crypto; os testes,
+ * um sorteio fixo. Com 24⁴ ≈ 330 mil códigos, colisão é rara, mas a lista de
+ * usados é conferida mesmo assim (e o laço tem teto, para nunca travar).
+ */
+export function roomCode(pick: (n: number) => number, used: ReadonlySet<string>): string {
+  for (let tentativa = 0; tentativa < 1000; tentativa++) {
+    let code = '';
+    for (let i = 0; i < ROOM_CODE_LENGTH; i++) code += ROOM_CODE_ALPHABET[pick(ROOM_CODE_ALPHABET.length)];
+    if (!used.has(code)) return code;
+  }
+  throw new Error('Sem código de sala livre');
 }

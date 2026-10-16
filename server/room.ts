@@ -6,9 +6,10 @@
 //   • rotear mensagens do cliente (ação/pronto/iniciar) para o assento certo;
 //   • reconexão: bot assume ao cair, humano retoma o assento ao voltar.
 
+import { randomInt } from 'node:crypto';
 import { Room, ServerError, type Client } from 'colyseus';
 import { Arena, type ArenaHooks, type Clock, type SeatInit } from './arena.js';
-import { hostSeat, sanitizeJoin, versionMismatch } from './lobby.js';
+import { hostSeat, roomCode, sanitizeJoin, versionMismatch } from './lobby.js';
 import { dataFingerprint, loadConfig } from '../src/core/data.js';
 import { C2S, ERR_VERSION, S2C, type LobbyState } from './protocol.js';
 
@@ -21,11 +22,16 @@ const RECONNECT_SECONDS = 30;
  *  conferido pelo parseAction do core. */
 type ActionEnvelope = { action?: unknown } | null | undefined;
 
+/** Conjunto (na presence) dos códigos de sala em uso, para não repetir. */
+const CODES_KEY = 'arena:codes';
+
 interface SeatSlot {
   accountId: string;
   displayName: string;
   client: Client | null; // cliente ocupando o assento (null = vazio no lobby ou caído)
   readyForNext: boolean; // pediu revanche (ou entrou já durante o lobby de revanche)
+  /** caiu sem querer e a janela de reconexão está aberta: o assento é dele */
+  awaiting: boolean;
 }
 
 export class ArenaRoom extends Room {
@@ -38,8 +44,13 @@ export class ArenaRoom extends Room {
   private seats: (SeatSlot | null)[] = [null, null, null, null];
   private seatOfSession = new Map<string, number>();
 
-  onCreate(options: { seed?: number } = {}): void {
+  async onCreate(options: { seed?: number } = {}): Promise<void> {
     this.seed = options.seed ?? (Date.now() & 0x7fffffff);
+    // O código da sala É o roomId: 4 letras para ler em voz alta (protocol.ts).
+    // O Colyseus aceita trocar o id aqui, antes de anunciar a sala.
+    const used = new Set(await this.presence.smembers(CODES_KEY));
+    this.roomId = roomCode((n) => randomInt(n), used);
+    await this.presence.sadd(CODES_KEY, this.roomId);
 
     this.onMessage(C2S.action, (client, msg: ActionEnvelope) => {
       const seat = this.seatOfSession.get(client.sessionId);
@@ -88,10 +99,9 @@ export class ArenaRoom extends Room {
 
   onJoin(client: Client, options: unknown): void {
     // Assento livre = nunca ocupado OU abandonado (o dono saiu / caiu de vez).
-    // O slot abandonado não é apagado no retorno ao lobby de propósito: uma
-    // reconexão pendente ainda aponta para ele, e o nome de quem caiu continua
-    // visível na sala até alguém assumir o lugar.
-    const seatId = this.seats.findIndex((s) => s === null || s.client === null);
+    // Quem caiu e ainda pode voltar (`awaiting`) segura o lugar: sem isso, quem
+    // entrasse pelo código tomava o assento de quem foi ao WhatsApp mandá-lo.
+    const seatId = this.seats.findIndex((s) => s === null || (s.client === null && !s.awaiting));
     if (seatId === -1) {
       client.leave();
       return;
@@ -103,6 +113,7 @@ export class ArenaRoom extends Room {
       // pronto, senão travaria o auto-início de todo mundo esperando um botão
       // que só o pódio mostra.
       readyForNext: this.matchNonce > 0,
+      awaiting: false,
     };
     this.seatOfSession.set(client.sessionId, seatId);
     client.send(S2C.seat, { seatId });
@@ -115,56 +126,67 @@ export class ArenaRoom extends Room {
   async onLeave(client: Client, consented?: boolean): Promise<void> {
     const seatId = this.seatOfSession.get(client.sessionId);
     if (seatId === undefined) return;
-
-    // Fora de partida (lobby inicial ou de revanche): o assento volta a ficar
-    // livre. A próxima partida segue esperando o anfitrião — nada a disparar aqui.
-    if (!this.started || !this.arena) {
-      this.seats[seatId] = null;
-      this.seatOfSession.delete(client.sessionId);
-      this.broadcastLobby();
-      return;
-    }
-
-    // Durante a partida: o bot assume o assento imediatamente.
-    this.arena.setConnected(seatId, false);
     this.seatOfSession.delete(client.sessionId);
-    this.broadcastLobby();
+    const slot = this.seats[seatId];
+    if (slot) slot.client = null;
+    // Em partida, o bot assume o assento já (volta ao humano se ele voltar).
+    this.arena?.setConnected(seatId, false);
 
-    // Saída intencional: não espera reconexão — o bot fica com o assento.
+    // Saída intencional: não espera reconexão.
     if (consented) {
-      const slot = this.seats[seatId];
-      if (slot) slot.client = null;
-      this.arena.abandon(seatId);
-      this.broadcastLobby();
+      this.release(seatId);
       return;
     }
 
-    // Queda: dá uma janela de reconexão antes de o bot ficar de vez.
+    // Queda — em partida OU no lobby: o lugar fica guardado pela janela de
+    // reconexão. No lobby importa tanto quanto: o caso clássico é trocar de app
+    // para mandar o código no WhatsApp, e o celular derruba o socket.
+    if (slot) slot.awaiting = true;
+    this.broadcastLobby();
     try {
       const back = await this.allowReconnection(client, RECONNECT_SECONDS);
-      const slot = this.seats[seatId];
-      if (slot) slot.client = back;
+      const atual = this.seats[seatId];
+      if (atual) {
+        atual.client = back;
+        atual.awaiting = false;
+      }
       this.seatOfSession.set(back.sessionId, seatId);
       back.send(S2C.seat, { seatId });
-      // `?.` porque a espera acima é longa: a partida pode ter acabado e a sala
-      // voltado ao lobby nesse meio-tempo, e aí não há mais arena. (O TS acha
-      // que `arena` segue não-nulo por causa da guarda lá em cima — a narrowing
-      // não sobrevive ao await na prática, só no tipo.)
-      this.arena?.setConnected(seatId, true); // reenvia a visão atual e volta ao humano
+      // A espera acima é longa: a partida pode ter começado, acabado ou voltado
+      // ao lobby nesse meio-tempo — por isso a arena é lida de novo aqui.
+      const arena = this.arena;
+      if (arena) {
+        arena.setConnected(seatId, true); // reenvia a visão atual e volta ao humano
+        // Quem volta precisa saber ONDE a partida está: a fase com o tempo que
+        // falta, a rodada em replay (o cliente descarta se já a tocou) e o
+        // ready-up da prep. Sem isso, a tela ficava presa no que viu antes de cair.
+        const info = arena.phaseInfo();
+        back.send(S2C.phase, info);
+        if (info.phase === 'battle' && arena.lastRound) back.send(S2C.round, arena.lastRound);
+        if (info.phase === 'prep') back.send(S2C.ready, arena.readyState());
+      }
       this.broadcastLobby();
     } catch {
-      // Reconexão expirou: o bot fica com o assento até o fim.
-      const slot = this.seats[seatId];
-      if (slot) slot.client = null;
-      this.arena?.abandon(seatId);
-      this.broadcastLobby();
+      // Reconexão expirou: o dono não volta.
+      const atual = this.seats[seatId];
+      if (atual) atual.awaiting = false;
+      this.release(seatId);
     }
   }
 
+  /** O dono do assento não volta: no lobby o lugar fica livre; em partida, o bot
+   *  fica com ele até o fim (e a arena para de contá-lo como plateia). */
+  private release(seatId: number): void {
+    if (this.started && this.arena) this.arena.abandon(seatId);
+    else this.seats[seatId] = null;
+    this.broadcastLobby();
+  }
+
   /** Sala descartada (o Colyseus faz isso quando o último cliente sai). */
-  onDispose(): void {
+  async onDispose(): Promise<void> {
     this.arena?.dispose();
     this.arena = null;
+    await this.presence.srem(CODES_KEY, this.roomId); // o código volta a ficar livre
   }
 
   /**
@@ -225,6 +247,15 @@ export class ArenaRoom extends Room {
       battleWindowCapSeconds: BATTLE_WINDOW_CAP_SECONDS,
     });
     this.broadcastLobby();
+    // Assento com dono mas sem cliente: quem caiu e pode voltar (o bot joga
+    // enquanto isso) ou quem já tinha ido de vez numa partida anterior (bot até
+    // o fim). Sem isso o assento contava como humano presente, e a preparação
+    // esperava o prazo inteiro por ninguém.
+    this.seats.forEach((s, i) => {
+      if (!s || s.client) return;
+      this.arena!.setConnected(i, false);
+      if (!s.awaiting) this.arena!.abandon(i);
+    });
     this.arena.start();
   }
 
@@ -239,6 +270,7 @@ export class ArenaRoom extends Room {
     return {
       setTimeout: (fn, ms) => this.clock.setTimeout(fn, ms),
       clearTimeout: (h) => (h as { clear(): void }).clear(),
+      time: () => Date.now(),
     };
   }
 
@@ -246,7 +278,7 @@ export class ArenaRoom extends Room {
     return {
       onView: (seatId, view) => this.seats[seatId]?.client?.send(S2C.view, view),
       onRoundResult: (result) => this.broadcast(S2C.round, result),
-      onPhase: (phase, round) => this.broadcast(S2C.phase, { phase, round }),
+      onPhase: (info) => this.broadcast(S2C.phase, info),
       onReject: (seatId, message) => this.seats[seatId]?.client?.send(S2C.reject, { message }),
       onReady: (ready, humans) => this.broadcast(S2C.ready, { ready, humans }),
     };

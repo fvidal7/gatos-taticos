@@ -82,6 +82,10 @@ const REPAY_RATE = 0.3;
 // Cor do projétil por time.
 const SHOT_ALLY = '#ffd84d';
 const SHOT_FOE = '#ff7070';
+// Replay com prazo (online): tempo deixado para o resultado e o resumo depois
+// do último golpe, e o teto da aceleração automática.
+const FIT_RESERVE_MS = 2500;
+const MAX_FIT_RATE = 3;
 
 function replayTo(
   result: BattleResult,
@@ -181,9 +185,13 @@ interface Props {
   /** Último tick tocado: o placar da rodada passa a valer aqui, junto com o resultado na tela. */
   onEnded?(): void;
   onDone(): void;
+  /** Até quando o replay pode tocar (ms, Date.now) — no online, a janela do
+   *  servidor, que troca de fase quando ela acaba. Batalha que não caberia
+   *  acelera sozinha, em vez de ser cortada no meio. null = sem prazo. */
+  deadline?: number | null;
 }
 
-export function BattleView({ result, humanSide, title, onEnded, onDone }: Props) {
+export function BattleView({ result, humanSide, title, onEnded, onDone, deadline = null }: Props) {
   const cfg = loadConfig();
   const { cols, rows } = cfg.grid;
   const tps = cfg.battle.ticksPerSecond;
@@ -191,9 +199,14 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
   const boardRef = useRef<HTMLDivElement>(null);
   const fxRef = useRef<HTMLDivElement>(null);
   const [tick, setTick] = useState(0);
-  const [speed, setSpeed] = useState(1);
-  const speedRef = useRef(speed);
-  speedRef.current = speed;
+  const [speed, setSpeed] = useState(1); // escolha do jogador: 1× ou 2×
+  // Piso de velocidade para caber no prazo (1 = cabe). Recalculado quando o
+  // prazo chega — no online ele vem na mensagem de fase, logo depois da rodada.
+  const [minRate, setMinRate] = useState(1);
+  // a velocidade que vale: a do jogador, ou mais, se o prazo pedir
+  const rate = Math.max(speed, minRate);
+  const rateRef = useRef(rate);
+  rateRef.current = rate;
   // acc = ms de batalha decorridos; debt = ms congelados ainda não pagos
   const clock = useRef({ acc: 0, last: 0, debt: 0, freezeUntil: 0 });
   const paused = useRef<Animation[]>([]);
@@ -263,7 +276,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
       } else {
         const repay = Math.min(c.debt, dt * REPAY_RATE);
         c.debt -= repay;
-        c.acc += (dt + repay) * speedRef.current;
+        c.acc += (dt + repay) * rateRef.current;
       }
       const t = Math.floor(c.acc / (1000 / tps));
       setTick(Math.min(t, result.ticks));
@@ -272,6 +285,20 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [result, tps]);
+
+  // Quanto falta de batalha ÷ quanto falta de prazo (menos a reserva) = a
+  // velocidade mínima. Usa o que já tocou (acc), porque o prazo chega um pouco
+  // depois do começo do replay.
+  useEffect(() => {
+    if (deadline === null) {
+      setMinRate(1);
+      return;
+    }
+    const restante = (result.ticks / tps) * 1000 - clock.current.acc;
+    const prazo = deadline - Date.now() - FIT_RESERVE_MS;
+    const precisa = prazo <= 0 ? MAX_FIT_RATE : restante / prazo;
+    setMinRate(Math.min(MAX_FIT_RATE, Math.max(1, precisa)));
+  }, [deadline, result, tps]);
 
   /** Congela relógio e todas as animações do tabuleiro por `ms` (tempo real). */
   const hitStop = (ms: number) => {
@@ -341,7 +368,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
   // inclusive as que acabaram de montar neste render.
   useLayoutEffect(() => {
     for (const a of boardRef.current?.getAnimations({ subtree: true }) ?? []) {
-      if (a.playbackRate !== speed) a.updatePlaybackRate(speed);
+      if (a.playbackRate !== rate) a.updatePlaybackRate(rate);
     }
   });
 
@@ -364,7 +391,7 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
     const layer = fxRef.current;
     const board = boardRef.current;
     if (!ready || !layer || !board || st.last === tick) return;
-    const ctx: fx.FxCtx = { layer, rate: speed, reduced };
+    const ctx: fx.FxCtx = { layer, rate, reduced };
     const evs = result.events;
     // pulou vários ticks de uma vez (aba voltou do fundo): sem efeito atrasado
     const behind = st.last >= 0 && tick - st.last > 3;
@@ -383,9 +410,9 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
       const d = fx.dir(pa, pt);
       const body = figOf(e.idx);
       if (unitById(a.unitId).alcance <= 1) {
-        if (body) fx.lunge(body, d, speed);
+        if (body) fx.lunge(body, d, rate);
       } else {
-        if (body) fx.recoil(body, d, speed);
+        if (body) fx.recoil(body, d, rate);
         const lead = Math.min(160, Math.max(70, (e.t - tickF) * (1000 / tps)));
         fx.projectile(ctx, chest(pa), chest(pt), a.side === humanSide ? SHOT_ALLY : SHOT_FOE, lead);
       }
@@ -410,8 +437,8 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
         const d = a ? fx.dir(feet(a), pt) : { x: 0, y: 0 };
         const body = figOf(e.target);
         if (body) {
-          fx.flash(body, speed);
-          fx.knock(body, d, speed, !!e.crit);
+          fx.flash(body, rate);
+          fx.knock(body, d, rate, !!e.crit);
         }
         const c = chest(pt);
         fx.burst(ctx, { x: c.x - d.x * 8, y: c.y - d.y * 8 }, {
@@ -424,11 +451,11 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
         });
         if (e.crit) {
           fx.slash(ctx, c);
-          if (!reduced) fx.shake(board, 6, speed);
+          if (!reduced) fx.shake(board, 6, rate);
         }
       } else if (e.type === 'move') {
         const body = figOf(e.idx);
-        if (body) fx.hop(body, speed);
+        if (body) fx.hop(body, rate);
         const u = units.get(e.idx);
         if (u) {
           const from = toScreen(e.from);
@@ -437,17 +464,17 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
       } else if (e.type === 'death') {
         const u = units.get(e.idx);
         const body = figOf(e.idx);
-        if (u && body) fx.die(body, u.side === humanSide ? -1 : 1, speed);
+        if (u && body) fx.die(body, u.side === humanSide ? -1 : 1, rate);
         if (u) fx.burst(ctx, chest(feet(u)), { n: 14, colors: ['#ffffff', '#d9dcef', '#b9bdd6'], size: 6, d0: 16, d1: 34, ms: 520 });
       } else if (e.type === 'wake') {
         const u = units.get(e.idx);
         const body = figOf(e.idx);
-        if (body) fx.startle(body, speed);
+        if (body) fx.startle(body, rate);
         if (u) fx.popText(ctx, '!', { x: feet(u).x, y: feet(u).y - fig * (artTop(u.stars) + 0.15) }, 'bfx-bang');
       } else if (e.type === 'revive') {
         const u = units.get(e.idx);
         const body = figOf(e.idx);
-        if (body) fx.revive(body, speed);
+        if (body) fx.revive(body, rate);
         if (u) fx.burst(ctx, chest(feet(u)), { n: 12, colors: ['#fff3b0', '#ffd84d'], size: 5, d0: 14, d1: 30, ms: 560 });
       } else if (e.type === 'heal') {
         const u = units.get(e.idx);
@@ -493,7 +520,8 @@ export function BattleView({ result, humanSide, title, onEnded, onDone }: Props)
           {(tick / tps).toFixed(0)}s
         </span>
         <button className="btn btn-mini" onClick={() => setSpeed(speed === 1 ? 2 : 1)} aria-label="Velocidade do replay">
-          {speed}×
+          {/* a que vale de fato: com prazo apertado pode ser "1,4×" */}
+          {Number.isInteger(rate) ? rate : rate.toFixed(1).replace('.', ',')}×
         </button>
       </div>
       <div ref={wrapRef} className="battle-board-wrap">

@@ -11,8 +11,8 @@ import { initFromDisk } from '../src/cli/node-data.js';
 import type { MatchView } from '../src/core/view.js';
 import type { RoundResult } from '../src/core/types.js';
 import { Arena, type ArenaHooks, type ArenaPhase, type Clock, type SeatInit, type TimerHandle } from './arena.js';
-import { hostSeat, sanitizeJoin, versionMismatch } from './lobby.js';
-import { MAX_NAME, PROTOCOL_VERSION } from './protocol.js';
+import { hostSeat, roomCode, sanitizeJoin, versionMismatch } from './lobby.js';
+import { MAX_NAME, PROTOCOL_VERSION, ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH, normalizeRoomCode } from './protocol.js';
 
 initFromDisk();
 
@@ -37,6 +37,9 @@ class FakeClock implements Clock {
   clearTimeout(handle: TimerHandle): void {
     this.q = this.q.filter((t) => t.id !== handle);
   }
+  time(): number {
+    return this.now;
+  }
   /** Dispara timers em ordem até a fila esvaziar (ou estourar o guard). */
   runUntilIdle(maxSteps = 5000): number {
     let steps = 0;
@@ -55,7 +58,7 @@ interface Captured {
   views: Map<number, MatchView>; // última visão por assento
   viewCount: number;
   rounds: RoundResult[];
-  phases: { phase: ArenaPhase; round: number }[];
+  phases: { phase: ArenaPhase; round: number; msLeft: number | null }[];
   rejects: { seatId: number; message: string }[];
   readys: { ready: number[]; humans: number[] }[]; // ready-up publicado (o "1/2")
 }
@@ -67,7 +70,7 @@ function makeArena(seed: number, seats: SeatInit[], prepSeconds = 30) {
       captured.viewCount++;
     },
     onRoundResult: (r) => captured.rounds.push(r),
-    onPhase: (phase, round) => captured.phases.push({ phase, round }),
+    onPhase: (info) => captured.phases.push(info),
     onReject: (seatId, message) => captured.rejects.push({ seatId, message }),
     onReady: (ready, humans) => captured.readys.push({ ready, humans }),
   };
@@ -113,6 +116,24 @@ test('lobby: versão do cliente precisa bater (protocolo e dados)', () => {
   assert.match(versionMismatch(undefined, 'abc')!, /vers/);
 });
 
+test('lobby: código de sala tem 4 letras do alfabeto sem I/O e não repete um em uso', () => {
+  let i = 0;
+  const seq = [0, 1, 2, 3, 0, 1, 2, 4]; // 1º sorteio "ABCD" (em uso), 2º "ABCE"
+  const pick = (n: number) => seq[i++ % seq.length] % n;
+  const code = roomCode(pick, new Set(['ABCD']));
+  assert.equal(code, 'ABCE');
+  assert.equal(code.length, ROOM_CODE_LENGTH);
+  assert.ok(!ROOM_CODE_ALPHABET.includes('I') && !ROOM_CODE_ALPHABET.includes('O'));
+  // sem saída (tudo em uso) lança em vez de travar
+  assert.throws(() => roomCode(() => 0, new Set(['AAAA'])), /livre/);
+});
+
+test('lobby: o código digitado é normalizado (minúscula, espaço, traço)', () => {
+  assert.equal(normalizeRoomCode(' hu-wu '), 'HUWU');
+  assert.equal(normalizeRoomCode('Huwu'), 'HUWU');
+  assert.equal(normalizeRoomCode('h u w u!'), 'HUWU');
+});
+
 const HUMAN: SeatInit = { accountId: 'guest-0', displayName: 'Você' };
 const BOT = (n: number): SeatInit => ({ accountId: null, displayName: `Bot ${n}` });
 
@@ -142,7 +163,7 @@ test('arena: a batalha decisiva toca antes de "over" (janela de replay na últim
   const hooks: ArenaHooks = {
     onView: () => {},
     onRoundResult: () => {},
-    onPhase: (phase) => timed.push({ phase, at: clock.now }),
+    onPhase: ({ phase }) => timed.push({ phase, at: clock.now }),
     onReject: () => {},
   };
   const humano = (n: number): SeatInit => ({ accountId: `guest-${n}`, displayName: `P${n}` });
@@ -260,6 +281,28 @@ test('arena: quem desconecta sai do DENOMINADOR do ready-up', () => {
   assert.equal(captured.rounds.length, 1, 'a saída destravou o resolve');
 });
 
+// ── O que quem reconecta precisa receber ──────────────────────────────────────
+test('arena: a fase sai com o tempo que falta (prep: o prazo; battle: a janela)', () => {
+  const { arena, clock, captured } = makeArena(4242, [HUMAN, BOT(1), BOT(2), BOT(3)]);
+  arena.start();
+  assert.deepEqual(captured.phases.at(-1), { phase: 'prep', round: 1, msLeft: 30_000 });
+  clock.now += 12_000; // o relógio anda sem disparar nada (o timer é em 30 s)
+  assert.equal(arena.phaseInfo().msLeft, 18_000, 'quem reconecta aos 12 s vê 18 s');
+  arena.setReady(0);
+  const battle = captured.phases.at(-1)!;
+  assert.equal(battle.phase, 'battle');
+  const maior = Math.max(...arena.lastRound!.battles.map((b) => b.result.seconds));
+  assert.equal(battle.msLeft, Math.min(maior + 4, 25) * 1000, 'janela = maior batalha + resumo, com teto');
+  assert.equal(arena.lastRound!.round, 1, 'a rodada em replay fica disponível para reenvio');
+});
+
+test('arena: readyState é o mesmo ready-up publicado (para reenviar a quem volta)', () => {
+  const { arena, captured } = makeArena(77, [HUMAN, { accountId: 'guest-1', displayName: 'P2' }, BOT(2), BOT(3)]);
+  arena.start();
+  arena.setReady(0);
+  assert.deepEqual(arena.readyState(), captured.readys.at(-1));
+});
+
 // ── Entrada não confiável e ciclo de vida ────────────────────────────────────
 test('arena: lixo no canal de ação vira recusa, sem lançar nem mexer no estado', () => {
   const { arena, captured } = makeArena(321, [HUMAN, BOT(1), BOT(2), BOT(3)]);
@@ -314,7 +357,7 @@ test('arena: eliminado o último humano, ele vê a própria derrota e o resto ac
     hooks: {
       onView: () => {},
       onRoundResult: (r) => rounds.push(r),
-      onPhase: (phase, round) => timed.push({ phase, round, at: clock.now }),
+      onPhase: ({ phase, round }) => timed.push({ phase, round, at: clock.now }),
     },
     prepSeconds: 30,
     summarySeconds: 4,

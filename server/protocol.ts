@@ -19,11 +19,25 @@ export type ArenaPhase = 'prep' | 'battle' | 'over';
  * jogo têm a própria impressão digital (`dataFingerprint` do core), conferida
  * junto na entrada da sala.
  */
-export const PROTOCOL_VERSION = 2; // 2: ação buyAndPlace
+export const PROTOCOL_VERSION = 2; // 2: ação buyAndPlace, msLeft nas fases, código de 4 letras
 
 /** Código do erro de entrada por versão diferente (ServerError do onAuth). O
  *  cliente o reconhece para oferecer "Recarregar" em vez de só "Voltar". */
 export const ERR_VERSION = 4409;
+
+/**
+ * Código da sala: 4 letras maiúsculas, sem as que se confundem com número (I, O)
+ * — é para ser lido em voz alta e digitado no celular. Era o id interno do
+ * Colyseus (9 caracteres com minúsculas, `_` e `-`), e o teclado do celular, que
+ * capitaliza a 1ª letra, bastava para a entrada falhar.
+ */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const ROOM_CODE_LENGTH = 4;
+
+/** O que a pessoa digitou → o código: maiúsculas, só letras do alfabeto. */
+export function normalizeRoomCode(input: string): string {
+  return [...input.toUpperCase()].filter((c) => ROOM_CODE_ALPHABET.includes(c)).join('');
+}
 
 /** Limite do apelido. Mora no contrato porque vale dos dois lados: o cliente
  *  limita o campo, o servidor corta o que chegar (um cliente adulterado manda
@@ -87,6 +101,11 @@ export interface LobbyState {
 export interface PhaseMsg {
   phase: ArenaPhase;
   round: number;
+  /** quanto falta para a fase virar, em ms, no momento do envio — prep: o prazo
+   *  (a contagem na tela); battle: a janela de replay (a batalha que não couber
+   *  acelera). null em 'over'. Relativo, não absoluto: os relógios do servidor e
+   *  do celular não batem. */
+  msLeft: number | null;
 }
 
 export interface RejectMsg {

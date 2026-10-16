@@ -491,6 +491,7 @@ export function MatchStage({ feed, onExit, podiumActions, waiting, className }: 
             setBattleEnded(true);
           }}
           onDone={() => setUi('summary')}
+          deadline={phase?.phase === 'battle' ? (phase.replayEndsAt ?? null) : null}
         />
       ) : (
         <PrepBoard

@@ -26,12 +26,23 @@ export interface SeatInit {
   displayName: string;
 }
 
-// Relógio injetável: produção usa o setTimeout global (envolvido em index.ts);
-// testes usam um relógio falso que avança na mão (determinismo, sem tempo real).
+// Relógio injetável: produção usa o relógio da sala (room.ts); testes usam um
+// relógio falso que avança na mão (determinismo, sem tempo real).
 export type TimerHandle = unknown;
 export interface Clock {
   setTimeout(fn: () => void, ms: number): TimerHandle;
   clearTimeout(handle: TimerHandle): void;
+  /** agora, em ms (só diferenças importam: é para o "quanto falta") */
+  time(): number;
+}
+
+/** Fase atual e quanto falta para ela virar (prep: o prazo; battle: a janela de
+ *  replay) — o que o cliente precisa para contar o tempo certo, inclusive quem
+ *  reconecta no meio. null em 'over' (não há próxima). */
+export interface PhaseInfo {
+  phase: ArenaPhase;
+  round: number;
+  msLeft: number | null;
 }
 
 export interface ArenaHooks {
@@ -39,8 +50,8 @@ export interface ArenaHooks {
   onView(seatId: number, view: MatchView): void;
   /** resultado da rodada (com os BattleEvent[]) — vai a todos; boards já são públicos */
   onRoundResult(result: RoundResult): void;
-  /** transição de fase da arena */
-  onPhase(phase: ArenaPhase, round: number): void;
+  /** transição de fase da arena, com o tempo até a próxima */
+  onPhase(info: PhaseInfo): void;
   /** ação recusada pelo core (fase errada, elixir insuficiente…) */
   onReject?(seatId: number, message: string): void;
   /** ready-up: quem já apertou Batalhar e quem esta prep ainda espera (o "1/2") */
@@ -61,6 +72,9 @@ export class Arena {
   readonly match: Match;
   private phase: ArenaPhase = 'prep';
   private timer: TimerHandle | null = null;
+  /** quando o timer armado dispara (no relógio injetado); null sem timer */
+  private deadline: number | null = null;
+  private last: RoundResult | null = null;
   private readonly ready = new Set<number>();
   /** assentos humanos cujo dono não volta mais (saiu ou a reconexão expirou) */
   private readonly abandoned = new Set<number>();
@@ -83,6 +97,24 @@ export class Arena {
 
   get currentPhase(): ArenaPhase {
     return this.phase;
+  }
+
+  /** Fase + tempo restante agora — para quem (re)entra no meio dela. */
+  phaseInfo(): PhaseInfo {
+    const msLeft =
+      this.phase === 'over' || this.deadline === null ? null : Math.max(0, this.deadline - this.opts.clock.time());
+    return { phase: this.phase, round: this.match.state.round, msLeft };
+  }
+
+  /** Última rodada resolvida (a que está em replay durante 'battle'). */
+  get lastRound(): RoundResult | null {
+    return this.last;
+  }
+
+  /** O ready-up atual: quem já apertou Batalhar e quem a prep espera. */
+  readyState(): { ready: number[]; humans: number[] } {
+    const humans = this.humanSeats();
+    return { ready: humans.filter((id) => this.ready.has(id)), humans };
   }
 
   /** Visão de um assento — usada pelo adaptador para responder um join/reconexão. */
@@ -136,9 +168,9 @@ export class Arena {
     if (this.opts.seats[seatId].accountId === null) return; // assento de bot puro
     p.isBot = !connected;
     if (!connected) this.ready.delete(seatId);
-    else if (this.phase === 'prep' && p.alive) {
-      this.opts.hooks.onView(seatId, this.view(seatId)); // reenvia o estado ao voltar
-    }
+    // reenvia o estado ao voltar, em qualquer fase (a fase e a rodada em
+    // replay quem reenvia é o adaptador, que fala só com esse cliente)
+    else this.opts.hooks.onView(seatId, this.view(seatId));
     // Entrar/sair mexe no DENOMINADOR (humanSeats), não só no numerador: sem
     // reemitir, o contador de quem ficou travaria em "1/2" esperando um assento
     // que agora é bot.
@@ -173,10 +205,10 @@ export class Arena {
     this.phase = 'prep';
     this.ready.clear();
     this.broadcastViews();
-    this.opts.hooks.onPhase('prep', this.match.state.round);
-    this.emitReady(); // zera o contador da prep nova (0/N)
     // Sem plateia, a preparação não espera ninguém (só bots decidem).
     this.arm(this.nobodyWatching() ? 0 : this.opts.prepSeconds * 1000, () => this.resolve());
+    this.opts.hooks.onPhase(this.phaseInfo()); // depois do arm: leva o prazo
+    this.emitReady(); // zera o contador da prep nova (0/N)
   }
 
   private resolve(): void {
@@ -188,9 +220,9 @@ export class Arena {
     const watched = !this.nobodyWatching();
     this.phase = 'battle';
     const result = this.match.resolveRound(variedBot); // bots (e assentos caídos) jogam aqui
+    this.last = result;
     this.opts.hooks.onRoundResult(result);
     this.broadcastViews();
-    this.opts.hooks.onPhase('battle', result.round);
     // A janela de replay toca em TODA rodada assistida — inclusive na decisiva.
     // Se a partida acabou, ainda seguramos a fase 'battle' pela janela para o
     // cliente ver a última batalha; só então emitimos 'over'. Sem isso,
@@ -198,6 +230,9 @@ export class Arena {
     // para a classificação.
     const over = this.match.state.phase === 'over';
     this.arm(watched ? this.battleWindowMs(result) : 0, () => (over ? this.finish() : this.nextRound()));
+    // depois do arm: o msLeft é a janela de replay — a batalha que não couber
+    // nela acelera no cliente, em vez de ser cortada no meio
+    this.opts.hooks.onPhase(this.phaseInfo());
   }
 
   private nextRound(): void {
@@ -210,7 +245,7 @@ export class Arena {
     if (this.disposed) return;
     this.phase = 'over';
     this.clearTimer();
-    this.opts.hooks.onPhase('over', this.match.state.round);
+    this.opts.hooks.onPhase(this.phaseInfo());
   }
 
   // ── Auxiliares ──────────────────────────────────────────────────────────────
@@ -241,8 +276,8 @@ export class Arena {
   /** Publica o ready-up (numerador e denominador). Filtra o numerador pelos
    *  esperados: um assento pronto que morreu/caiu não pode contar como "3/2". */
   private emitReady(): void {
-    const humans = this.humanSeats();
-    this.opts.hooks.onReady?.(humans.filter((id) => this.ready.has(id)), humans);
+    const { ready, humans } = this.readyState();
+    this.opts.hooks.onReady?.(ready, humans);
   }
 
   /** Janela de replay: o maior combate da rodada + o resumo, com teto. O cliente
@@ -265,6 +300,7 @@ export class Arena {
 
   private arm(ms: number, fn: () => void): void {
     this.clearTimer();
+    this.deadline = this.opts.clock.time() + ms;
     this.timer = this.opts.clock.setTimeout(fn, ms);
   }
 
@@ -273,5 +309,6 @@ export class Arena {
       this.opts.clock.clearTimeout(this.timer);
       this.timer = null;
     }
+    this.deadline = null;
   }
 }
