@@ -1,0 +1,31 @@
+# Verificação automática: o que o CLAUDE.md manda rodar antes de commitar, agora
+# rodando sozinho a cada push e PR — commit direto na main não pula etapa.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos (core sem DOM + UI)
+        run: npm run typecheck
+      - name: Testes do core
+        run: npm test
+      - name: Testes da orquestração (servidor)
+        run: npm run test:server
+      - name: Determinismo (1000 batalhas)
+        run: npm run determinism
+      - name: Smoke do transporte (servidor + cliente reais)
+        run: npm run smoke
+      - name: Build do PWA
+        run: npm run build
