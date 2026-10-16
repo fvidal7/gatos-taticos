@@ -48,6 +48,7 @@ Autobattler simplificado para browser e mobile (PWA), estilo Merge Tactics da Su
   - **Em DEV o cliente usa o servidor LOCAL por padrão** (`src/ui/net/config.ts`): o `.env.local` do `vercel env pull` não vence mais; outro servidor só com `VITE_DEV_SERVER_URL`. Para simular queda: `window.__room.connection.close(3000)` (espelho só em DEV).
   - **PWA**: precache com sprites, ícones e fonte (antes, offline, os gatos vinham quebrados); Fredoka local (`@fontsource-variable/fredoka`, só latino); `OnlineScreen` sob demanda (JS inicial 141 → 101 KB gzip); sprite que falha cai para as iniciais; `prefers-reduced-motion` também nos efeitos de corpo da batalha. `npm run preview` (launch `merge-arena-preview`) serve o build com service worker.
   - **CI** (`.github/workflows/ci.yml`): typecheck, testes, `test:server`, determinismo, smoke e build a cada push/PR.
+  - **Balance — sonda de economia (`npm run economy-probe`, GDD v0.21 item 7)**: nenhuma regra mudou. As alavancas de regra (juros teto 3, streak mais forte) quase não movem o eixo econômico; o que move é o BOT: o streaker trava em 3 rerolls no spike e deixa elixir parado (subir o teto de juros muda o elixir de 75% das partidas e a colocação de nenhuma). Com 8 rerolls no spike a economia vai a 19,8–23,4% e o teste 2 passa em 2 de 3 seeds. Decisão em aberto: adotar esse streaker como régua do eixo antes de mexer em número.
   - **Achado de produção (16/10/2026)**: a URL da Railway em `.env.production` responde "Application not found" — o servidor de jogo NÃO está no ar, então o "Jogar online" de produção não conecta até ele ser republicado.
 
 ## Comandos
@@ -64,6 +65,7 @@ npm run ablation      # efeito CAUSAL de cada trait: mesmo tabuleiro com e sem o
 npm run trait-tolerance # varre um bot que troca valor bruto por trait (λ) vs o flex (npm run trait-tolerance -- <partidas> <seed>)
 npm run redesign-probe  # mede ✓3 / matriz equalizada / buff em memória, revertível (--preview mostra a matriz)
 npm run capstone-probe  # atingibilidade e PREÇO de um capstone ✓4 (npm run capstone-probe -- <partidas/trait> <seed-base>)
+npm run economy-probe   # alavancas do eixo econômico + checagens do bot streaker (npm run economy-probe -- <partidas> <seed-base>)
 npm test              # suíte de testes do core (deve SEMPRE passar antes de commit)
 npm run determinism   # verificação de determinismo (rodar após mexer em battle.ts/grid.ts)
 npm run test:server   # testes da orquestração multiplayer (Arena, relógio falso)

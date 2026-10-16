@@ -12,6 +12,18 @@
 4. **Ritmo de quem não joga mais**: eliminado o último humano da sala, o resto (só bots) resolve sem preparação nem janela de replay, como o offline sempre fez — os eliminados vão direto ao pódio. Desconectado conta como plateia até a janela de reconexão expirar.
 5. **Reconexão de verdade** (§10.7): o servidor já guardava o assento por 30 s, mas o cliente nunca voltava. Agora volta sozinho — inclusive no LOBBY, onde trocar de app para mandar o código derrubava o socket e perdia o lugar. O código da sala virou 4 letras sem I/O, para ler em voz alta.
 6. **A janela de replay é informada ao cliente** (`msLeft` na mensagem de fase): a batalha que não caberia nela acelera, em vez de ser cortada no meio (~2% das batalhas a 1×, medido em 6.860 batalhas de bots).
+7. **Sonda de economia (`npm run economy-probe`, nova) — o piso do teste 2 é, em boa parte, o INSTRUMENTO.** Medido em 3 seeds × 1.500 partidas, sem mudar regra nenhuma:
+
+   | variante | economia (streaker) por seed | teste 2 |
+   |---|---|---|
+   | hoje (juros teto 2, streak 1/2/3) | 17,8 · 17,7 · 20,4% | 2,58 · 2,60 · 2,23× |
+   | juros teto 3 | 18,5 · 17,8 · 20,8% | 2,46 · 2,59 · 2,21× |
+   | streak +1 por degrau (2/3/4) | 20,9 · 16,9 · 18,2% | 2,20 · 2,86 · 2,69× |
+   | streak só no topo (1/2/4) | 17,6 · 17,7 · 20,4% | 2,59 · 2,61 · 2,25× |
+   | **[bot] streaker gasta tudo no spike (8 rerolls, era 3)** | **19,8 · 23,4 · 23,0%** | **2,25 · 1,84 · 1,90×** |
+   | juros teto 3 + o mesmo bot | 21,1 · 23,1 · 23,8% | 2,08 · 1,87 · 1,90× |
+
+   As alavancas de REGRA quase não movem o eixo: o streak mais forte engorda também quem vence em sequência (o trait sobe para 48–49%) e piora a razão em 2 das 3 seeds. O motivo apareceu num teste pareado: subir o teto de juros muda o elixir em 75% das partidas e a colocação em **nenhuma** (100 de 100) — **os bots não convertem renda extra em força**, porque o reroll por turno é travado (1 a 3) e o elixir fica parado. Soltar o spike do streaker (knob de bot) sobe a economia em +2,0 a +5,7 pp e o teste 2 passa em 2 das 3 seeds. Outra constatação de instrumento: o spike pela rodada (R6) nunca morde — o streaker dispara sempre antes, por HP ≤ 5 (a variante "spike na R7" sai idêntica, dígito a dígito). É a 6ª armadilha de novo, no eixo econômico: antes de mexer em número de economia, decidir se a régua do eixo passa a ser o streaker que gasta tudo (muda a medida, não o jogo). **Em aberto para o Felipe.** Junto com o desempate de trait (+0,6 a +1,4 pp, medido na mesma revisão), o eixo chegaria perto de 24%.
 
 **Achado de operação (16/10/2026):** a URL do servidor em `.env.production` responde "Application not found" na Railway — o "Jogar online" de produção está fora do ar até o servidor ser republicado.
 

@@ -19,6 +19,7 @@
     "redesign-probe": "tsx src/cli/redesign-probe.ts",
     "capstone-probe": "tsx src/cli/capstone-probe.ts",
     "threshold-probe": "tsx src/cli/threshold-probe.ts",
+    "economy-probe": "tsx src/cli/economy-probe.ts",
     "test": "tsx src/cli/tests.ts",
     "test:server": "tsx server/tests.ts",
     "server": "tsx server/index.ts",
