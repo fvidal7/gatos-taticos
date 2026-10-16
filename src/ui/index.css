@@ -2560,18 +2560,18 @@ button {
   display: inline-flex;
 }
 
-/* Chip da Home: no canto do céu, acima da coleira do logo. É só o convite; os
-   números moram na .stats-screen. Ausente na 1ª sessão. */
+/* Botão do histórico na Home: no canto do céu, acima da coleira do logo,
+   sempre à mostra. Os números moram na .stats-screen; aqui só o total. */
 .profile-chip {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 10px 4px 12px;
+  gap: 5px;
+  padding: 3px 9px 3px 7px;
   border-radius: 999px;
   border: 2px solid var(--ink);
   background: linear-gradient(var(--panel-hi), var(--panel));
   box-shadow: var(--rim), var(--lip);
-  font-size: 12px;
+  font-size: 14px;
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
 
@@ -2580,15 +2580,20 @@ button {
   box-shadow: var(--rim), 0 1px 0 rgb(0 0 0 / 45%);
 }
 
-.pchip-nome {
+.pchip-label {
   font-weight: 700;
-  max-width: 110px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.pchip-n,
+/* total de partidas: o selo das abas do histórico */
+.pchip-n {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 25%);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
 .pchip-seta {
   color: var(--text-dim);
 }

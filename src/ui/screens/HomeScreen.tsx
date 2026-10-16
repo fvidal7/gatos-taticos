@@ -43,9 +43,8 @@ export function HomeScreen({ onPlay, onOnline, onStats }: Props) {
   return (
     <div className={`home-screen${online ? ' home-screen--online' : ''}`}>
       <ArenaBackdrop />
-      {/* Convite para o histórico: some sozinho na 1ª sessão (sem partidas) e
-          sai da frente quando o painel de online abre. A faixa existe mesmo
-          vazia, para o logo não mudar de lugar entre a 1ª sessão e as outras. */}
+      {/* Botão do histórico: sempre à mostra, só sai da frente quando o painel
+          de online abre. A faixa fica mesmo vazia, para o logo não pular. */}
       <div className="home-topbar">{!online && <ProfileChip onOpen={onStats} />}</div>
       <header className="home-header">
         <h1 className="home-h1">

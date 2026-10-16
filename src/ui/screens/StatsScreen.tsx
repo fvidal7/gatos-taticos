@@ -123,8 +123,11 @@ export function StatsScreen({ onExit }: { onExit(): void }) {
         </div>
 
         {stats.matches === 0 ? (
+          // o botão da Home abre esta tela desde a 1ª sessão: o vazio diz o que fazer
           <p className="stats-vazio">
             Nenhuma partida {MODOS.find((m) => m.mode === mode)!.label} ainda.
+            <br />
+            Termine uma e ela aparece aqui.
           </p>
         ) : (
           <div className="stats-body">

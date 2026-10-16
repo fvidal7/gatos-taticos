@@ -5,7 +5,6 @@
 
 import type { ReactNode } from 'react';
 import { avgPlacement, wins, type ProfileStats } from '../../core/record.js';
-import { NOME_PADRAO, getDisplayName } from '../identity.js';
 import { statsFor } from '../profile.js';
 import { PixelIcon } from './PixelIcon.js';
 
@@ -43,22 +42,28 @@ export function ProfileMilestone({
 }
 
 /**
- * Chip da Home: apelido + total de partidas, abrindo o histórico.
+ * Botão do histórico na Home: troféu + "Histórico" + total de partidas.
  *
  * Mostra só o TOTAL, de propósito. Qualquer média aqui teria de somar bots com
  * online, e essas duas não são a mesma grandeza (ver core/record.ts) — o número
  * comparável está na tela, onde há espaço para dizer de qual modo ele é.
  *
- * Some por completo enquanto não houver partida: na primeira sessão não há o que
- * abrir, e um chip vazio só rouba atenção dos dois botões que importam.
+ * Fica SEMPRE à mostra e diz "Histórico" com todas as letras. Antes ele sumia
+ * até a 1ª partida terminada e dizia só "apelido · N partidas": o Felipe
+ * procurou o histórico e não achou (15/10/2026). É também lá que se troca o
+ * apelido, o que já serve antes da primeira partida.
  */
 export function ProfileChip({ onOpen }: { onOpen(): void }) {
   const total = statsFor('bots').matches + statsFor('online').matches;
-  if (total === 0) return null;
   return (
-    <button className="profile-chip" onClick={onOpen}>
-      <span className="pchip-nome">{getDisplayName() || NOME_PADRAO}</span>
-      <span className="pchip-n">{plural(total, 'partida', 'partidas')}</span>
+    <button
+      className="profile-chip"
+      onClick={onOpen}
+      aria-label={total > 0 ? `Histórico: ${plural(total, 'partida', 'partidas')}` : 'Histórico'}
+    >
+      <PixelIcon name="trophy" size={18} />
+      <span className="pchip-label">Histórico</span>
+      {total > 0 && <span className="pchip-n">{total}</span>}
       <span className="pchip-seta" aria-hidden="true">›</span>
     </button>
   );
