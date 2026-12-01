@@ -4,6 +4,9 @@ Autobattler felino para celular e browser (PWA): partidas de 4 jogadores, de 5 a
 8 minutos, decisões na preparação e combate automático. Joga-se contra 3 bots ou
 online, em sala por código. Codinome do repositório: merge-arena.
 
+**Stack:** React 19 · Vite · Colyseus (multiplayer) · PWA · Vercel + Railway  
+**Status:** no ar
+
 - **No ar:** https://gatos-taticos.vercel.app
 - **Design:** [`docs/GDD.md`](docs/GDD.md) (fonte de verdade das regras) e
   [`docs/GDD-tema-gatos.md`](docs/GDD-tema-gatos.md) (o tema)

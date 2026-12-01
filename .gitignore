@@ -15,3 +15,6 @@ assets/arena/
 # precisa do .env.production no build para embutir VITE_SERVER_URL no bundle)
 !.env.example
 !.env.production
+
+# Claude Code: configurações locais
+.claude/settings.local.json
